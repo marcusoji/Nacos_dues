@@ -6,7 +6,6 @@ import { ShieldCheck, ShieldX, ShieldAlert, GraduationCap, Search } from "lucide
 import { api } from "../../lib/api";
 import { PublicReceiptVerification, formatNaira } from "../../types";
 import { Button } from "../../components/ui/Button";
-import { Input } from "../../components/ui/Input";
 import { LedgerRow } from "../../components/ui/LedgerRow";
 import { FullPageSpinner } from "../../components/ui/Spinner";
 
