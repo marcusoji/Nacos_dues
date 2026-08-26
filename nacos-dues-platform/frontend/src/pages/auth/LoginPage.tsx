@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { GraduationCap, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
+import { BrandMark } from "../../components/ui/BrandMark";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { api } from "../../lib/api";
@@ -60,12 +61,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-surface flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
-        <div className="flex items-center gap-2.5 justify-center mb-8">
-          <div className="h-9 w-9 rounded-lg bg-ink-900 flex items-center justify-center">
-            <GraduationCap className="h-5 w-5 text-white" strokeWidth={2.2} />
-          </div>
-          <span className="font-display font-semibold text-ink-900">NACOS Dues</span>
-        </div>
+        <div className="flex justify-center mb-8"><BrandMark size="md" /></div>
 
         <div className="card p-7">
           {!mfaUserId ? (

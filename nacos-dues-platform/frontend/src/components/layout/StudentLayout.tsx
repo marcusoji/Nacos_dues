@@ -1,7 +1,8 @@
 import { NavLink, Outlet } from "react-router-dom";
 import type { ReactNode } from "react";
-import { LayoutDashboard, History, LogOut, GraduationCap } from "lucide-react";
+import { LayoutDashboard, History, LogOut } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import { BrandMark } from "../ui/BrandMark";
 
 export function StudentLayout() {
   const { user, logout } = useAuth();
@@ -10,12 +11,7 @@ export function StudentLayout() {
     <div className="min-h-screen bg-surface">
       <header className="border-b border-ink-100 bg-surface-raised sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-ink-900 flex items-center justify-center">
-              <GraduationCap className="h-4.5 w-4.5 text-white" strokeWidth={2.2} />
-            </div>
-            <span className="font-display font-semibold text-ink-900 tracking-tight">NACOS Dues</span>
-          </div>
+          <BrandMark size="md" />
 
           <nav className="hidden sm:flex items-center gap-1">
             <NavItem to="/dashboard" icon={<LayoutDashboard className="h-4 w-4" />} label="Dashboard" />

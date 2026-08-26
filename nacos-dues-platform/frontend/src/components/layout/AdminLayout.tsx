@@ -12,9 +12,9 @@ import {
   UserCog,
   Settings,
   LogOut,
-  GraduationCap,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import { BrandMark } from "../ui/BrandMark";
 import { PERMISSIONS } from "../../constants/permissions";
 
 interface NavItemDef {
@@ -50,14 +50,8 @@ export function AdminLayout() {
   return (
     <div className="min-h-screen bg-surface flex">
       <aside className="w-64 shrink-0 bg-ink-900 text-white flex flex-col fixed inset-y-0">
-        <div className="h-16 flex items-center gap-2.5 px-5 border-b border-white/10">
-          <div className="h-8 w-8 rounded-lg bg-white/10 flex items-center justify-center">
-            <GraduationCap className="h-4.5 w-4.5 text-white" strokeWidth={2.2} />
-          </div>
-          <div>
-            <p className="font-display font-semibold text-sm leading-tight">NACOS Dues</p>
-            <p className="text-[11px] text-ink-300 leading-tight">Admin Console</p>
-          </div>
+        <div className="h-16 flex items-center px-5 border-b border-white/10">
+          <BrandMark size="sm" subtitle="Admin Console" onDark />
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">

@@ -2,9 +2,10 @@ import { useState } from "react";
 import type { ReactNode, FormEvent } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ShieldCheck, ShieldX, ShieldAlert, GraduationCap, Search } from "lucide-react";
+import { ShieldCheck, ShieldX, ShieldAlert, Search } from "lucide-react";
 import { api } from "../../lib/api";
 import { PublicReceiptVerification, formatNaira } from "../../types";
+import { BrandMark } from "../../components/ui/BrandMark";
 import { Button } from "../../components/ui/Button";
 import { LedgerRow } from "../../components/ui/LedgerRow";
 import { FullPageSpinner } from "../../components/ui/Spinner";
@@ -27,11 +28,8 @@ export default function ReceiptVerifyPage() {
 
   return (
     <div className="min-h-screen bg-ink-950 flex flex-col items-center px-4 py-14">
-      <div className="flex items-center gap-2.5 mb-10">
-        <div className="h-9 w-9 rounded-lg bg-white/10 flex items-center justify-center">
-          <GraduationCap className="h-5 w-5 text-white" strokeWidth={2.2} />
-        </div>
-        <span className="font-display font-semibold text-white">NACOS Dues</span>
+      <div className="mb-10">
+        <BrandMark size="md" onDark />
       </div>
 
       <form onSubmit={onSearch} className="w-full max-w-md flex gap-2 mb-8">

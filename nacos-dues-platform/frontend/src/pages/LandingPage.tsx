@@ -1,18 +1,14 @@
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
-import { ShieldCheck, Zap, ScanLine, ArrowRight, GraduationCap } from "lucide-react";
+import { ShieldCheck, Zap, ScanLine, ArrowRight } from "lucide-react";
+import { BrandMark } from "../components/ui/BrandMark";
 import { Button } from "../components/ui/Button";
 
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-ink-900 text-white overflow-hidden">
       <header className="relative z-10 max-w-6xl mx-auto px-6 h-20 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-lg bg-white/10 flex items-center justify-center">
-            <GraduationCap className="h-5 w-5" strokeWidth={2.2} />
-          </div>
-          <span className="font-display font-semibold tracking-tight">NACOS Dues</span>
-        </div>
+        <BrandMark size="md" onDark />
         <div className="flex items-center gap-3">
           <Link to="/login" className="text-sm text-ink-200 hover:text-white transition-colors hidden sm:block">
             Student Login
