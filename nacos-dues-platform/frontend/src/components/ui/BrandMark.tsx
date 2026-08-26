@@ -18,14 +18,14 @@ export function BrandMark({ size = "md", subtitle, onDark = false }: BrandMarkPr
   return (
     <Link to="/" className={`flex items-center ${s.gap} hover:opacity-90 transition-opacity`}>
       <img
-        src="/logos/delsu-logo.png"
+        src="/logos/delsu-crest.png"
         alt="DELSU"
-        className={`${s.img} shrink-0 rounded-full object-cover ${onDark ? "ring-1 ring-white/30" : ""}`}
+        className={`${s.img} shrink-0 rounded-full bg-white object-cover ${onDark ? "ring-1 ring-white/30" : ""}`}
       />
       <img
         src="/logos/nacos-logo.jpg"
         alt="NACOS"
-        className={`${s.img} shrink-0 rounded-full object-cover ${onDark ? "ring-1 ring-white/30" : ""}`}
+        className={`${s.img} shrink-0 rounded-full bg-white object-cover ${onDark ? "ring-1 ring-white/30" : ""}`}
       />
       <div>
         <p className={`font-display tracking-tight ${s.title} ${titleColor} leading-tight`}>NACOS DUES</p>

@@ -1,4 +1,5 @@
-import axios, { AxiosError } from "axios";
+import axios, { AxiosError, AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from "axios";
+import { resolvePrototypeMock } from "./prototypeMocks";
 
 // Access/refresh tokens live in httpOnly cookies (set by the backend) — this
 // client NEVER reads or writes a token itself. `withCredentials: true` is
@@ -10,6 +11,29 @@ export const api = axios.create({
   withCredentials: true,
   headers: { "Content-Type": "application/json" },
 });
+
+// Prototype mode: while the prototype toggle is on and a fixture matches,
+// requests short-circuit to canned data. Otherwise this resolves them through
+// the real HTTP adapter. Temporarily enabled, removed before release.
+const realAdapter: AxiosAdapter = (config) => axios.request(config);
+
+const prototypeAwareAdapter: AxiosAdapter = async (
+  config: InternalAxiosRequestConfig
+): Promise<AxiosResponse> => {
+  const mock = resolvePrototypeMock(config.method, config.url);
+  if (mock) {
+    return {
+      data: mock.data,
+      status: 200,
+      statusText: "OK",
+      headers: {},
+      config,
+    };
+  }
+  return realAdapter(config);
+};
+
+api.defaults.adapter = prototypeAwareAdapter;
 
 let isRefreshing = false;
 let refreshWaiters: Array<() => void> = [];

@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useContext, useEffect, useState, useCallback } from "react";
 import { api } from "../lib/api";
+import { getPrototypeRole, getPrototypeSession, PROTO_EVENT } from "../lib/prototype";
 
 interface CurrentUser {
   id: string;
@@ -31,6 +32,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const applyPrototypeSession = useCallback(() => {
+    const role = getPrototypeRole();
+    if (!role) {
+      setUser(null);
+      setRoles([]);
+      setPermissions([]);
+      return;
+    }
+    const session = getPrototypeSession(role);
+    setUser(session.user);
+    setRoles(session.roles);
+    setPermissions(session.permissions);
+    setIsLoading(false);
+  }, []);
+
   const fetchMe = useCallback(async () => {
     try {
       const { data } = await api.get("/auth/me");
@@ -38,17 +54,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRoles(data.roles ?? []);
       setPermissions(data.permissions ?? []);
     } catch {
-      setUser(null);
-      setRoles([]);
-      setPermissions([]);
+      applyPrototypeSession();
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [applyPrototypeSession]);
 
   useEffect(() => {
     fetchMe();
-  }, [fetchMe]);
+    window.addEventListener(PROTO_EVENT, applyPrototypeSession);
+    return () => window.removeEventListener(PROTO_EVENT, applyPrototypeSession);
+  }, [fetchMe, applyPrototypeSession]);
 
   const logout = useCallback(async () => {
     await api.post("/auth/logout").catch(() => undefined);
