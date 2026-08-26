@@ -1,0 +1,33 @@
+import { Router } from "express";
+import * as duesController from "../controllers/dues.controller";
+import { authenticate, requirePermission } from "../middleware/auth";
+import { requireStepUp } from "../middleware/stepUpAuth";
+import { validate } from "../middleware/validate";
+import { PERMISSIONS } from "../constants/permissions";
+import { createDuesSchema, updateDuesAmountSchema, createSessionSchema } from "../validators/dues.validators";
+import { createFacultySchema, createDepartmentSchema } from "../validators/student.validators";
+
+const router = Router();
+
+// Dues are viewable by any authenticated user (students need to see the
+// active amount before paying) but only mutable with DUES_MANAGE.
+router.get("/", authenticate, duesController.listDues);
+router.post("/", authenticate, requirePermission(PERMISSIONS.DUES_MANAGE), validate({ body: createDuesSchema }), duesController.createDues);
+router.patch(
+  "/:id/amount",
+  authenticate,
+  requirePermission(PERMISSIONS.DUES_MANAGE),
+  requireStepUp("DUES_AMOUNT_CHANGE"),
+  validate({ body: updateDuesAmountSchema }),
+  duesController.updateDuesAmount
+);
+
+router.get("/sessions", authenticate, duesController.listSessions);
+router.post("/sessions", authenticate, requirePermission(PERMISSIONS.SESSIONS_MANAGE), validate({ body: createSessionSchema }), duesController.createSession);
+router.post("/sessions/:id/set-current", authenticate, requirePermission(PERMISSIONS.SESSIONS_MANAGE), duesController.setCurrentSession);
+
+router.get("/faculties", authenticate, duesController.listFaculties);
+router.post("/faculties", authenticate, requirePermission(PERMISSIONS.FACULTIES_MANAGE), validate({ body: createFacultySchema }), duesController.createFaculty);
+router.post("/departments", authenticate, requirePermission(PERMISSIONS.FACULTIES_MANAGE), validate({ body: createDepartmentSchema }), duesController.createDepartment);
+
+export default router;

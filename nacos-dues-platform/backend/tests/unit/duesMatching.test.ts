@@ -1,0 +1,114 @@
+import { describe, it, expect, beforeAll } from "vitest";
+
+let pickBestMatchingDues: typeof import("../../src/services/dues.service").pickBestMatchingDues;
+
+beforeAll(async () => {
+  ({ pickBestMatchingDues } = await import("../../src/services/dues.service"));
+});
+
+interface TestDues {
+  id: string;
+  amountKobo: bigint;
+  assignments: { scopeType: "ALL" | "FACULTY" | "DEPARTMENT"; facultyId: string | null; departmentId: string | null }[];
+}
+
+const student = { departmentId: "dept-csc", facultyId: "fac-sci" };
+
+describe("pickBestMatchingDues", () => {
+  it("returns null when there are no dues at all", () => {
+    expect(pickBestMatchingDues<TestDues>([], student)).toBeNull();
+  });
+
+  it("treats a Dues record with zero assignments as applying to everyone", () => {
+    const dues: TestDues = { id: "d1", amountKobo: 500_000n, assignments: [] };
+    expect(pickBestMatchingDues([dues], student)).toBe(dues);
+  });
+
+  it("matches an explicit ALL-scoped assignment", () => {
+    const dues: TestDues = { id: "d1", amountKobo: 500_000n, assignments: [{ scopeType: "ALL", facultyId: null, departmentId: null }] };
+    expect(pickBestMatchingDues([dues], student)).toBe(dues);
+  });
+
+  it("does not match a due scoped to a different department", () => {
+    const dues: TestDues = {
+      id: "d1",
+      amountKobo: 500_000n,
+      assignments: [{ scopeType: "DEPARTMENT", facultyId: null, departmentId: "some-other-dept" }],
+    };
+    expect(pickBestMatchingDues([dues], student)).toBeNull();
+  });
+
+  it("matches a due scoped to the student's own department", () => {
+    const dues: TestDues = {
+      id: "d1",
+      amountKobo: 200_000n,
+      assignments: [{ scopeType: "DEPARTMENT", facultyId: null, departmentId: "dept-csc" }],
+    };
+    expect(pickBestMatchingDues([dues], student)).toBe(dues);
+  });
+
+  it("prefers a DEPARTMENT match over an ALL match when both exist", () => {
+    const allDues: TestDues = { id: "all", amountKobo: 500_000n, assignments: [{ scopeType: "ALL", facultyId: null, departmentId: null }] };
+    const deptDues: TestDues = {
+      id: "dept",
+      amountKobo: 200_000n,
+      assignments: [{ scopeType: "DEPARTMENT", facultyId: null, departmentId: "dept-csc" }],
+    };
+    // Order in the input array must not matter — try both orders.
+    expect(pickBestMatchingDues([allDues, deptDues], student)?.id).toBe("dept");
+    expect(pickBestMatchingDues([deptDues, allDues], student)?.id).toBe("dept");
+  });
+
+  it("prefers a DEPARTMENT match over a FACULTY match", () => {
+    const facultyDues: TestDues = {
+      id: "faculty",
+      amountKobo: 300_000n,
+      assignments: [{ scopeType: "FACULTY", facultyId: "fac-sci", departmentId: null }],
+    };
+    const deptDues: TestDues = {
+      id: "dept",
+      amountKobo: 200_000n,
+      assignments: [{ scopeType: "DEPARTMENT", facultyId: null, departmentId: "dept-csc" }],
+    };
+    expect(pickBestMatchingDues([facultyDues, deptDues], student)?.id).toBe("dept");
+  });
+
+  it("prefers a FACULTY match over an ALL match", () => {
+    const allDues: TestDues = { id: "all", amountKobo: 500_000n, assignments: [{ scopeType: "ALL", facultyId: null, departmentId: null }] };
+    const facultyDues: TestDues = {
+      id: "faculty",
+      amountKobo: 300_000n,
+      assignments: [{ scopeType: "FACULTY", facultyId: "fac-sci", departmentId: null }],
+    };
+    expect(pickBestMatchingDues([allDues, facultyDues], student)?.id).toBe("faculty");
+  });
+
+  it("only ever returns exactly one dues record, never a combination", () => {
+    // This is the property that makes the admin "expected collection"
+    // calculation safe from double-counting — see admin.service.ts
+    // computeTotalExpectedKobo's comment.
+    const d1: TestDues = { id: "d1", amountKobo: 500_000n, assignments: [{ scopeType: "ALL", facultyId: null, departmentId: null }] };
+    const d2: TestDues = {
+      id: "d2",
+      amountKobo: 200_000n,
+      assignments: [{ scopeType: "DEPARTMENT", facultyId: null, departmentId: "dept-csc" }],
+    };
+    const result = pickBestMatchingDues([d1, d2], student);
+    expect(Array.isArray(result)).toBe(false);
+    expect(result?.id).toBe("d2");
+  });
+
+  it("returns null for a student who matches none of several scoped-but-not-ALL dues", () => {
+    const otherDept: TestDues = {
+      id: "d1",
+      amountKobo: 500_000n,
+      assignments: [{ scopeType: "DEPARTMENT", facultyId: null, departmentId: "some-other-dept" }],
+    };
+    const otherFaculty: TestDues = {
+      id: "d2",
+      amountKobo: 300_000n,
+      assignments: [{ scopeType: "FACULTY", facultyId: "some-other-faculty", departmentId: null }],
+    };
+    expect(pickBestMatchingDues([otherDept, otherFaculty], student)).toBeNull();
+  });
+});

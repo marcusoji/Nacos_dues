@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    @apply text-ink-900 antialiased;
+  }
+  body {
+    @apply bg-surface font-sans;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display tracking-tight;
+  }
+  ::selection {
+    @apply bg-accent-200 text-ink-900;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent-500 ring-offset-2 ring-offset-surface;
+  }
+}
+
+@layer components {
+  /* The "ledger row" — a receipt/statement-style label-dotted-value line.
+     This is the single most repeated visual motif in the app (payment
+     summary, receipt, transaction detail) and is what ties the "computing
+     society" + "financial receipt" identity together. */
+  .ledger-row {
+    @apply flex items-baseline justify-between gap-3 py-2;
+  }
+  .ledger-row .ledger-label {
+    @apply text-sm text-ink-500 shrink-0;
+  }
+  .ledger-row .ledger-fill {
+    @apply flex-1 border-b border-dotted border-ink-200 translate-y-[-4px];
+  }
+  .ledger-row .ledger-value {
+    @apply text-sm font-mono font-medium text-ink-900 shrink-0 text-right;
+  }
+
+  .card {
+    @apply bg-surface-raised border border-ink-100 rounded-xl shadow-card;
+  }
+}
