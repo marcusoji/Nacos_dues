@@ -24,9 +24,9 @@ export function RouteLoader({ children }: { children: React.ReactNode }) {
         <div className="relative">
           <div className="absolute inset-0 rounded-full animate-ping bg-accent-400/40" />
           <img
-            src="/logos/nacos-shield.svg"
+            src="/logos/nacos-logo.jpg"
             alt="Loading NACOS"
-            className="h-24 w-24 rounded-full shadow-raised"
+            className="h-24 w-24 rounded-full shadow-raised bg-white"
           />
         </div>
         <p className="mt-6 font-display text-white tracking-wide text-lg font-semibold">

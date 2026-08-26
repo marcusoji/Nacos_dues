@@ -17,8 +17,16 @@ export function BrandMark({ size = "md", subtitle, onDark = false }: BrandMarkPr
   const titleColor = onDark ? "text-white" : "text-ink-900";
   return (
     <Link to="/" className={`flex items-center ${s.gap} hover:opacity-90 transition-opacity`}>
-      <img src="/logos/delsu-text.svg" alt="DELSU" className={`${s.img} shrink-0`} />
-      <img src="/logos/nacos-shield.svg" alt="NACOS" className={`${s.img} shrink-0`} />
+      <img
+        src="/logos/delsu-logo.png"
+        alt="DELSU"
+        className={`${s.img} shrink-0 rounded-full object-cover ${onDark ? "ring-1 ring-white/30" : ""}`}
+      />
+      <img
+        src="/logos/nacos-logo.jpg"
+        alt="NACOS"
+        className={`${s.img} shrink-0 rounded-full object-cover ${onDark ? "ring-1 ring-white/30" : ""}`}
+      />
       <div>
         <p className={`font-display tracking-tight ${s.title} ${titleColor} leading-tight`}>NACOS DUES</p>
         {subtitle && (
