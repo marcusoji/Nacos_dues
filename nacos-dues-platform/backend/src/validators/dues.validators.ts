@@ -10,6 +10,7 @@ export const createDuesSchema = z.object({
       z.object({ type: z.literal("ALL") }),
       z.object({ type: z.literal("FACULTY"), facultyId: z.string().uuid() }),
       z.object({ type: z.literal("DEPARTMENT"), departmentId: z.string().uuid() }),
+      z.object({ type: z.literal("LEVEL"), level: z.string().trim().regex(/^\d{3}$/, "Level must look like 400") }),
     ])
     .optional(),
 });

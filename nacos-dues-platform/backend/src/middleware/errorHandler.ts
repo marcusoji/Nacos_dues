@@ -12,7 +12,7 @@ import { logger } from "../config/logger";
  * detail going only to the server log.
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function errorHandler(err: unknown, req: Request, res: Response, next: NextFunction): void {
+export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
   const requestId = req.requestId;
 
   if (err instanceof AppError) {

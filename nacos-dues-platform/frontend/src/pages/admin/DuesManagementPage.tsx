@@ -10,12 +10,26 @@ import { Badge } from "../../components/ui/Badge";
 import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../constants/permissions";
 
+interface DuesAssignment {
+  scopeType: "ALL" | "FACULTY" | "DEPARTMENT" | "LEVEL";
+  level?: string | null;
+  faculty?: { name: string } | null;
+  department?: { name: string } | null;
+}
+
 interface DuesRow {
   id: string;
   title: string;
   amountKobo: string;
   isActive: boolean;
   session: { id: string; name: string };
+  assignments?: DuesAssignment[];
+}
+
+interface Faculty {
+  id: string;
+  name: string;
+  departments: { id: string; name: string }[];
 }
 interface SessionRow {
   id: string;
@@ -33,6 +47,7 @@ export default function DuesManagementPage() {
 
   const { data: dues } = useQuery({ queryKey: ["admin-dues"], queryFn: async () => (await api.get<{ dues: DuesRow[] }>("/dues")).data.dues });
   const { data: sessions } = useQuery({ queryKey: ["sessions"], queryFn: async () => (await api.get<{ sessions: SessionRow[] }>("/dues/sessions")).data.sessions });
+  const { data: faculties } = useQuery({ queryKey: ["faculties"], queryFn: async () => (await api.get<{ faculties: Faculty[] }>("/dues/faculties")).data.faculties });
 
   const setCurrent = useMutation({
     mutationFn: async (id: string) => api.post(`/dues/sessions/${id}/set-current`),
@@ -99,7 +114,22 @@ export default function DuesManagementPage() {
                 <Wallet className="h-4 w-4 text-ink-400" />
                 <div>
                   <p className="font-medium text-ink-800">{d.title}</p>
-                  <p className="text-xs text-ink-400">{d.session.name}</p>
+                  <p className="text-xs text-ink-400">
+                    {d.session.name}
+                    {d.assignments && d.assignments.length > 0
+                      ? ` · ${d.assignments
+                          .map((a) =>
+                            a.scopeType === "LEVEL"
+                              ? `${a.level} Level`
+                              : a.scopeType === "DEPARTMENT"
+                                ? a.department?.name ?? "Department"
+                                : a.scopeType === "FACULTY"
+                                  ? a.faculty?.name ?? "Faculty"
+                                  : "All students"
+                          )
+                          .join(", ")}`
+                      : " · All students"}
+                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -111,7 +141,12 @@ export default function DuesManagementPage() {
           {dues?.length === 0 && <p className="text-sm text-ink-400 text-center py-6">No dues configured yet.</p>}
         </div>
         {showNewDues && sessions && (
-          <NewDuesForm sessions={sessions} onClose={() => setShowNewDues(false)} onCreated={() => qc.invalidateQueries({ queryKey: ["admin-dues"] })} />
+          <NewDuesForm
+            sessions={sessions}
+            faculties={faculties ?? []}
+            onClose={() => setShowNewDues(false)}
+            onCreated={() => qc.invalidateQueries({ queryKey: ["admin-dues"] })}
+          />
         )}
       </Card>
     </div>
@@ -157,18 +192,49 @@ function NewSessionForm({ onClose, onCreated }: { onClose: () => void; onCreated
   );
 }
 
-function NewDuesForm({ sessions, onClose, onCreated }: { sessions: SessionRow[]; onClose: () => void; onCreated: () => void }) {
+function NewDuesForm({
+  sessions,
+  faculties,
+  onClose,
+  onCreated,
+}: {
+  sessions: SessionRow[];
+  faculties: Faculty[];
+  onClose: () => void;
+  onCreated: () => void;
+}) {
   const [sessionId, setSessionId] = useState(sessions.find((s) => s.isCurrent)?.id ?? sessions[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [amountNaira, setAmountNaira] = useState("");
+  const [scopeType, setScopeType] = useState<"ALL" | "FACULTY" | "DEPARTMENT" | "LEVEL">("ALL");
+  const [facultyId, setFacultyId] = useState("");
+  const [departmentId, setDepartmentId] = useState("");
+  const [level, setLevel] = useState("400");
+
+  const selectedFaculty = faculties.find((f) => f.id === facultyId);
 
   const create = useMutation({
-    mutationFn: async () => api.post("/dues", { sessionId, title, amountNaira: Number(amountNaira), scope: { type: "ALL" } }),
+    mutationFn: async () => {
+      const scope =
+        scopeType === "ALL"
+          ? { type: "ALL" as const }
+          : scopeType === "FACULTY"
+            ? { type: "FACULTY" as const, facultyId }
+            : scopeType === "DEPARTMENT"
+              ? { type: "DEPARTMENT" as const, departmentId }
+              : { type: "LEVEL" as const, level };
+      return api.post("/dues", { sessionId, title, amountNaira: Number(amountNaira), scope });
+    },
     onSuccess: () => {
       onCreated();
       onClose();
     },
   });
+
+  const scopeIncomplete =
+    (scopeType === "FACULTY" && !facultyId) ||
+    (scopeType === "DEPARTMENT" && !departmentId) ||
+    (scopeType === "LEVEL" && !/^\d{3}$/.test(level));
 
   return (
     <div className="mt-4 pt-4 border-t border-ink-100 space-y-3">
@@ -189,8 +255,65 @@ function NewDuesForm({ sessions, onClose, onCreated }: { sessions: SessionRow[];
         <Input label="Title" placeholder="NACOS Dues" value={title} onChange={(e) => setTitle(e.target.value)} />
         <Input label="Amount (₦)" type="number" placeholder="5000" value={amountNaira} onChange={(e) => setAmountNaira(e.target.value)} />
       </div>
+
+      <div className="grid sm:grid-cols-3 gap-3">
+        <Select
+          label="Applies to"
+          value={scopeType}
+          onChange={(e) => {
+            setScopeType(e.target.value as typeof scopeType);
+            setFacultyId("");
+            setDepartmentId("");
+          }}
+        >
+          <option value="ALL">All students</option>
+          <option value="FACULTY">A faculty</option>
+          <option value="DEPARTMENT">A department</option>
+          <option value="LEVEL">A level</option>
+        </Select>
+        {scopeType === "FACULTY" && (
+          <Select label="Faculty" value={facultyId} onChange={(e) => setFacultyId(e.target.value)}>
+            <option value="">Select faculty</option>
+            {faculties.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </Select>
+        )}
+        {scopeType === "DEPARTMENT" && (
+          <>
+            <Select label="Faculty" value={facultyId} onChange={(e) => { setFacultyId(e.target.value); setDepartmentId(""); }}>
+              <option value="">Select faculty</option>
+              {faculties.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </Select>
+            <Select label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} disabled={!selectedFaculty}>
+              <option value="">Select department</option>
+              {selectedFaculty?.departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </Select>
+          </>
+        )}
+        {scopeType === "LEVEL" && (
+          <Select label="Level" value={level} onChange={(e) => setLevel(e.target.value)}>
+            {["100", "200", "300", "400"].map((l) => (
+              <option key={l} value={l}>
+                {l} Level
+              </option>
+            ))}
+          </Select>
+        )}
+      </div>
+
       {create.isError && <p className="text-sm text-danger-600">{getApiErrorMessage(create.error)}</p>}
-      <Button size="sm" onClick={() => create.mutate()} isLoading={create.isPending} disabled={!title || !amountNaira}>
+      <Button size="sm" onClick={() => create.mutate()} isLoading={create.isPending} disabled={!title || !amountNaira || scopeIncomplete}>
         Create Dues
       </Button>
     </div>

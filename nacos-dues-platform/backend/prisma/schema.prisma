@@ -49,12 +49,29 @@ enum UserStatus {
   PENDING_VERIFICATION
 }
 
+/// An admin's data scope. A department executive (or faculty executive) only
+/// sees and acts on students/transactions/dues within their own body, even
+/// though every payment still settles into the same Paystack account.
+/// SUPER_ADMIN accounts default to ALL.
+enum AdminScopeType {
+  ALL
+  FACULTY
+  DEPARTMENT
+}
+
 model User {
   id                String    @id @default(uuid())
   email             String    @unique
   phone             String?   @unique
   passwordHash      String    @map("password_hash")
   status            UserStatus @default(PENDING_VERIFICATION)
+
+  // Data scope for non-super admins — enforced server-side by utils/scope.ts
+  adminScopeType        AdminScopeType @default(ALL) @map("admin_scope_type")
+  adminScopeFacultyId   String?       @map("admin_scope_faculty_id")
+  adminScopeFaculty     Faculty?      @relation("UserAdminScopeFaculty", fields: [adminScopeFacultyId], references: [id])
+  adminScopeDepartmentId String?      @map("admin_scope_department_id")
+  adminScopeDepartment  Department?   @relation("UserAdminScopeDepartment", fields: [adminScopeDepartmentId], references: [id])
 
   // MFA (TOTP) — optional, required for SUPER_ADMIN by policy (enforced in service layer)
   mfaEnabled        Boolean   @default(false) @map("mfa_enabled")
@@ -73,6 +90,7 @@ model User {
 
   student           Student?
   roles             UserRole[]
+  directPermissions UserPermission[]
   refreshTokens     RefreshToken[]
   passwordResetTokens PasswordResetToken[]
   auditLogsAsActor  AuditLog[]        @relation("AuditActor")
@@ -80,6 +98,8 @@ model User {
   notifications     Notification[]
   reconciliations   ReconciliationRun[] @relation("ReconciliationInitiator")
   manualCorrections Transaction[]     @relation("TransactionCorrectedBy")
+  reviewedOfflineClaims OfflinePaymentClaim[] @relation("OfflineClaimReviewer")
+  issuedReceipts    Receipt[]         @relation("ReceiptIssuedBy")
 
   @@index([status])
   @@map("users")
@@ -131,8 +151,25 @@ model Permission {
   description String?
 
   roles       RolePermission[]
+  users       UserPermission[]
 
   @@map("permissions")
+}
+
+/// Per-user permission grants layered on top of role permissions. This is how
+/// "only selected admins may issue (and backdate) receipts" is expressed:
+/// SUPER_ADMIN grants `receipts:issue` to a named person rather than handing
+/// the capability to an entire role.
+model UserPermission {
+  userId       String     @map("user_id")
+  permissionId String     @map("permission_id")
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  grantedAt    DateTime   @default(now()) @map("granted_at")
+  grantedBy    String?    @map("granted_by")
+
+  @@id([userId, permissionId])
+  @@map("user_permissions")
 }
 
 model RolePermission {
@@ -172,6 +209,9 @@ model AcademicSession {
 
   dues         Dues[]
   transactions Transaction[]
+  offlineClaims OfflinePaymentClaim[]
+  extensionStudents Student[] @relation("StudentExtensionSession")
+  graduationStudents Student[] @relation("StudentGraduationSession")
 
   @@map("academic_sessions")
 }
@@ -186,6 +226,7 @@ model Faculty {
   departments Department[]
   students    Student[]
   duesAssignments DuesAssignment[]
+  scopedAdmins User[] @relation("UserAdminScopeFaculty")
 
   @@map("faculties")
 }
@@ -201,6 +242,7 @@ model Department {
 
   students        Student[]
   duesAssignments DuesAssignment[]
+  scopedAdmins    User[] @relation("UserAdminScopeDepartment")
 
   @@unique([facultyId, code])
   @@map("departments")
@@ -231,6 +273,18 @@ model Student {
   level          String        // e.g. "100", "200", "300", "400"
   status         StudentStatus @default(ACTIVE)
 
+  // Graduation lifecycle: a 400-level student is moved to GRADUATED the
+  // moment their 400-level dues payment succeeds. A graduate may be granted
+  // an extension (spill-over) session, which re-enables paying dues without
+  // changing their GRADUATED status.
+  graduatedAt    DateTime?     @map("graduated_at")
+  graduationSessionId String?  @map("graduation_session_id")
+  graduationSession AcademicSession? @relation("StudentGraduationSession", fields: [graduationSessionId], references: [id])
+  hasExtension   Boolean       @default(false) @map("has_extension")
+  extensionSessionId String?   @map("extension_session_id")
+  extensionSession AcademicSession? @relation("StudentExtensionSession", fields: [extensionSessionId], references: [id])
+  extensionNote  String?       @map("extension_note")
+
   // Set when the student record was created via admin CSV import ahead of
   // the student ever registering an account (see StudentImportBatch).
   importedBatchId String?      @map("imported_batch_id")
@@ -243,6 +297,7 @@ model Student {
 
   transactions   Transaction[]
   receipts       Receipt[]
+  offlineClaims  OfflinePaymentClaim[]
 
   @@index([departmentId])
   @@index([facultyId])
@@ -281,6 +336,7 @@ enum DuesScopeType {
   ALL
   FACULTY
   DEPARTMENT
+  LEVEL
 }
 
 model Dues {
@@ -300,6 +356,7 @@ model Dues {
   assignments  DuesAssignment[]
   transactions Transaction[]
   receipts     Receipt[]
+  offlineClaims OfflinePaymentClaim[]
 
   @@index([sessionId])
   @@map("dues")
@@ -318,6 +375,7 @@ model DuesAssignment {
   faculty      Faculty?      @relation(fields: [facultyId], references: [id])
   departmentId String?       @map("department_id")
   department   Department?   @relation(fields: [departmentId], references: [id])
+  level        String?       // e.g. "400" — only used when scopeType is LEVEL
   createdAt    DateTime      @default(now()) @map("created_at")
 
   @@map("dues_assignments")
@@ -344,6 +402,11 @@ enum TransactionStatus {
 
 enum PaymentProvider {
   PAYSTACK
+  /// Money that arrived outside Paystack (bank deposit / direct transfer) and
+  /// was cleared by an admin after offline screening. Recorded as a real
+  /// Transaction so it appears in the same statement of account and can
+  /// receive a receipt.
+  OFFLINE
 }
 
 /// Mirrors what Paystack actually reports on `data.channel` after a charge.
@@ -409,6 +472,7 @@ model Transaction {
   events            PaymentEvent[]
   receipt           Receipt?
   webhookEvents     WebhookEvent[]
+  offlineClaim      OfflinePaymentClaim?
 
   @@index([studentId])
   @@index([duesId])
@@ -455,6 +519,62 @@ model WebhookEvent {
   @@map("webhook_events")
 }
 
+// ----------------------------------------------------------------------------
+// OFFLINE PAYMENTS (bank deposit / direct transfer, cleared after screening)
+// ----------------------------------------------------------------------------
+
+enum OfflineClaimStatus {
+  PENDING   // submitted by the student, awaiting offline screening
+  APPROVED  // screened and cleared — a SUCCESS Transaction now exists
+  REJECTED  // screened and found not to match a real credit
+}
+
+/// A student's claim that they paid at the bank / by direct transfer. This
+/// is deliberately a *claim*, not a payment: it only becomes a real
+/// Transaction (provider OFFLINE) when an admin with
+/// `offline-payments:review` approves it after checking the bank statement
+/// offline. Receipts are then issued separately by an admin holding
+/// `receipts:issue`, which is what allows backdating the receipt year.
+model OfflinePaymentClaim {
+  id                String            @id @default(uuid())
+  studentId         String            @map("student_id")
+  student           Student           @relation(fields: [studentId], references: [id])
+  duesId            String            @map("dues_id")
+  dues              Dues              @relation(fields: [duesId], references: [id])
+  sessionId         String            @map("session_id")
+  session           AcademicSession   @relation(fields: [sessionId], references: [id])
+
+  amountKobo        BigInt            @map("amount_kobo") // server-copied from dues.amountKobo
+  currency          String            @default("NGN")
+  paymentDate       DateTime          @map("payment_date")
+  bankName          String            @map("bank_name")
+  depositorName     String            @map("depositor_name")
+  paymentReference  String            @map("payment_reference")
+  notes             String?
+  proofUrl          String?           @map("proof_url")
+
+  status            OfflineClaimStatus @default(PENDING)
+  submittedAt       DateTime          @default(now()) @map("submitted_at")
+
+  reviewedById      String?           @map("reviewed_by_id")
+  reviewedBy        User?             @relation("OfflineClaimReviewer", fields: [reviewedById], references: [id])
+  reviewedAt        DateTime?         @map("reviewed_at")
+  reviewNotes       String?           @map("review_notes")
+
+  transactionId     String?           @unique @map("transaction_id")
+  transaction       Transaction?      @relation(fields: [transactionId], references: [id])
+
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  @@unique([studentId, sessionId, paymentReference])
+  @@index([studentId])
+  @@index([studentId, duesId, status])
+  @@index([status])
+  @@index([sessionId])
+  @@map("offline_payment_claims")
+}
+
 /// Admin-configurable list of enabled Paystack channels. Adding a new
 /// channel Paystack introduces later = one new row, not a migration.
 model PaymentMethodConfig {
@@ -498,7 +618,19 @@ model Receipt {
   revokedAt      DateTime? @map("revoked_at") // set if a SUCCESS transaction is later REVERSED/REFUNDED
   revokedReason  String?  @map("revoked_reason")
 
+  // The calendar year encoded into receiptNumber. Normally the current year,
+  // but a selected admin may issue a receipt for an earlier session and
+  // deliberately backdate this (see receipt.service.ts issueReceiptManually).
+  receiptYear    Int      @default(0) @map("receipt_year")
+  isBackdated    Boolean  @default(false) @map("is_backdated")
+
+  // Who issued it. NULL for receipts issued automatically by the payment
+  // pipeline; set for receipts issued manually by a `receipts:issue` admin.
+  issuedById     String?  @map("issued_by_id")
+  issuedBy       User?    @relation("ReceiptIssuedBy", fields: [issuedById], references: [id])
+
   @@index([studentId])
+  @@index([receiptYear])
   @@map("receipts")
 }
 

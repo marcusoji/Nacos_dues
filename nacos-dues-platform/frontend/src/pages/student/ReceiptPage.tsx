@@ -59,6 +59,8 @@ export default function ReceiptPage() {
             <LedgerRow label="Payment Method" value={data.transaction?.channel ?? "—"} />
             <LedgerRow label="Payment Date" value={data.transaction?.paidAt ? new Date(data.transaction.paidAt).toLocaleString("en-NG") : "—"} />
             <LedgerRow label="Reference" value={data.transaction?.reference ?? "—"} />
+            {data.isBackdated && data.receiptYear ? <LedgerRow label="Receipt year" value={String(data.receiptYear)} /> : null}
+            {data.issuedBy ? <LedgerRow label="Issued by" value={data.issuedBy.email} /> : null}
             <LedgerRow label="Amount Paid" value={formatNaira(data.amountKobo)} emphasis />
           </div>
 

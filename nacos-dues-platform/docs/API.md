@@ -25,7 +25,10 @@ Standard error shape:
 | Method & Path | Auth | Notes |
 |---|---|---|
 | `GET /me` / `GET /me/dashboard` / `GET /me/history` | Student | Scoped to `req.user.studentId` — never accepts a student ID from the client. |
-| `GET /` | `students:view` | Search/filter/paginate. |
+| `GET /` | `students:view` | Search/filter/paginate, narrowed to the admin's faculty/department scope. |
+| `GET /graduates` | `graduates:view` | Graduated students, with extension status, narrowed to the admin's scope. |
+| `POST /:id/extension` | `graduates:manage` + step-up | Grants a graduate a spill-over session so they can keep paying dues. |
+| `DELETE /:id/extension` | `graduates:manage` | Revokes an extension. |
 | `POST /import/validate` | `students:import` | Dry-run — returns a row-level error report, writes nothing. |
 | `POST /import/commit` | `students:import` + step-up password | Only succeeds if validation is clean. |
 
@@ -33,8 +36,9 @@ Standard error shape:
 
 | Method & Path | Auth | Notes |
 |---|---|---|
-| `GET /`, `GET /sessions`, `GET /faculties` | Session | Read access for any authenticated user (students need to see current amount). |
-| `POST /` | `dues:manage` | Server trusts nothing about amount except what's in the request — this endpoint is the *only* place a dues amount is set. |
+| `GET /` | `dues:view` | Scoped to the admin's faculty/department; students resolve their own dues through `/students/me/dashboard`. |
+| `GET /sessions`, `GET /faculties` | Session | Reference data needed by admin screens and registration. |
+| `POST /` | `dues:manage` | Server trusts nothing about amount except what's in the request — this endpoint is the *only* place a dues amount is set. Scoped admins may only target their own department/faculty. |
 | `PATCH /:id/amount` | `dues:manage` + step-up | Requires a written reason; fully audited with before/after values. |
 | `POST /sessions` / `POST /sessions/:id/set-current` | `sessions:manage` | Only one session can be current; setting a new one unsets the rest atomically. |
 
@@ -59,14 +63,27 @@ Standard error shape:
 | Method & Path | Auth | Notes |
 |---|---|---|
 | `GET /api/receipts` / `GET /api/receipts/:id` | Student | Own receipts only. |
+| `GET /api/receipts/admin/pending` | `receipts:issue` | Successful payments in scope that still have no receipt. |
+| `GET /api/receipts/admin/issued` | `receipts:view` | Receipt register, scoped to the admin's body. |
+| `POST /api/receipts/admin/issue` | `receipts:issue` + step-up | Manual issuance. `receiptYear` is the backdating control; a future year is rejected. Only SUPER_ADMIN and admins directly granted `receipts:issue` can call it. |
 | `GET /api/verify/receipt/:receiptNumber` | **Public**, rate-limited (15/min) | Masked info only — no email, phone, or internal IDs. |
+
+## Offline Payments — `/api/offline-payments`
+
+| Method & Path | Auth | Notes |
+|---|---|---|
+| `POST /` | Student | Declares a bank deposit / direct transfer. The server copies the amount from the student's applicable dues; no amount is accepted from the client. |
+| `GET /me` | Student | Own claims and their screening status. |
+| `GET /admin` | `offline-payments:view` | Screening queue, scoped to the admin's faculty/department. |
+| `POST /admin/:id/review` | `offline-payments:review` + step-up | `APPROVE` creates a real `SUCCESS` transaction with provider `OFFLINE`; the receipt is then issued separately by a `receipts:issue` admin. |
 
 ## Admin — `/api/admin`
 
 | Method & Path | Auth | Notes |
 |---|---|---|
-| `GET /stats`, `/stats/payments-over-time`, `/stats/department-breakdown`, `/stats/channel-breakdown` | `transactions:view` | Powers the admin dashboard charts. |
-| `GET /admins`, `POST /admins`, `PATCH /admins/:id/role`, `POST /admins/:id/suspend` | `SUPER_ADMIN` role | Creating an admin or changing a role requires step-up. |
+| `GET /stats`, `/stats/payments-over-time`, `/stats/department-breakdown`, `/stats/channel-breakdown` | `transactions:view` | Powers the admin dashboard charts; all figures are narrowed to the admin's scope. |
+| `GET /statement` | `statements:view` | Per-body statement of account (expected vs collected, online vs offline). |
+| `GET /admins`, `POST /admins`, `PATCH /admins/:id/role`, `PATCH /admins/:id/scope`, `PUT /admins/:id/permissions`, `POST /admins/:id/suspend` | `SUPER_ADMIN` role | Creating an admin, changing a role/scope, or granting `receipts:issue` requires step-up. |
 | `POST /reconciliation/run` | `transactions:reconcile` | Body: `{ from, to }` ISO dates. Auto-fixes status drift where local lags Paystack; reports everything else. |
 | `GET /audit-logs` | `audit:view` | Read-only by design — there is no update/delete endpoint for this resource, matching the DB-level immutability. |
 | `GET /security-events`, `POST /security-events/:id/resolve` | `security:view` | |

@@ -145,8 +145,114 @@ const dashboardSummary = {
   latestTransaction: transactions[0],
   recentTransactions: transactions.slice(0, 2),
   isPaid: true,
+  isGraduate: false,
+  hasExtension: false,
+  graduatedAt: null,
+  extensionSession: null,
+  canPay: true,
+  paymentBlockedReason: null,
   receipt: { id: "rcpt-1", receiptNumber: "NCS-2425-000184" },
 };
+
+const offlineClaims = [
+  {
+    id: "claim-1",
+    amountKobo: "150000",
+    paymentDate: iso(-3),
+    bankName: "GTBank",
+    depositorName: "Ada Okafor",
+    paymentReference: "TRF-882104",
+    notes: null,
+    proofUrl: null,
+    status: "PENDING",
+    submittedAt: iso(-2),
+    reviewedAt: null,
+    reviewNotes: null,
+    dues: { id: "dues-1", title: "NACOS Membership Dues", session },
+    student: { fullName: "Blessing Eze", matricNumber: "DCS/23/0052", department: { name: depMath.name }, faculty: { name: faculty.name } },
+    reviewedBy: null,
+    transaction: null,
+  },
+  {
+    id: "claim-2",
+    amountKobo: "150000",
+    paymentDate: iso(-9),
+    bankName: "Zenith Bank",
+    depositorName: "Musa Danladi",
+    paymentReference: "DEP-441920",
+    notes: "Paid at the bursary",
+    proofUrl: null,
+    status: "APPROVED",
+    submittedAt: iso(-8),
+    reviewedAt: iso(-7),
+    reviewNotes: "Confirmed on statement",
+    dues: { id: "dues-1", title: "NACOS Membership Dues", session },
+    student: { fullName: "Musa Danladi", matricNumber: "DCS/22/0381", department: { name: depCS.name }, faculty: { name: faculty.name } },
+    reviewedBy: { email: "finance@nacos.delsu.edu.ng" },
+    transaction: { id: "tx-002", reference: "NCS-TX-9M4KBRA", receipt: { id: "rcpt-3", receiptNumber: "NCS-2425-000190" } },
+  },
+] as const;
+
+const graduates = [
+  {
+    id: "grad-1",
+    matricNumber: "DCS/21/0007",
+    fullName: "Chidi Nwosu",
+    level: "400L",
+    status: "GRADUATED",
+    graduatedAt: iso(-30),
+    hasExtension: false,
+    extensionSession: null,
+    department: { name: depCS.name },
+    faculty: { name: faculty.name },
+  },
+  {
+    id: "grad-2",
+    matricNumber: "DCS/20/0142",
+    fullName: "Halima Bello",
+    level: "400L",
+    status: "GRADUATED",
+    graduatedAt: iso(-400),
+    hasExtension: true,
+    extensionSession: { id: "ses-2025", name: session.name },
+    department: { name: depCS.name },
+    faculty: { name: faculty.name },
+  },
+] as const;
+
+const statement = {
+  session,
+  scope: "ALL",
+  totalStudents: 420,
+  totalExpectedKobo: "63000000",
+  totalCollectedKobo: "57000000",
+  outstandingKobo: "6000000",
+  onlineCollectedKobo: "51000000",
+  offlineCollectedKobo: "6000000",
+  departments: [
+    { departmentId: depCS.id, department: depCS.name, faculty: faculty.name, students: 220, expectedKobo: "33000000", collectedKobo: "27900000", outstandingKobo: "5100000" },
+    { departmentId: depMath.id, department: depMath.name, faculty: faculty.name, students: 113, expectedKobo: "16950000", collectedKobo: "15150000", outstandingKobo: "1800000" },
+    { departmentId: depPhy.id, department: depPhy.name, faculty: faculty.name, students: 87, expectedKobo: "13050000", collectedKobo: "11700000", outstandingKobo: "1350000" },
+  ],
+};
+
+const pendingReceipts = transactions
+  .filter((t) => t.status === "SUCCESS" && !t.receipt)
+  .map((t) => ({ ...t, provider: "PAYSTACK" }));
+
+const issuedReceipts = transactions
+  .filter((t) => t.receipt)
+  .map((t) => ({
+    id: t.receipt!.id,
+    receiptNumber: t.receipt!.receiptNumber,
+    amountKobo: t.amountKobo,
+    issuedAt: t.paidAt,
+    receiptYear: 2024,
+    isBackdated: false,
+    student: { fullName: t.student.fullName, matricNumber: t.student.matricNumber },
+    dues: { title: t.dues.title, session: { name: session.name } },
+    issuedBy: null,
+  }));
 
 const audits = [
   { id: "aud-1", action: "payment.success", entityType: "transaction", entityId: "tx-001", reason: "Paystack webhook", ipAddress: "52.31.220.12", createdAt: iso(-4), actor: null, actorRole: null },
@@ -210,6 +316,12 @@ export interface RoutePattern {
 
 const routes: RoutePattern[] = [
   { method: "GET", match: (p) => p === "/students/me/dashboard", build: () => dashboardSummary },
+  { method: "GET", match: (p) => p === "/offline-payments/me", build: () => ({ claims: offlineClaims }) },
+  { method: "GET", match: (p) => p === "/offline-payments/admin", build: () => ({ items: offlineClaims, total: offlineClaims.length, page: 1, totalPages: 1 }) },
+  { method: "GET", match: (p) => p === "/students/graduates", build: () => ({ items: graduates, total: graduates.length, page: 1, totalPages: 1 }) },
+  { method: "GET", match: (p) => p === "/admin/statement", build: () => statement },
+  { method: "GET", match: (p) => p === "/receipts/admin/pending", build: () => ({ items: pendingReceipts, total: pendingReceipts.length, page: 1, totalPages: 1 }) },
+  { method: "GET", match: (p) => p === "/receipts/admin/issued", build: () => ({ items: issuedReceipts, total: issuedReceipts.length, page: 1, totalPages: 1 }) },
   {
     method: "GET",
     match: (p) => p === "/students/me/history",
@@ -268,7 +380,19 @@ const routes: RoutePattern[] = [
   },
   { method: "GET", match: (p) => p === "/admin/audit-logs", build: () => ({ items: audits, total: audits.length, page: 1, totalPages: 1 }) },
   { method: "GET", match: (p) => p === "/admin/security-events", build: () => ({ items: securityEvents, total: securityEvents.length, page: 1, totalPages: 1 }) },
-  { method: "GET", match: (p) => p === "/admin/admins", build: () => ({ admins }) },
+  {
+    method: "GET",
+    match: (p) => p === "/admin/admins",
+    build: () => ({
+      admins: admins.map((a, i) => ({
+        ...a,
+        adminScopeType: i === 1 ? "DEPARTMENT" : "ALL",
+        adminScopeDepartment: i === 1 ? depCS : null,
+        adminScopeFaculty: i === 1 ? faculty : null,
+        directPermissions: i === 1 ? ["receipts:issue"] : [],
+      })),
+    }),
+  },
   { method: "GET", match: (p) => p === "/reports/paid-unpaid", build: () => ({ data: paidUnpaid }) },
   {
     method: "GET",

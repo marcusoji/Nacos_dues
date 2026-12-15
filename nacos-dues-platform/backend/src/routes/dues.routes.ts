@@ -9,9 +9,9 @@ import { createFacultySchema, createDepartmentSchema } from "../validators/stude
 
 const router = Router();
 
-// Dues are viewable by any authenticated user (students need to see the
-// active amount before paying) but only mutable with DUES_MANAGE.
-router.get("/", authenticate, duesController.listDues);
+// Admin dues register, scoped by the caller's faculty/department. Students
+// resolve their own dues through /students/me/dashboard instead.
+router.get("/", authenticate, requirePermission(PERMISSIONS.DUES_VIEW), duesController.listDues);
 router.post("/", authenticate, requirePermission(PERMISSIONS.DUES_MANAGE), validate({ body: createDuesSchema }), duesController.createDues);
 router.patch(
   "/:id/amount",

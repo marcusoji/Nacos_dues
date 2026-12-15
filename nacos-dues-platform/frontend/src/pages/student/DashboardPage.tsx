@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Clock, ArrowRight, AlertCircle, ShieldCheck, CreditCard, Landmark, Smartphone } from "lucide-react";
+import { CheckCircle2, Clock, ArrowRight, AlertCircle, ShieldCheck, CreditCard, Landmark, Smartphone, GraduationCap } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { DashboardSummary, formatNaira } from "../../types";
 import { Card, CardHeader, CardTitle, CardDescription } from "../../components/ui/Card";
@@ -46,6 +46,41 @@ export default function DashboardPage() {
         </p>
       </div>
 
+      {data.isGraduate && (
+        <Card className={data.hasExtension ? "bg-accent-50 border-accent-100" : "bg-success-50 border-success-100"}>
+          <div className="flex items-start gap-3">
+            <GraduationCap className={`h-5 w-5 shrink-0 mt-0.5 ${data.hasExtension ? "text-accent-600" : "text-success-600"}`} />
+            <div>
+              <p className="text-sm font-medium text-ink-800">
+                {data.hasExtension ? "Graduate — extension approved" : "Congratulations, you've graduated"}
+              </p>
+              <p className="text-xs text-ink-500 mt-1">
+                {data.hasExtension
+                  ? `Your 400 level dues are complete. You may still pay dues for ${data.extensionSession?.name ?? "your extension session"}.`
+                  : "Your 400 level dues are complete. No further payment is expected."}
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {data.canPay === false && data.paymentBlockedReason && (
+        <Card className="bg-danger-50 border-danger-100">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-danger-600 shrink-0 mt-0.5" />
+            <p className="text-sm text-danger-800">
+              {data.paymentBlockedReason === "SUSPENDED"
+                ? "Your student record is suspended. Contact the NACOS secretariat before making a payment."
+                : data.paymentBlockedReason === "WITHDRAWN"
+                  ? "Your student record is marked withdrawn."
+                  : data.paymentBlockedReason === "EXTENSION_SESSION_MISMATCH"
+                    ? `Your extension applies to ${data.extensionSession?.name ?? "a different session"}, which is not the current session.`
+                    : "You have graduated and have no extension, so no further payment is expected."}
+            </p>
+          </div>
+        </Card>
+      )}
+
       {!data.currentSession && (
         <Card className="bg-warn-50 border-warn-100">
           <div className="flex items-start gap-3">
@@ -82,10 +117,18 @@ export default function DashboardPage() {
                     <ShieldCheck className="h-4 w-4" /> View Receipt
                   </Button>
                 </Link>
+              ) : data.isPaid ? (
+                <Button variant="secondary" disabled>
+                  Receipt pending
+                </Button>
               ) : data.latestTransaction && ["PENDING", "PROCESSING"].includes(data.latestTransaction.status) ? (
                 <Link to={`/payment/callback?reference=${data.latestTransaction.reference}`}>
                   <Button variant="secondary">Check Payment Status</Button>
                 </Link>
+              ) : data.canPay === false ? (
+                <Button variant="secondary" disabled>
+                  Payment not available
+                </Button>
               ) : (
                 <Button onClick={() => initializePayment.mutate()} isLoading={initializePayment.isPending}>
                   Pay Dues <ArrowRight className="h-4 w-4" />
@@ -96,7 +139,16 @@ export default function DashboardPage() {
 
           {payError && <p className="text-sm text-danger-600 bg-danger-50 border border-danger-100 rounded-lg px-3 py-2 mt-4">{payError}</p>}
 
-          {!data.isPaid && (
+          {!data.isPaid && data.canPay !== false && (
+            <p className="text-xs text-ink-500 mt-3">
+              Already paid at the bank or by transfer?{" "}
+              <Link to="/offline-payment" className="text-accent-600 hover:text-accent-700 font-medium">
+                Submit it for screening
+              </Link>
+            </p>
+          )}
+
+          {!data.isPaid && data.canPay !== false && (
             <div className="flex items-center gap-4 mt-5 pt-5 border-t border-ink-50 text-xs text-ink-400">
               <span className="flex items-center gap-1.5">
                 <CreditCard className="h-3.5 w-3.5" /> Card

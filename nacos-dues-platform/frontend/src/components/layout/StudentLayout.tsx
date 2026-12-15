@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from "react-router-dom";
 import type { ReactNode } from "react";
-import { LayoutDashboard, History, LogOut } from "lucide-react";
+import { LayoutDashboard, History, LogOut, Landmark } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { BrandMark } from "../ui/BrandMark";
 
@@ -16,6 +16,7 @@ export function StudentLayout() {
           <nav className="hidden sm:flex items-center gap-1">
             <NavItem to="/dashboard" icon={<LayoutDashboard className="h-4 w-4" />} label="Dashboard" />
             <NavItem to="/history" icon={<History className="h-4 w-4" />} label="History" />
+            <NavItem to="/offline-payment" icon={<Landmark className="h-4 w-4" />} label="Bank Payment" />
           </nav>
 
           <div className="flex items-center gap-3">
@@ -36,6 +37,7 @@ export function StudentLayout() {
         <nav className="sm:hidden flex items-center gap-1 px-4 pb-2">
           <NavItem to="/dashboard" icon={<LayoutDashboard className="h-4 w-4" />} label="Dashboard" />
           <NavItem to="/history" icon={<History className="h-4 w-4" />} label="History" />
+          <NavItem to="/offline-payment" icon={<Landmark className="h-4 w-4" />} label="Bank" />
         </nav>
       </header>
 

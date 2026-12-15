@@ -23,6 +23,7 @@ const PaymentCallbackPage = lazy(() => import("./pages/student/PaymentCallbackPa
 const PaymentHistoryPage = lazy(() => import("./pages/student/PaymentHistoryPage"));
 const ReceiptPage = lazy(() => import("./pages/student/ReceiptPage"));
 const MfaSetupPage = lazy(() => import("./pages/student/MfaSetupPage"));
+const OfflinePaymentPage = lazy(() => import("./pages/student/OfflinePaymentPage"));
 
 const AdminDashboardPage = lazy(() => import("./pages/admin/AdminDashboardPage"));
 const StudentsPage = lazy(() => import("./pages/admin/StudentsPage"));
@@ -31,6 +32,10 @@ const DuesManagementPage = lazy(() => import("./pages/admin/DuesManagementPage")
 const TransactionsPage = lazy(() => import("./pages/admin/TransactionsPage"));
 const TransactionDetailPage = lazy(() => import("./pages/admin/TransactionDetailPage"));
 const ReconciliationPage = lazy(() => import("./pages/admin/ReconciliationPage"));
+const OfflinePaymentsPage = lazy(() => import("./pages/admin/OfflinePaymentsPage"));
+const GraduatesPage = lazy(() => import("./pages/admin/GraduatesPage"));
+const ReceiptIssuancePage = lazy(() => import("./pages/admin/ReceiptIssuancePage"));
+const StatementPage = lazy(() => import("./pages/admin/StatementPage"));
 const ReportsPage = lazy(() => import("./pages/admin/ReportsPage"));
 const AuditLogsPage = lazy(() => import("./pages/admin/AuditLogsPage"));
 const SecurityEventsPage = lazy(() => import("./pages/admin/SecurityEventsPage"));
@@ -57,6 +62,7 @@ export default function App() {
             <Route path="/payment/callback" element={<PaymentCallbackPage />} />
             <Route path="/history" element={<PaymentHistoryPage />} />
             <Route path="/receipts/:id" element={<ReceiptPage />} />
+            <Route path="/offline-payment" element={<OfflinePaymentPage />} />
             <Route path="/settings/mfa" element={<MfaSetupPage />} />
           </Route>
         </Route>
@@ -84,6 +90,18 @@ export default function App() {
             </Route>
             <Route element={<RequirePermission permission={PERMISSIONS.REPORTS_VIEW} />}>
               <Route path="/admin/reports" element={<ReportsPage />} />
+            </Route>
+            <Route element={<RequirePermission permission={PERMISSIONS.OFFLINE_PAYMENTS_VIEW} />}>
+              <Route path="/admin/offline-payments" element={<OfflinePaymentsPage />} />
+            </Route>
+            <Route element={<RequirePermission permission={PERMISSIONS.GRADUATES_VIEW} />}>
+              <Route path="/admin/graduates" element={<GraduatesPage />} />
+            </Route>
+            <Route element={<RequirePermission permission={PERMISSIONS.RECEIPTS_ISSUE} />}>
+              <Route path="/admin/receipts" element={<ReceiptIssuancePage />} />
+            </Route>
+            <Route element={<RequirePermission permission={PERMISSIONS.STATEMENTS_VIEW} />}>
+              <Route path="/admin/statement" element={<StatementPage />} />
             </Route>
             <Route element={<RequirePermission permission={PERMISSIONS.AUDIT_VIEW} />}>
               <Route path="/admin/audit-logs" element={<AuditLogsPage />} />

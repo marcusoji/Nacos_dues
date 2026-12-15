@@ -4,6 +4,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 import * as studentService from "../services/student.service";
 import { AppError } from "../utils/AppError";
 import { listStudentsQuerySchema } from "../validators/student.validators";
+import { actorScopeFromUser } from "../utils/scope";
 
 type ListStudentsQuery = z.infer<typeof listStudentsQuerySchema>;
 
@@ -30,7 +31,7 @@ export const getOwnHistory = asyncHandler(async (req: Request, res: Response) =>
 
 // --- Admin ---
 export const listStudents = asyncHandler(async (req: Request, res: Response) => {
-  const result = await studentService.listStudents(req.query as unknown as ListStudentsQuery);
+  const result = await studentService.listStudents(req.query as unknown as ListStudentsQuery, actorScopeFromUser(req.user));
   res.status(200).json(result);
 });
 

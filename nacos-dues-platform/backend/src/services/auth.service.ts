@@ -13,6 +13,7 @@ import {
 import { ROLES } from "../constants/permissions";
 import { logAudit, logSecurityEvent } from "./audit.service";
 import { decryptSecret, encryptSecret } from "./mfa.service";
+import { normalizeScope } from "../utils/scope";
 
 interface RequestContext {
   ipAddress?: string;
@@ -21,22 +22,45 @@ interface RequestContext {
 
 /** Loads a user's roles + flattened permission codes in one query, used to
  * build the access token payload and to re-check permissions on every
- * request via the auth middleware. */
+ * request via the auth middleware. Direct per-user grants (e.g. the
+ * `receipts:issue` capability given to selected admins) are unioned in on
+ * top of role permissions. */
 async function loadRolesAndPermissions(userId: string) {
-  const userRoles = await prisma.userRole.findMany({
-    where: { userId },
-    include: { role: { include: { permissions: { include: { permission: true } } } } },
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    include: {
+      adminScopeDepartment: { select: { facultyId: true } },
+      roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
+      directPermissions: { include: { permission: true } },
+    },
   });
-  const roles: string[] = userRoles.map((ur) => ur.role.name);
+  const roles: string[] = user.roles.map((ur) => ur.role.name);
   const permissions: string[] = Array.from(
-    new Set(userRoles.flatMap((ur) => ur.role.permissions.map((rp) => rp.permission.code)))
+    new Set([
+      ...user.roles.flatMap((ur) => ur.role.permissions.map((rp) => rp.permission.code)),
+      ...user.directPermissions.map((up) => up.permission.code),
+    ])
   );
-  return { roles, permissions };
+  const scope = normalizeScope({
+    adminScopeType: user.adminScopeType,
+    adminScopeFacultyId: user.adminScopeFacultyId,
+    adminScopeDepartmentId: user.adminScopeDepartmentId,
+    adminScopeDepartmentFacultyId: user.adminScopeDepartment?.facultyId,
+  });
+  return { roles, permissions, scope };
 }
 
 async function issueSession(userId: string, studentId: string | undefined, ctx: RequestContext) {
-  const { roles, permissions } = await loadRolesAndPermissions(userId);
-  const accessToken = signAccessToken({ sub: userId, studentId, roles, permissions });
+  const { roles, permissions, scope } = await loadRolesAndPermissions(userId);
+  const accessToken = signAccessToken({
+    sub: userId,
+    studentId,
+    roles,
+    permissions,
+    scopeType: scope.scopeType,
+    scopeFacultyId: scope.facultyId ?? null,
+    scopeDepartmentId: scope.departmentId ?? null,
+  });
   const { token: refreshToken, hash } = generateRefreshToken();
 
   await prisma.refreshToken.create({

@@ -3,11 +3,13 @@ import { prisma } from "../config/prisma";
 import { AppError } from "../utils/AppError";
 import { logAudit } from "./audit.service";
 import { resolveApplicableDues } from "./dues.service";
+import { evaluatePaymentEligibility } from "../utils/graduation";
+import { ActorScope, studentScopeWhere } from "../utils/scope";
 
 export async function getOwnProfile(studentId: string) {
   const student = await prisma.student.findUnique({
     where: { id: studentId },
-    include: { department: true, faculty: true, user: { select: { email: true, phone: true, mfaEnabled: true } } },
+    include: { department: true, faculty: true, extensionSession: true, user: { select: { email: true, phone: true, mfaEnabled: true } } },
   });
   if (!student) throw AppError.notFound("Student profile not found.");
   return student;
@@ -22,17 +24,49 @@ export async function getOwnProfile(studentId: string) {
 export async function getDashboardSummary(studentId: string) {
   const student = await prisma.student.findUniqueOrThrow({
     where: { id: studentId },
-    include: { department: true, faculty: true },
+    include: { department: true, faculty: true, extensionSession: true },
   });
+
+  const eligibility = evaluatePaymentEligibility(student);
+  const isGraduate = student.status === "GRADUATED";
+  const base = {
+    isGraduate,
+    hasExtension: student.hasExtension,
+    graduatedAt: student.graduatedAt,
+    extensionSession: student.extensionSession,
+    canPay: eligibility.allowed,
+    paymentBlockedReason: eligibility.allowed ? null : eligibility.reason,
+  };
 
   const currentSession = await prisma.academicSession.findFirst({ where: { isCurrent: true } });
   if (!currentSession) {
-    return { student, currentSession: null, dues: null, latestTransaction: null, isPaid: false };
+    return { student, currentSession: null, dues: null, latestTransaction: null, isPaid: false, ...base };
+  }
+
+  // A graduate's extension is tied to one session. If that session is not the
+  // current one, there is nothing to pay now — don't show the current
+  // session's dues and then reject the charge at initialize time.
+  if (
+    student.status === "GRADUATED" &&
+    student.hasExtension &&
+    student.extensionSessionId &&
+    student.extensionSessionId !== currentSession.id
+  ) {
+    return {
+      student,
+      currentSession,
+      dues: null,
+      latestTransaction: null,
+      isPaid: false,
+      ...base,
+      canPay: false,
+      paymentBlockedReason: "EXTENSION_SESSION_MISMATCH" as const,
+    };
   }
 
   const dues = await resolveApplicableDues(student, currentSession.id);
   if (!dues) {
-    return { student, currentSession, dues: null, latestTransaction: null, isPaid: false };
+    return { student, currentSession, dues: null, latestTransaction: null, isPaid: false, ...base };
   }
 
   const transactions = await prisma.transaction.findMany({
@@ -52,6 +86,7 @@ export async function getDashboardSummary(studentId: string) {
     recentTransactions: transactions,
     isPaid: Boolean(successTx),
     receipt: successTx?.receipt ?? null,
+    ...base,
   };
 }
 
@@ -73,15 +108,19 @@ export async function getOwnTransactionHistory(studentId: string, page: number, 
 // Admin: listing, search/filter, pagination (Section 24/32 — never load
 // thousands of rows into the browser at once).
 // ---------------------------------------------------------------------------
-export async function listStudents(params: {
-  search?: string;
-  departmentId?: string;
-  facultyId?: string;
-  status?: string;
-  page: number;
-  pageSize: number;
-}) {
-  const where = {
+export async function listStudents(
+  params: {
+    search?: string;
+    departmentId?: string;
+    facultyId?: string;
+    status?: string;
+    page: number;
+    pageSize: number;
+  },
+  scope?: ActorScope
+) {
+  const where: Prisma.StudentWhereInput = {
+    ...(scope ? studentScopeWhere(scope) : {}),
     ...(params.search
       ? {
           OR: [

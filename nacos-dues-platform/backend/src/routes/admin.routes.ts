@@ -13,6 +13,8 @@ import {
   runReconciliationSchema,
   listAuditLogsQuerySchema,
   listSecurityEventsQuerySchema,
+  updateAdminScopeSchema,
+  setAdminPermissionsSchema,
 } from "../validators/admin.validators";
 
 const router = Router();
@@ -45,6 +47,13 @@ router.get(
   validate({ query: requiredSessionQuerySchema }),
   adminController.getChannelBreakdown
 );
+router.get(
+  "/statement",
+  authenticate,
+  requirePermission(PERMISSIONS.STATEMENTS_VIEW),
+  validate({ query: requiredSessionQuerySchema }),
+  adminController.getStatementOfAccount
+);
 
 // SUPER_ADMIN only — managing who has admin power over the system at all.
 router.get("/admins", authenticate, requireAnyRole(ROLES.SUPER_ADMIN), adminController.listAdmins);
@@ -63,6 +72,22 @@ router.patch(
   requireStepUp("ADMIN_ROLE_CHANGE"),
   validate({ body: changeAdminRoleSchema }),
   adminController.changeAdminRole
+);
+router.patch(
+  "/admins/:id/scope",
+  authenticate,
+  requireAnyRole(ROLES.SUPER_ADMIN),
+  requireStepUp("ADMIN_PERMISSION_CHANGE"),
+  validate({ body: updateAdminScopeSchema }),
+  adminController.updateAdminScope
+);
+router.put(
+  "/admins/:id/permissions",
+  authenticate,
+  requireAnyRole(ROLES.SUPER_ADMIN),
+  requireStepUp("ADMIN_PERMISSION_CHANGE"),
+  validate({ body: setAdminPermissionsSchema }),
+  adminController.setAdminPermissions
 );
 router.post("/admins/:id/suspend", authenticate, requireAnyRole(ROLES.SUPER_ADMIN), adminController.suspendAdmin);
 

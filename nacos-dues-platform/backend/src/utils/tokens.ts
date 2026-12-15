@@ -7,12 +7,16 @@ export interface AccessTokenPayload {
   studentId?: string;
   roles: string[];
   permissions: string[];
+  /** Admin data scope — see utils/scope.ts. Absent/ALL for students. */
+  scopeType?: "ALL" | "FACULTY" | "DEPARTMENT";
+  scopeFacultyId?: string | null;
+  scopeDepartmentId?: string | null;
   type: "access";
 }
 
 export function signAccessToken(payload: Omit<AccessTokenPayload, "type">): string {
   return jwt.sign({ ...payload, type: "access" }, env.ACCESS_TOKEN_SECRET, {
-    expiresIn: env.ACCESS_TOKEN_TTL,
+    expiresIn: env.ACCESS_TOKEN_TTL as jwt.SignOptions["expiresIn"],
     issuer: "nacos-dues-api",
   });
 }

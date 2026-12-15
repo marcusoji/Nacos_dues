@@ -10,8 +10,11 @@ import { DEFAULT_ENABLED_CHANNELS, mapPaystackChannel } from "../constants/payst
 import { resolveApplicableDues } from "./dues.service";
 import * as paystackService from "./paystack.service";
 import { issueReceiptForTransaction } from "./receipt.service";
+import { applyGraduationIfEligible } from "./graduation.service";
 import { logAudit, logSecurityEvent } from "./audit.service";
 import { queuePaymentSuccessEmail } from "./notification.service";
+import { evaluatePaymentEligibility } from "../utils/graduation";
+import { ActorScope, isWithinScope, transactionScopeWhere } from "../utils/scope";
 import { PaystackVerifyResponseData } from "../types/paystack.types";
 
 const ACTIVE_STATUSES: TransactionStatus[] = ["INITIATED", "PENDING", "PROCESSING"];
@@ -144,8 +147,29 @@ export async function initializePayment(input: {
   const student = await prisma.student.findUnique({ where: { id: input.studentId } });
   if (!student) throw AppError.notFound("Student profile not found.");
 
+  const eligibility = evaluatePaymentEligibility(student);
+  if (!eligibility.allowed) {
+    if (eligibility.reason === "GRADUATED_WITHOUT_EXTENSION") {
+      throw AppError.forbidden(
+        "You have graduated and do not have an active extension, so there are no dues to pay. Contact the NACOS executives if you believe this is wrong.",
+        "GRADUATED_NO_EXTENSION"
+      );
+    }
+    throw AppError.forbidden("Your student record is not eligible to make a payment. Contact a NACOS administrator.", eligibility.reason);
+  }
+
   const currentSession = await prisma.academicSession.findFirst({ where: { isCurrent: true } });
   if (!currentSession) throw AppError.badRequest("No academic session is currently active.", "NO_ACTIVE_SESSION");
+
+  // An extension is granted for a specific session (usually the spill-over
+  // session). A graduate whose extension belongs to a different session must
+  // not be charged the current session's dues.
+  if (student.status === "GRADUATED" && student.hasExtension && student.extensionSessionId && student.extensionSessionId !== currentSession.id) {
+    throw AppError.forbidden(
+      "Your extension applies to a different academic session, so there are no dues to pay in this session.",
+      "EXTENSION_SESSION_MISMATCH"
+    );
+  }
 
   // Server resolves the applicable dues AND its amount — the request body
   // never carries an amount, dues id override, or session id (Section 13).
@@ -297,6 +321,7 @@ async function reconcileTransactionWithPaystackData(
 
     if (mappedStatus === "SUCCESS") {
       await issueReceiptForTransaction(tx, updated);
+      await applyGraduationIfEligible(tx, updated.studentId, updated.sessionId);
     }
 
     return { transaction: updated, mismatch: false };
@@ -509,18 +534,22 @@ async function handleNonChargeSuccessEvent(
 // ---------------------------------------------------------------------------
 // Admin-facing
 // ---------------------------------------------------------------------------
-export async function listTransactionsAdmin(params: {
-  search?: string;
-  status?: TransactionStatus;
-  channel?: PaymentChannel;
-  sessionId?: string;
-  departmentId?: string;
-  from?: Date;
-  to?: Date;
-  page: number;
-  pageSize: number;
-}) {
+export async function listTransactionsAdmin(
+  scope: ActorScope,
+  params: {
+    search?: string;
+    status?: TransactionStatus;
+    channel?: PaymentChannel;
+    sessionId?: string;
+    departmentId?: string;
+    from?: Date;
+    to?: Date;
+    page: number;
+    pageSize: number;
+  }
+) {
   const where: Prisma.TransactionWhereInput = {
+    ...transactionScopeWhere(scope),
     ...(params.status ? { status: params.status } : {}),
     ...(params.channel ? { channel: params.channel } : {}),
     ...(params.sessionId ? { sessionId: params.sessionId } : {}),
@@ -558,7 +587,7 @@ export async function listTransactionsAdmin(params: {
   return { items, total, page: params.page, pageSize: params.pageSize, totalPages: Math.ceil(total / params.pageSize) };
 }
 
-export async function getTransactionAdmin(id: string) {
+export async function getTransactionAdmin(scope: ActorScope, id: string) {
   const transaction = await prisma.transaction.findUnique({
     where: { id },
     include: {
@@ -566,7 +595,7 @@ export async function getTransactionAdmin(id: string) {
       // student.department.name directly, and a flat `student: true`
       // would leave that relation unloaded (undefined at runtime, not an
       // empty object) — crashing that page on every single view.
-      student: { include: { department: true } },
+      student: { include: { department: true, faculty: true } },
       dues: true,
       receipt: true,
       events: { orderBy: { createdAt: "asc" } },
@@ -574,6 +603,13 @@ export async function getTransactionAdmin(id: string) {
     },
   });
   if (!transaction) throw AppError.notFound("Transaction not found.");
+
+  // A scoped admin must not be able to read another department's transaction
+  // by guessing its id. Return the same 404 as a genuinely missing row so the
+  // endpoint cannot be used to probe for existence.
+  if (!isWithinScope(scope, { departmentId: transaction.student.departmentId, facultyId: transaction.student.facultyId })) {
+    throw AppError.notFound("Transaction not found.");
+  }
   return transaction;
 }
 
@@ -588,6 +624,7 @@ export async function manuallyCorrectTransaction(input: {
   newStatus: TransactionStatus;
   reason: string;
   actorUserId: string;
+  scope?: ActorScope;
   ctx: { ipAddress?: string; userAgent?: string };
 }) {
   if (!input.reason?.trim() || input.reason.trim().length < 10) {
@@ -595,7 +632,16 @@ export async function manuallyCorrectTransaction(input: {
   }
 
   return prisma.$transaction(async (tx) => {
-    const transaction = await tx.transaction.findUniqueOrThrow({ where: { id: input.transactionId } });
+    const transaction = await tx.transaction.findUniqueOrThrow({
+      where: { id: input.transactionId },
+      include: { student: { select: { departmentId: true, facultyId: true } } },
+    });
+    if (
+      input.scope &&
+      !isWithinScope(input.scope, { departmentId: transaction.student.departmentId, facultyId: transaction.student.facultyId })
+    ) {
+      throw AppError.notFound("Transaction not found.");
+    }
     assertValidTransition(transaction.status, input.newStatus);
 
     const updated = await tx.transaction.update({
@@ -635,6 +681,7 @@ export async function manuallyCorrectTransaction(input: {
 
     if (input.newStatus === "SUCCESS") {
       await issueReceiptForTransaction(tx, updated);
+      await applyGraduationIfEligible(tx, updated.studentId, updated.sessionId);
     }
     if (input.newStatus === "REVERSED" || input.newStatus === "REFUNDED") {
       await tx.receipt.updateMany({

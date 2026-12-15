@@ -12,6 +12,10 @@ import {
   UserCog,
   Settings,
   LogOut,
+  GraduationCap,
+  Landmark,
+  ReceiptText,
+  BookOpenCheck,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { BrandMark } from "../ui/BrandMark";
@@ -34,6 +38,10 @@ export function AdminLayout() {
     { to: "/admin/dues", icon: <Wallet className="h-4.5 w-4.5" />, label: "Dues & Sessions", permission: PERMISSIONS.DUES_VIEW },
     { to: "/admin/transactions", icon: <Receipt className="h-4.5 w-4.5" />, label: "Transactions", permission: PERMISSIONS.TRANSACTIONS_VIEW },
     { to: "/admin/reconciliation", icon: <GitCompareArrows className="h-4.5 w-4.5" />, label: "Reconciliation", permission: PERMISSIONS.TRANSACTIONS_RECONCILE },
+    { to: "/admin/offline-payments", icon: <Landmark className="h-4.5 w-4.5" />, label: "Offline Payments", permission: PERMISSIONS.OFFLINE_PAYMENTS_VIEW },
+    { to: "/admin/graduates", icon: <GraduationCap className="h-4.5 w-4.5" />, label: "Graduates", permission: PERMISSIONS.GRADUATES_VIEW },
+    { to: "/admin/receipts", icon: <ReceiptText className="h-4.5 w-4.5" />, label: "Receipt Issuance", permission: PERMISSIONS.RECEIPTS_ISSUE },
+    { to: "/admin/statement", icon: <BookOpenCheck className="h-4.5 w-4.5" />, label: "Statement of Account", permission: PERMISSIONS.STATEMENTS_VIEW },
     { to: "/admin/reports", icon: <FileBarChart className="h-4.5 w-4.5" />, label: "Reports", permission: PERMISSIONS.REPORTS_VIEW },
     { to: "/admin/audit-logs", icon: <ScrollText className="h-4.5 w-4.5" />, label: "Audit Logs", permission: PERMISSIONS.AUDIT_VIEW },
     { to: "/admin/security", icon: <ShieldAlert className="h-4.5 w-4.5" />, label: "Security", permission: PERMISSIONS.SECURITY_VIEW },

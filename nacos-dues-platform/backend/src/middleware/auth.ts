@@ -5,6 +5,7 @@ import { verifyAccessToken } from "../utils/tokens";
 import { PermissionCode } from "../constants/permissions";
 import { prisma } from "../config/prisma";
 import { logSecurityEvent } from "../services/audit.service";
+import { normalizeScope } from "../utils/scope";
 
 /**
  * Reads the access token from the httpOnly cookie (never from a header or
@@ -12,7 +13,7 @@ import { logSecurityEvent } from "../services/audit.service";
  * intentionally the ONLY place that trusts a JWT; everything downstream
  * trusts req.user, not the raw token.
  */
-export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function authenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const token = req.cookies?.access_token as string | undefined;
   if (!token) {
     next(AppError.unauthorized());
@@ -25,13 +26,49 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     // Defense in depth: confirm the user still exists, isn't suspended, and
     // isn't soft-deleted, even though the JWT itself is still valid. Catches
     // "admin was just deactivated but their token has 14 more minutes."
-    const user = await prisma.user.findUnique({ where: { id: payload.sub } });
+    // The admin scope is also re-read here rather than trusted from the
+    // token, so moving an admin to a different department takes effect on
+    // their very next request instead of at token expiry.
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: {
+        adminScopeDepartment: { select: { facultyId: true } },
+        roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
+        directPermissions: { include: { permission: true } },
+      },
+    });
     if (!user || user.deletedAt || user.status !== "ACTIVE") {
       next(AppError.unauthorized("Session is no longer valid.", "SESSION_INVALID"));
       return;
     }
 
-    req.user = payload;
+    const scope = normalizeScope({
+      adminScopeType: user.adminScopeType,
+      adminScopeFacultyId: user.adminScopeFacultyId,
+      adminScopeDepartmentId: user.adminScopeDepartmentId,
+      adminScopeDepartmentFacultyId: user.adminScopeDepartment?.facultyId,
+    });
+
+    // Roles and permissions are re-derived from the database on every
+    // request, not trusted from the token: revoking a role or a direct
+    // `receipts:issue` grant must take effect immediately, not whenever the
+    // access token happens to expire.
+    const roles = user.roles.map((ur) => ur.role.name);
+    const permissions = Array.from(
+      new Set([
+        ...user.roles.flatMap((ur) => ur.role.permissions.map((rp) => rp.permission.code)),
+        ...user.directPermissions.map((up) => up.permission.code),
+      ])
+    );
+
+    req.user = {
+      ...payload,
+      roles,
+      permissions,
+      scopeType: scope.scopeType,
+      scopeFacultyId: scope.facultyId ?? null,
+      scopeDepartmentId: scope.departmentId ?? null,
+    };
     next();
   } catch (err) {
     if (err instanceof jwt.TokenExpiredError) {

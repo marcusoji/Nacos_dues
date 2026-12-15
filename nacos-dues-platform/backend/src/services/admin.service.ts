@@ -1,7 +1,7 @@
 import { Prisma, SecuritySeverity } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { AppError } from "../utils/AppError";
-import { ROLES, RoleName } from "../constants/permissions";
+import { ROLES, RoleName, PERMISSIONS } from "../constants/permissions";
 import { hashPassword } from "../utils/password";
 import { logAudit } from "./audit.service";
 import { reconcileTransactionWithPaystackData } from "./payment.service";
@@ -9,6 +9,13 @@ import { pickBestMatchingDues } from "./dues.service";
 import * as paystackService from "./paystack.service";
 import { logger } from "../config/logger";
 import { env } from "../config/env";
+import {
+  ActorScope,
+  billableStudentScopeWhere,
+  duesScopeWhere,
+  studentScopeWhere,
+  transactionScopeWhere,
+} from "../utils/scope";
 
 // ---------------------------------------------------------------------------
 // Dashboard statistics (Section 24)
@@ -24,16 +31,19 @@ import { env } from "../config/env";
  * payment flow itself uses — so this figure can never disagree with what
  * students are actually charged.
  */
-async function computeTotalExpectedKobo(sessionId: string): Promise<bigint> {
+async function computeTotalExpectedKobo(sessionId: string, scope: ActorScope): Promise<bigint> {
   const [students, dues]: [
-    { departmentId: string; facultyId: string }[],
+    { departmentId: string; facultyId: string; level: string }[],
     Prisma.DuesGetPayload<{ include: { assignments: true } }>[]
   ] = await Promise.all([
     prisma.student.findMany({
-      where: { status: "ACTIVE", deletedAt: null },
-      select: { departmentId: true, facultyId: true },
+      where: billableStudentScopeWhere(scope, sessionId),
+      select: { departmentId: true, facultyId: true, level: true },
     }),
-    prisma.dues.findMany({ where: { sessionId, isActive: true }, include: { assignments: true } }),
+    prisma.dues.findMany({
+      where: { sessionId, isActive: true, deletedAt: null, ...duesScopeWhere(scope) },
+      include: { assignments: true },
+    }),
   ]);
 
   let total = 0n;
@@ -44,76 +54,197 @@ async function computeTotalExpectedKobo(sessionId: string): Promise<bigint> {
   return total;
 }
 
-export async function getDashboardStats(sessionId?: string) {
+export async function getDashboardStats(scope: ActorScope, sessionId?: string) {
   const session = sessionId
     ? await prisma.academicSession.findUnique({ where: { id: sessionId } })
     : await prisma.academicSession.findFirst({ where: { isCurrent: true } });
 
   const [totalStudents, dues] = await Promise.all([
-    prisma.student.count({ where: { deletedAt: null, status: "ACTIVE" } }),
-    session ? prisma.dues.findMany({ where: { sessionId: session.id, isActive: true } }) : Promise.resolve([]),
+    session
+      ? prisma.student.count({ where: billableStudentScopeWhere(scope, session.id) })
+      : prisma.student.count({ where: { ...studentScopeWhere(scope), deletedAt: null, status: "ACTIVE" } }),
+    session
+      ? prisma.dues.findMany({ where: { sessionId: session.id, isActive: true, deletedAt: null, ...duesScopeWhere(scope) } })
+      : Promise.resolve([]),
   ]);
 
   const duesIds = dues.map((d) => d.id);
 
-  const [successCount, pendingCount, failedCount, successAgg] = await Promise.all([
-    prisma.transaction.count({ where: { duesId: { in: duesIds }, status: "SUCCESS" } }),
-    prisma.transaction.count({ where: { duesId: { in: duesIds }, status: { in: ["PENDING", "PROCESSING"] } } }),
-    prisma.transaction.count({ where: { duesId: { in: duesIds }, status: { in: ["FAILED", "ABANDONED"] } } }),
-    prisma.transaction.aggregate({ where: { duesId: { in: duesIds }, status: "SUCCESS" }, _sum: { amountKobo: true } }),
+  const [paidStudentRows, pendingCount, failedCount, successAgg] = await Promise.all([
+    prisma.transaction.findMany({
+      where: { duesId: { in: duesIds }, status: "SUCCESS", ...transactionScopeWhere(scope) },
+      select: { studentId: true },
+      distinct: ["studentId"],
+    }),
+    prisma.transaction.count({ where: { duesId: { in: duesIds }, status: { in: ["PENDING", "PROCESSING"] }, ...transactionScopeWhere(scope) } }),
+    prisma.transaction.count({ where: { duesId: { in: duesIds }, status: { in: ["FAILED", "ABANDONED"] }, ...transactionScopeWhere(scope) } }),
+    prisma.transaction.aggregate({ where: { duesId: { in: duesIds }, status: "SUCCESS", ...transactionScopeWhere(scope) }, _sum: { amountKobo: true } }),
   ]);
 
-  const totalExpectedKobo = session ? await computeTotalExpectedKobo(session.id) : 0n;
+  const totalExpectedKobo = session ? await computeTotalExpectedKobo(session.id, scope) : 0n;
   const totalCollectedKobo = successAgg._sum.amountKobo ?? 0n;
+  const paidStudents = paidStudentRows.length;
 
   return {
     session,
+    scope: scope.scopeType,
     totalStudents,
-    paidStudents: successCount,
-    unpaidStudents: Math.max(totalStudents - successCount, 0),
+    paidStudents,
+    unpaidStudents: Math.max(totalStudents - paidStudents, 0),
     pendingPayments: pendingCount,
     failedPayments: failedCount,
     totalExpectedKobo: totalExpectedKobo.toString(),
     totalCollectedKobo: totalCollectedKobo.toString(),
-    collectionPercentage: totalStudents > 0 ? Math.round((successCount / totalStudents) * 1000) / 10 : 0,
+    outstandingKobo: (totalExpectedKobo > totalCollectedKobo ? totalExpectedKobo - totalCollectedKobo : 0n).toString(),
+    collectionPercentage: totalStudents > 0 ? Math.round((paidStudents / totalStudents) * 1000) / 10 : 0,
   };
 }
 
-export async function getPaymentsOverTime(sessionId: string, days = 30) {
+export async function getPaymentsOverTime(scope: ActorScope, sessionId: string, days = 30) {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const scopeClause =
+    scope.scopeType === "DEPARTMENT" && scope.departmentId
+      ? Prisma.sql`AND s.department_id = ${scope.departmentId}`
+      : scope.scopeType === "FACULTY" && scope.facultyId
+        ? Prisma.sql`AND s.faculty_id = ${scope.facultyId}`
+        : Prisma.empty;
+
   const rows = await prisma.$queryRaw<{ day: Date; count: bigint; total: bigint }[]>`
-    SELECT date_trunc('day', "paid_at") as day, COUNT(*)::bigint as count, COALESCE(SUM("amount_kobo"), 0)::bigint as total
-    FROM transactions
-    WHERE "session_id" = ${sessionId} AND status = 'SUCCESS' AND "paid_at" >= ${since}
+    SELECT date_trunc('day', t."paid_at") as day, COUNT(*)::bigint as count, COALESCE(SUM(t."amount_kobo"), 0)::bigint as total
+    FROM transactions t
+    JOIN students s ON s.id = t."student_id"
+    WHERE t."session_id" = ${sessionId} AND t.status = 'SUCCESS' AND t."paid_at" >= ${since} ${scopeClause}
     GROUP BY 1 ORDER BY 1 ASC
   `;
   return rows.map((r) => ({ date: r.day, count: Number(r.count), totalKobo: r.total.toString() }));
 }
 
-export async function getDepartmentBreakdown(sessionId: string) {
-  const departments = await prisma.department.findMany({ where: { deletedAt: null }, include: { faculty: true } });
+export async function getDepartmentBreakdown(scope: ActorScope, sessionId: string) {
+  const departments = await prisma.department.findMany({
+    where: {
+      deletedAt: null,
+      ...(scope.scopeType === "DEPARTMENT" && scope.departmentId ? { id: scope.departmentId } : {}),
+      ...(scope.scopeType === "FACULTY" && scope.facultyId ? { facultyId: scope.facultyId } : {}),
+    },
+    include: { faculty: true },
+  });
+  const billableAll: ActorScope = { scopeType: "ALL" };
   const results = await Promise.all(
     departments.map(async (dept) => {
-      const [studentCount, paidCount] = await Promise.all([
-        prisma.student.count({ where: { departmentId: dept.id, deletedAt: null, status: "ACTIVE" } }),
-        prisma.transaction.count({
+      const [studentCount, paidRows] = await Promise.all([
+        prisma.student.count({
+          where: { departmentId: dept.id, ...billableStudentScopeWhere(billableAll, sessionId) },
+        }),
+        prisma.transaction.findMany({
           where: { status: "SUCCESS", sessionId, student: { departmentId: dept.id } },
+          select: { studentId: true },
+          distinct: ["studentId"],
         }),
       ]);
-      return { department: dept.name, faculty: dept.faculty.name, studentCount, paidCount };
+      return { departmentId: dept.id, department: dept.name, faculty: dept.faculty.name, studentCount, paidCount: paidRows.length };
     })
   );
   return results.filter((r) => r.studentCount > 0);
 }
 
-export async function getChannelBreakdown(sessionId: string) {
+export async function getChannelBreakdown(scope: ActorScope, sessionId: string) {
   const rows = await prisma.transaction.groupBy({
     by: ["channel"],
-    where: { sessionId, status: "SUCCESS" },
+    where: { sessionId, status: "SUCCESS", ...transactionScopeWhere(scope) },
     _count: { _all: true },
     _sum: { amountKobo: true },
   });
   return rows.map((r) => ({ channel: r.channel ?? "UNKNOWN", count: r._count._all, totalKobo: (r._sum.amountKobo ?? 0n).toString() }));
+}
+
+/**
+ * Per-body statement of account. Every payment settles into one Paystack
+ * account, but this breaks the money down by the admin's scope so a
+ * department/faculty executive can see exactly what their own body collected
+ * (online and offline-cleared) against what it expected.
+ */
+export async function getStatementOfAccount(scope: ActorScope, sessionId: string) {
+  const session = await prisma.academicSession.findUnique({ where: { id: sessionId } });
+  if (!session) throw AppError.notFound("Academic session not found.");
+
+  const [students, dues, transactions] = await Promise.all([
+    prisma.student.findMany({
+      where: billableStudentScopeWhere(scope, sessionId),
+      select: {
+        id: true,
+        departmentId: true,
+        facultyId: true,
+        level: true,
+        department: { select: { name: true } },
+        faculty: { select: { name: true } },
+      },
+    }),
+    prisma.dues.findMany({
+      where: { sessionId, isActive: true, deletedAt: null, ...duesScopeWhere(scope) },
+      include: { assignments: true },
+    }),
+    prisma.transaction.findMany({
+      where: { sessionId, status: "SUCCESS", ...transactionScopeWhere(scope) },
+      select: { studentId: true, amountKobo: true, provider: true },
+    }),
+  ]);
+
+  const byDepartment = new Map<
+    string,
+    { departmentId: string; department: string; faculty: string; students: number; expectedKobo: bigint; collectedKobo: bigint }
+  >();
+
+  let totalExpectedKobo = 0n;
+  for (const student of students) {
+    const matched = pickBestMatchingDues(dues, student);
+    const expected = matched?.amountKobo ?? 0n;
+    totalExpectedKobo += expected;
+
+    const entry = byDepartment.get(student.departmentId) ?? {
+      departmentId: student.departmentId,
+      department: student.department.name,
+      faculty: student.faculty.name,
+      students: 0,
+      expectedKobo: 0n,
+      collectedKobo: 0n,
+    };
+    entry.students += 1;
+    entry.expectedKobo += expected;
+    byDepartment.set(student.departmentId, entry);
+  }
+
+  const studentDept = new Map(students.map((s) => [s.id, s.departmentId]));
+  let totalCollectedKobo = 0n;
+  let onlineCollectedKobo = 0n;
+  let offlineCollectedKobo = 0n;
+
+  for (const txn of transactions) {
+    totalCollectedKobo += txn.amountKobo;
+    if (txn.provider === "OFFLINE") offlineCollectedKobo += txn.amountKobo;
+    else onlineCollectedKobo += txn.amountKobo;
+
+    const deptId = studentDept.get(txn.studentId);
+    if (!deptId) continue;
+    const entry = byDepartment.get(deptId);
+    if (entry) entry.collectedKobo += txn.amountKobo;
+  }
+
+  return {
+    session,
+    scope: scope.scopeType,
+    totalStudents: students.length,
+    totalExpectedKobo: totalExpectedKobo.toString(),
+    totalCollectedKobo: totalCollectedKobo.toString(),
+    outstandingKobo: (totalExpectedKobo > totalCollectedKobo ? totalExpectedKobo - totalCollectedKobo : 0n).toString(),
+    onlineCollectedKobo: onlineCollectedKobo.toString(),
+    offlineCollectedKobo: offlineCollectedKobo.toString(),
+    departments: Array.from(byDepartment.values()).map((d) => ({
+      ...d,
+      expectedKobo: d.expectedKobo.toString(),
+      collectedKobo: d.collectedKobo.toString(),
+      outstandingKobo: (d.expectedKobo > d.collectedKobo ? d.expectedKobo - d.collectedKobo : 0n).toString(),
+    })),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -122,15 +253,40 @@ export async function getChannelBreakdown(sessionId: string) {
 export async function listAdmins() {
   const userRoles = await prisma.userRole.findMany({
     where: { role: { name: { in: [ROLES.ADMIN, ROLES.FINANCE_OFFICER, ROLES.SUPER_ADMIN] } } },
-    include: { user: { select: { id: true, email: true, status: true, lastLoginAt: true, mfaEnabled: true, createdAt: true } }, role: true },
+    include: {
+      user: {
+        select: {
+          id: true,
+          email: true,
+          status: true,
+          lastLoginAt: true,
+          mfaEnabled: true,
+          createdAt: true,
+          adminScopeType: true,
+          adminScopeFaculty: { select: { id: true, name: true } },
+          adminScopeDepartment: { select: { id: true, name: true } },
+          directPermissions: { include: { permission: { select: { code: true } } } },
+        },
+      },
+      role: true,
+    },
   });
-  return userRoles.map((ur) => ({ ...ur.user, role: ur.role.name }));
+  return userRoles.map((ur) => ({
+    ...ur.user,
+    role: ur.role.name,
+    directPermissions: ur.user.directPermissions.map((p) => p.permission.code),
+  }));
 }
+
+/** Only these can be granted directly to a named admin. Deliberately narrow:
+ * a direct grant is an exception, not a second RBAC system. */
+const DIRECT_GRANTABLE_PERMISSIONS = new Set<string>([PERMISSIONS.RECEIPTS_ISSUE]);
 
 export async function createAdminUser(input: {
   email: string;
   temporaryPassword: string;
   role: Exclude<RoleName, "STUDENT">;
+  scope?: { scopeType: "ALL" | "FACULTY" | "DEPARTMENT"; facultyId?: string; departmentId?: string };
   actorUserId: string;
   ctx: { ipAddress?: string; userAgent?: string };
 }) {
@@ -140,10 +296,26 @@ export async function createAdminUser(input: {
   const role = await prisma.role.findUnique({ where: { name: input.role } });
   if (!role) throw AppError.badRequest("Unknown role.", "INVALID_ROLE");
 
+  if (input.scope?.scopeType === "FACULTY" && !input.scope.facultyId) {
+    throw AppError.badRequest("A faculty must be selected for a faculty-scoped admin.", "INVALID_SCOPE");
+  }
+  if (input.scope?.scopeType === "DEPARTMENT" && !input.scope.departmentId) {
+    throw AppError.badRequest("A department must be selected for a department-scoped admin.", "INVALID_SCOPE");
+  }
+
   const passwordHash = await hashPassword(input.temporaryPassword);
 
   const user = await prisma.$transaction(async (tx) => {
-    const created = await tx.user.create({ data: { email: input.email, passwordHash, status: "ACTIVE" } });
+    const created = await tx.user.create({
+      data: {
+        email: input.email,
+        passwordHash,
+        status: "ACTIVE",
+        adminScopeType: input.scope?.scopeType ?? "ALL",
+        adminScopeFacultyId: input.scope?.scopeType === "FACULTY" ? input.scope.facultyId : undefined,
+        adminScopeDepartmentId: input.scope?.scopeType === "DEPARTMENT" ? input.scope.departmentId : undefined,
+      },
+    });
     await tx.userRole.create({ data: { userId: created.id, roleId: role.id, grantedBy: input.actorUserId } });
     await logAudit(
       {
@@ -151,7 +323,7 @@ export async function createAdminUser(input: {
         action: "ADMIN_CREATED",
         entityType: "User",
         entityId: created.id,
-        newValue: { email: input.email, role: input.role },
+        newValue: { email: input.email, role: input.role, scope: input.scope ?? { scopeType: "ALL" } },
         ipAddress: input.ctx.ipAddress,
         userAgent: input.ctx.userAgent,
       },
@@ -165,6 +337,100 @@ export async function createAdminUser(input: {
   }
 
   return user;
+}
+
+export async function updateAdminScope(input: {
+  targetUserId: string;
+  scopeType: "ALL" | "FACULTY" | "DEPARTMENT";
+  facultyId?: string;
+  departmentId?: string;
+  actorUserId: string;
+  ctx: { ipAddress?: string; userAgent?: string };
+}) {
+  if (input.scopeType === "FACULTY" && !input.facultyId) {
+    throw AppError.badRequest("A faculty must be selected for a faculty-scoped admin.", "INVALID_SCOPE");
+  }
+  if (input.scopeType === "DEPARTMENT" && !input.departmentId) {
+    throw AppError.badRequest("A department must be selected for a department-scoped admin.", "INVALID_SCOPE");
+  }
+
+  const existing = await prisma.user.findUnique({ where: { id: input.targetUserId } });
+  if (!existing) throw AppError.notFound("Admin not found.");
+
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.user.update({
+      where: { id: input.targetUserId },
+      data: {
+        adminScopeType: input.scopeType,
+        adminScopeFacultyId: input.scopeType === "FACULTY" ? input.facultyId : null,
+        adminScopeDepartmentId: input.scopeType === "DEPARTMENT" ? input.departmentId : null,
+      },
+    });
+    await logAudit(
+      {
+        actorUserId: input.actorUserId,
+        action: "ADMIN_SCOPE_CHANGED",
+        entityType: "User",
+        entityId: input.targetUserId,
+        oldValue: {
+          adminScopeType: existing.adminScopeType,
+          adminScopeFacultyId: existing.adminScopeFacultyId,
+          adminScopeDepartmentId: existing.adminScopeDepartmentId,
+        },
+        newValue: { adminScopeType: input.scopeType, facultyId: input.facultyId, departmentId: input.departmentId },
+        ipAddress: input.ctx.ipAddress,
+        userAgent: input.ctx.userAgent,
+      },
+      tx
+    );
+    return updated;
+  });
+}
+
+export async function setAdminDirectPermissions(input: {
+  targetUserId: string;
+  permissionCodes: string[];
+  actorUserId: string;
+  ctx: { ipAddress?: string; userAgent?: string };
+}) {
+  const uniqueCodes = Array.from(new Set(input.permissionCodes));
+  const notGrantable = uniqueCodes.filter((code) => !DIRECT_GRANTABLE_PERMISSIONS.has(code));
+  if (notGrantable.length > 0) {
+    throw AppError.badRequest(
+      `These permissions cannot be granted directly: ${notGrantable.join(", ")}`,
+      "PERMISSION_NOT_GRANTABLE"
+    );
+  }
+
+  const target = await prisma.user.findUnique({ where: { id: input.targetUserId }, include: { directPermissions: true } });
+  if (!target) throw AppError.notFound("Admin not found.");
+
+  const permissions = await prisma.permission.findMany({ where: { code: { in: uniqueCodes } } });
+  if (permissions.length !== uniqueCodes.length) {
+    throw AppError.badRequest("One or more permission codes are unknown.", "UNKNOWN_PERMISSION");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    await tx.userPermission.deleteMany({ where: { userId: input.targetUserId } });
+    for (const permission of permissions) {
+      await tx.userPermission.create({
+        data: { userId: input.targetUserId, permissionId: permission.id, grantedBy: input.actorUserId },
+      });
+    }
+    await logAudit(
+      {
+        actorUserId: input.actorUserId,
+        action: "ADMIN_PERMISSIONS_CHANGED",
+        entityType: "User",
+        entityId: input.targetUserId,
+        oldValue: { permissionIds: target.directPermissions.map((p) => p.permissionId) },
+        newValue: { permissions: uniqueCodes },
+        ipAddress: input.ctx.ipAddress,
+        userAgent: input.ctx.userAgent,
+      },
+      tx
+    );
+  });
 }
 
 export async function changeAdminRole(input: {

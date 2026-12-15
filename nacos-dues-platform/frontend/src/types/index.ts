@@ -22,6 +22,9 @@ export interface Student {
   fullName: string;
   level: string;
   status: string;
+  hasExtension?: boolean;
+  graduatedAt?: string | null;
+  extensionSession?: AcademicSession | null;
   department: { id: string; name: string; code: string };
   faculty: { id: string; name: string; code: string };
   user?: { email: string; phone?: string | null; mfaEnabled: boolean };
@@ -65,7 +68,47 @@ export interface DashboardSummary {
   latestTransaction: Transaction | null;
   recentTransactions?: Transaction[];
   isPaid: boolean;
+  isGraduate?: boolean;
+  hasExtension?: boolean;
+  graduatedAt?: string | null;
+  extensionSession?: AcademicSession | null;
+  canPay?: boolean;
+  paymentBlockedReason?: "SUSPENDED" | "WITHDRAWN" | "GRADUATED_WITHOUT_EXTENSION" | "EXTENSION_SESSION_MISMATCH" | null;
   receipt?: { id: string; receiptNumber: string } | null;
+}
+
+export type OfflineClaimStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface OfflinePaymentClaim {
+  id: string;
+  amountKobo: string;
+  paymentDate: string;
+  bankName: string;
+  depositorName: string;
+  paymentReference: string;
+  notes?: string | null;
+  proofUrl?: string | null;
+  status: OfflineClaimStatus;
+  submittedAt: string;
+  reviewedAt?: string | null;
+  reviewNotes?: string | null;
+  dues: { id: string; title: string; session: { id: string; name: string } };
+  student?: { fullName: string; matricNumber: string; department: { name: string }; faculty: { name: string } };
+  reviewedBy?: { email: string } | null;
+  transaction?: { id: string; reference: string; receipt?: { id: string; receiptNumber: string } | null } | null;
+}
+
+export interface GraduateRow {
+  id: string;
+  matricNumber: string;
+  fullName: string;
+  level: string;
+  status: string;
+  graduatedAt?: string | null;
+  hasExtension: boolean;
+  extensionSession?: { id: string; name: string } | null;
+  department: { name: string };
+  faculty: { name: string };
 }
 
 export interface Receipt {
@@ -77,6 +120,9 @@ export interface Receipt {
   dues: { title: string; session: { name: string } };
   transaction?: { channel: string | null; paidAt: string | null; reference: string };
   student?: { fullName: string; matricNumber: string; department: { name: string }; faculty: { name: string } };
+  receiptYear?: number;
+  isBackdated?: boolean;
+  issuedBy?: { email: string } | null;
 }
 
 export interface PublicReceiptVerification {

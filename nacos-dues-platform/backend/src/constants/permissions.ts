@@ -20,9 +20,20 @@ export const PERMISSIONS = {
 
   RECEIPTS_VIEW: "receipts:view",
   RECEIPTS_MANAGE: "receipts:manage",
+  /// Issue (and deliberately backdate) receipts. NOT granted to a role by
+  /// default — SUPER_ADMIN grants it to named people via user_permissions,
+  /// because backdated receipts are a financial control, not a routine right.
+  RECEIPTS_ISSUE: "receipts:issue",
+
+  OFFLINE_PAYMENTS_VIEW: "offline-payments:view",
+  OFFLINE_PAYMENTS_REVIEW: "offline-payments:review",
+
+  GRADUATES_VIEW: "graduates:view",
+  GRADUATES_MANAGE: "graduates:manage",
 
   REPORTS_VIEW: "reports:view",
   REPORTS_EXPORT: "reports:export",
+  STATEMENTS_VIEW: "statements:view",
 
   AUDIT_VIEW: "audit:view",
   SECURITY_VIEW: "security:view",
@@ -59,8 +70,12 @@ export const ROLE_PERMISSIONS: Record<RoleName, PermissionCode[]> = {
     PERMISSIONS.RECEIPTS_VIEW,
     PERMISSIONS.REPORTS_VIEW,
     PERMISSIONS.REPORTS_EXPORT,
+    PERMISSIONS.STATEMENTS_VIEW,
     PERMISSIONS.DUES_VIEW,
     PERMISSIONS.STUDENTS_VIEW,
+    PERMISSIONS.OFFLINE_PAYMENTS_VIEW,
+    PERMISSIONS.OFFLINE_PAYMENTS_REVIEW,
+    PERMISSIONS.GRADUATES_VIEW,
   ],
 
   ADMIN: [
@@ -75,6 +90,11 @@ export const ROLE_PERMISSIONS: Record<RoleName, PermissionCode[]> = {
     PERMISSIONS.RECEIPTS_VIEW,
     PERMISSIONS.REPORTS_VIEW,
     PERMISSIONS.REPORTS_EXPORT,
+    PERMISSIONS.STATEMENTS_VIEW,
+    PERMISSIONS.OFFLINE_PAYMENTS_VIEW,
+    PERMISSIONS.OFFLINE_PAYMENTS_REVIEW,
+    PERMISSIONS.GRADUATES_VIEW,
+    PERMISSIONS.GRADUATES_MANAGE,
   ],
 
   SUPER_ADMIN: [
@@ -93,4 +113,8 @@ export const STEP_UP_REQUIRED_ACTIONS = new Set([
   "TRANSACTION_MANUAL_CORRECTION",
   "ADMIN_ROLE_CHANGE",
   "ADMIN_CREATE",
+  "ADMIN_PERMISSION_CHANGE",
+  "RECEIPT_ISSUE",
+  "OFFLINE_CLAIM_REVIEW",
+  "GRADUATE_EXTENSION_GRANT",
 ]);

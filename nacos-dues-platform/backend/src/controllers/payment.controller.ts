@@ -5,6 +5,7 @@ import * as paymentService from "../services/payment.service";
 import { prisma } from "../config/prisma";
 import { AppError } from "../utils/AppError";
 import { listTransactionsQuerySchema, manualCorrectionSchema } from "../validators/payment.validators";
+import { actorScopeFromUser } from "../utils/scope";
 
 type ListTransactionsQuery = z.infer<typeof listTransactionsQuerySchema>;
 type ManualCorrectionBody = z.infer<typeof manualCorrectionSchema>;
@@ -38,12 +39,15 @@ export const verifyPayment = asyncHandler(async (req: Request, res: Response) =>
 
 // --- Admin ---
 export const listTransactions = asyncHandler(async (req: Request, res: Response) => {
-  const result = await paymentService.listTransactionsAdmin(req.query as unknown as ListTransactionsQuery);
+  const result = await paymentService.listTransactionsAdmin(
+    actorScopeFromUser(req.user),
+    req.query as unknown as ListTransactionsQuery
+  );
   res.status(200).json(result);
 });
 
 export const getTransaction = asyncHandler(async (req: Request, res: Response) => {
-  const transaction = await paymentService.getTransactionAdmin(req.params.id);
+  const transaction = await paymentService.getTransactionAdmin(actorScopeFromUser(req.user), req.params.id);
   res.status(200).json({ transaction });
 });
 
@@ -55,6 +59,7 @@ export const manualCorrection = asyncHandler(async (req: Request, res: Response)
     newStatus: body.newStatus,
     reason: body.reason,
     actorUserId: req.user.sub,
+    scope: actorScopeFromUser(req.user),
     ctx: requestCtx(req),
   });
   res.status(200).json({ transaction });

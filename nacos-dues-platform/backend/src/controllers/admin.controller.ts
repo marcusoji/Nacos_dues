@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../utils/asyncHandler";
 import * as adminService from "../services/admin.service";
+import { actorScopeFromUser } from "../utils/scope";
 import {
   optionalSessionQuerySchema,
   requiredSessionQuerySchema,
@@ -11,6 +12,8 @@ import {
   runReconciliationSchema,
   listAuditLogsQuerySchema,
   listSecurityEventsQuerySchema,
+  updateAdminScopeSchema,
+  setAdminPermissionsSchema,
 } from "../validators/admin.validators";
 
 // req.query/req.body have already been validated AND replaced with the
@@ -25,6 +28,8 @@ type ChangeAdminRoleBody = z.infer<typeof changeAdminRoleSchema>;
 type RunReconciliationBody = z.infer<typeof runReconciliationSchema>;
 type ListAuditLogsQuery = z.infer<typeof listAuditLogsQuerySchema>;
 type ListSecurityEventsQuery = z.infer<typeof listSecurityEventsQuerySchema>;
+type UpdateAdminScopeBody = z.infer<typeof updateAdminScopeSchema>;
+type SetAdminPermissionsBody = z.infer<typeof setAdminPermissionsSchema>;
 
 function requestCtx(req: Request) {
   return { ipAddress: req.ip, userAgent: req.get("user-agent") ?? undefined };
@@ -32,26 +37,32 @@ function requestCtx(req: Request) {
 
 export const getDashboardStats = asyncHandler(async (req: Request, res: Response) => {
   const { sessionId } = req.query as unknown as OptionalSessionQuery;
-  const stats = await adminService.getDashboardStats(sessionId);
+  const stats = await adminService.getDashboardStats(actorScopeFromUser(req.user), sessionId);
   res.status(200).json(stats);
 });
 
 export const getPaymentsOverTime = asyncHandler(async (req: Request, res: Response) => {
   const { sessionId, days } = req.query as unknown as PaymentsOverTimeQuery;
-  const data = await adminService.getPaymentsOverTime(sessionId, days);
+  const data = await adminService.getPaymentsOverTime(actorScopeFromUser(req.user), sessionId, days);
   res.status(200).json({ data });
 });
 
 export const getDepartmentBreakdown = asyncHandler(async (req: Request, res: Response) => {
   const { sessionId } = req.query as unknown as RequiredSessionQuery;
-  const data = await adminService.getDepartmentBreakdown(sessionId);
+  const data = await adminService.getDepartmentBreakdown(actorScopeFromUser(req.user), sessionId);
   res.status(200).json({ data });
 });
 
 export const getChannelBreakdown = asyncHandler(async (req: Request, res: Response) => {
   const { sessionId } = req.query as unknown as RequiredSessionQuery;
-  const data = await adminService.getChannelBreakdown(sessionId);
+  const data = await adminService.getChannelBreakdown(actorScopeFromUser(req.user), sessionId);
   res.status(200).json({ data });
+});
+
+export const getStatementOfAccount = asyncHandler(async (req: Request, res: Response) => {
+  const { sessionId } = req.query as unknown as RequiredSessionQuery;
+  const statement = await adminService.getStatementOfAccount(actorScopeFromUser(req.user), sessionId);
+  res.status(200).json({ statement });
 });
 
 export const listAdmins = asyncHandler(async (_req: Request, res: Response) => {
@@ -65,10 +76,35 @@ export const createAdmin = asyncHandler(async (req: Request, res: Response) => {
     email: body.email,
     temporaryPassword: body.temporaryPassword,
     role: body.role,
+    scope: body.scope,
     actorUserId: req.user!.sub,
     ctx: requestCtx(req),
   });
   res.status(201).json({ user: { id: user.id, email: user.email } });
+});
+
+export const updateAdminScope = asyncHandler(async (req: Request, res: Response) => {
+  const body = req.body as UpdateAdminScopeBody;
+  await adminService.updateAdminScope({
+    targetUserId: req.params.id,
+    scopeType: body.scopeType,
+    facultyId: body.scopeType === "FACULTY" ? body.facultyId : undefined,
+    departmentId: body.scopeType === "DEPARTMENT" ? body.departmentId : undefined,
+    actorUserId: req.user!.sub,
+    ctx: requestCtx(req),
+  });
+  res.status(200).json({ message: "Scope updated." });
+});
+
+export const setAdminPermissions = asyncHandler(async (req: Request, res: Response) => {
+  const body = req.body as SetAdminPermissionsBody;
+  await adminService.setAdminDirectPermissions({
+    targetUserId: req.params.id,
+    permissionCodes: body.permissionCodes,
+    actorUserId: req.user!.sub,
+    ctx: requestCtx(req),
+  });
+  res.status(200).json({ message: "Permissions updated." });
 });
 
 export const changeAdminRole = asyncHandler(async (req: Request, res: Response) => {

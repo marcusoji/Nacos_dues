@@ -1,35 +1,46 @@
 import ExcelJS from "exceljs";
 import { Parser as CsvParser } from "json2csv";
 import { prisma } from "../config/prisma";
-import { TransactionStatus } from "@prisma/client";
+import { Prisma, TransactionStatus } from "@prisma/client";
+import { ActorScope, billableStudentScopeWhere, transactionScopeWhere } from "../utils/scope";
 
 function koboToNaira(kobo: bigint): number {
   return Number(kobo) / 100;
 }
 
-export async function getCollectionReport(sessionId: string, groupBy: "day" | "week" | "month") {
+export async function getCollectionReport(scope: ActorScope, sessionId: string, groupBy: "day" | "week" | "month") {
   const trunc = groupBy === "day" ? "day" : groupBy === "week" ? "week" : "month";
-  const rows = await prisma.$queryRawUnsafe<{ period: Date; count: bigint; total: bigint }[]>(
-    `SELECT date_trunc('${trunc}', "paid_at") as period, COUNT(*)::bigint as count, COALESCE(SUM("amount_kobo"),0)::bigint as total
-     FROM transactions WHERE "session_id" = $1 AND status = 'SUCCESS'
-     GROUP BY 1 ORDER BY 1 ASC`,
-    sessionId
-  );
+  const scopeClause =
+    scope.scopeType === "DEPARTMENT" && scope.departmentId
+      ? Prisma.sql`AND s.department_id = ${scope.departmentId}`
+      : scope.scopeType === "FACULTY" && scope.facultyId
+        ? Prisma.sql`AND s.faculty_id = ${scope.facultyId}`
+        : Prisma.empty;
+
+  const rows = await prisma.$queryRaw<{ period: Date; count: bigint; total: bigint }[]>`
+    SELECT date_trunc(${trunc}, t."paid_at") as period, COUNT(*)::bigint as count, COALESCE(SUM(t."amount_kobo"),0)::bigint as total
+    FROM transactions t JOIN students s ON s.id = t."student_id"
+    WHERE t."session_id" = ${sessionId} AND t.status = 'SUCCESS' ${scopeClause}
+    GROUP BY 1 ORDER BY 1 ASC
+  `;
   return rows.map((r) => ({ period: r.period, count: Number(r.count), totalNaira: koboToNaira(r.total) }));
 }
 
-export async function getPaidUnpaidReport(sessionId: string) {
-  const dues = await prisma.dues.findMany({ where: { sessionId, isActive: true } });
+export async function getPaidUnpaidReport(scope: ActorScope, sessionId: string) {
+  const dues = await prisma.dues.findMany({ where: { sessionId, isActive: true, deletedAt: null } });
   const duesIds = dues.map((d) => d.id);
 
   const paidStudentIds = new Set(
-    (await prisma.transaction.findMany({ where: { duesId: { in: duesIds }, status: "SUCCESS" }, select: { studentId: true } })).map(
-      (t) => t.studentId
-    )
+    (
+      await prisma.transaction.findMany({
+        where: { duesId: { in: duesIds }, status: "SUCCESS", ...transactionScopeWhere(scope) },
+        select: { studentId: true },
+      })
+    ).map((t) => t.studentId)
   );
 
   const allStudents = await prisma.student.findMany({
-    where: { status: "ACTIVE", deletedAt: null },
+    where: billableStudentScopeWhere(scope, sessionId),
     include: { department: true, faculty: true },
   });
 
@@ -43,9 +54,13 @@ export async function getPaidUnpaidReport(sessionId: string) {
   }));
 }
 
-export async function getTransactionsForExport(params: { sessionId?: string; status?: TransactionStatus; from?: Date; to?: Date }) {
+export async function getTransactionsForExport(
+  scope: ActorScope,
+  params: { sessionId?: string; status?: TransactionStatus; from?: Date; to?: Date }
+) {
   return prisma.transaction.findMany({
     where: {
+      ...transactionScopeWhere(scope),
       ...(params.sessionId ? { sessionId: params.sessionId } : {}),
       ...(params.status ? { status: params.status } : {}),
       ...(params.from || params.to ? { createdAt: { gte: params.from, lte: params.to } } : {}),

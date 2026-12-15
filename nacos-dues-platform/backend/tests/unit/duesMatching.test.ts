@@ -9,10 +9,15 @@ beforeAll(async () => {
 interface TestDues {
   id: string;
   amountKobo: bigint;
-  assignments: { scopeType: "ALL" | "FACULTY" | "DEPARTMENT"; facultyId: string | null; departmentId: string | null }[];
+  assignments: {
+    scopeType: "ALL" | "FACULTY" | "DEPARTMENT" | "LEVEL";
+    facultyId: string | null;
+    departmentId: string | null;
+    level?: string | null;
+  }[];
 }
 
-const student = { departmentId: "dept-csc", facultyId: "fac-sci" };
+const student = { departmentId: "dept-csc", facultyId: "fac-sci", level: "400" };
 
 describe("pickBestMatchingDues", () => {
   it("returns null when there are no dues at all", () => {
@@ -96,6 +101,62 @@ describe("pickBestMatchingDues", () => {
     const result = pickBestMatchingDues([d1, d2], student);
     expect(Array.isArray(result)).toBe(false);
     expect(result?.id).toBe("d2");
+  });
+
+  it("matches a LEVEL-scoped due for the student's own level", () => {
+    const dues: TestDues = {
+      id: "level400",
+      amountKobo: 250_000n,
+      assignments: [{ scopeType: "LEVEL", facultyId: null, departmentId: null, level: "400" }],
+    };
+    expect(pickBestMatchingDues([dues], student)).toBe(dues);
+  });
+
+  it("does not match a LEVEL-scoped due for a different level", () => {
+    const dues: TestDues = {
+      id: "level300",
+      amountKobo: 250_000n,
+      assignments: [{ scopeType: "LEVEL", facultyId: null, departmentId: null, level: "300" }],
+    };
+    expect(pickBestMatchingDues([dues], student)).toBeNull();
+  });
+
+  it("normalises '400 Level' when matching", () => {
+    const dues: TestDues = {
+      id: "level400",
+      amountKobo: 250_000n,
+      assignments: [{ scopeType: "LEVEL", facultyId: null, departmentId: null, level: "400 Level" }],
+    };
+    expect(pickBestMatchingDues([dues], { ...student, level: "400L" })).toBe(dues);
+  });
+
+  it("prefers a LEVEL match over FACULTY and ALL", () => {
+    const allDues: TestDues = { id: "all", amountKobo: 500_000n, assignments: [{ scopeType: "ALL", facultyId: null, departmentId: null }] };
+    const facultyDues: TestDues = {
+      id: "faculty",
+      amountKobo: 300_000n,
+      assignments: [{ scopeType: "FACULTY", facultyId: "fac-sci", departmentId: null }],
+    };
+    const levelDues: TestDues = {
+      id: "level",
+      amountKobo: 250_000n,
+      assignments: [{ scopeType: "LEVEL", facultyId: null, departmentId: null, level: "400" }],
+    };
+    expect(pickBestMatchingDues([allDues, facultyDues, levelDues], student)?.id).toBe("level");
+  });
+
+  it("still prefers DEPARTMENT over LEVEL", () => {
+    const levelDues: TestDues = {
+      id: "level",
+      amountKobo: 250_000n,
+      assignments: [{ scopeType: "LEVEL", facultyId: null, departmentId: null, level: "400" }],
+    };
+    const deptDues: TestDues = {
+      id: "dept",
+      amountKobo: 200_000n,
+      assignments: [{ scopeType: "DEPARTMENT", facultyId: null, departmentId: "dept-csc" }],
+    };
+    expect(pickBestMatchingDues([levelDues, deptDues], student)?.id).toBe("dept");
   });
 
   it("returns null for a student who matches none of several scoped-but-not-ALL dues", () => {

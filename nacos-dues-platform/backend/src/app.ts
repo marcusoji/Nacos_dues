@@ -28,7 +28,7 @@ export function createApp() {
     req.requestId = crypto.randomUUID();
     next();
   });
-  app.use(pinoHttp({ logger, genReqId: (req) => (req as Request).requestId }));
+  app.use(pinoHttp({ logger, genReqId: (req) => (req as Request).requestId ?? crypto.randomUUID() }));
 
   // ---------------------------------------------------------------------
   // CRITICAL: the Paystack webhook route needs the exact raw request bytes

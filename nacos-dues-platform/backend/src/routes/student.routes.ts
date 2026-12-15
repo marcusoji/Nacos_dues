@@ -1,10 +1,12 @@
 import { Router } from "express";
 import * as studentController from "../controllers/student.controller";
+import * as graduationController from "../controllers/graduation.controller";
 import { authenticate, requirePermission, requireStudent } from "../middleware/auth";
 import { requireStepUp } from "../middleware/stepUpAuth";
 import { validate } from "../middleware/validate";
 import { PERMISSIONS } from "../constants/permissions";
 import { listStudentsQuerySchema, paginationQuerySchema, importCommitSchema, importValidateSchema } from "../validators/student.validators";
+import { listGraduatesQuerySchema, grantExtensionSchema } from "../validators/graduation.validators";
 
 const router = Router();
 
@@ -26,6 +28,27 @@ router.get(
   requirePermission(PERMISSIONS.STUDENTS_VIEW),
   validate({ query: listStudentsQuerySchema }),
   studentController.listStudents
+);
+router.get(
+  "/graduates",
+  authenticate,
+  requirePermission(PERMISSIONS.GRADUATES_VIEW),
+  validate({ query: listGraduatesQuerySchema }),
+  graduationController.listGraduates
+);
+router.post(
+  "/:id/extension",
+  authenticate,
+  requirePermission(PERMISSIONS.GRADUATES_MANAGE),
+  requireStepUp("GRADUATE_EXTENSION_GRANT"),
+  validate({ body: grantExtensionSchema }),
+  graduationController.grantExtension
+);
+router.delete(
+  "/:id/extension",
+  authenticate,
+  requirePermission(PERMISSIONS.GRADUATES_MANAGE),
+  graduationController.revokeExtension
 );
 router.post(
   "/import/validate",

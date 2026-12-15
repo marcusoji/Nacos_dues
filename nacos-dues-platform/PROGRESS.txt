@@ -3,6 +3,44 @@ NACOS DUES PLATFORM — PROGRESS & HANDOFF NOTES
 Updated after a full, dedicated audit pass across every file and logic path.
 ================================================================================
 
+LATEST FEATURE PASS — graduation, scoped departments, offline clearing, receipts
+--------------------------------------------------------------------------------
+Added and wired end to end (backend + frontend):
+
+  * Graduation lifecycle — a 400-level student moves to GRADUATED as soon as
+    their 400-level dues payment succeeds (online or offline-cleared). A
+    graduate can be granted a spill-over extension for one session; while that
+    session is current they can still pay. Extension grant/revoke is scoped and
+    step-up gated.
+  * Dues scopes — ALL / FACULTY / DEPARTMENT / LEVEL. Students only ever
+    resolve their own applicable dues; admins only see and create dues inside
+    their scope. Department admins cannot create ALL/LEVEL dues.
+  * Faculty/department data isolation — every admin query (students, dues,
+    transactions, reports, offline claims, receipts, graduates, dashboard
+    charts, statement of account) is narrowed by the admin's scope. Payments
+    still settle into the same Paystack account; the statement of account
+    breaks the same money down per body.
+  * Offline bank/transfer payments — student claim page, admin screening queue,
+    approve creates a real SUCCESS transaction (provider OFFLINE). Rejecting
+    writes no transaction. Receipt issuance is deliberately separate.
+  * Receipt issuance — only SUPER_ADMIN and admins directly granted
+    `receipts:issue` can issue a receipt manually or backdate its year. Future
+    receipt years are rejected. Automatic receipts remain current-year only.
+    Grant/revoke receipt access from the Admin Management page.
+  * New frontend pages: Student → Bank Payment; Admin → Offline Payments,
+    Graduates, Receipt Issuance, Statement of Account. Dues creation now has a
+    scope picker. Admin creation now has a data-scope picker.
+
+To apply the schema on an existing database: run `npx prisma migrate dev` (or
+`npx prisma db push` in a non-production environment), then `npm run seed` to
+insert the new permission codes and role grants. If 400-level students already
+paid before this feature shipped, run `npm run backfill:graduation` once to
+move them to GRADUATED. Verified with
+`tsc --noEmit`, `prisma validate`, the full unit suite (76 tests), and a
+production frontend build. Not yet exercised against a live PostgreSQL
+instance or Paystack test mode in this sandbox.
+
+
 >>> AUDIT PASS COMPLETED — READ THIS FIRST <<<
 -----------------------------------------------
 After the initial build, a full line-by-line audit was performed across the

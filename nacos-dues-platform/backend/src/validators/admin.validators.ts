@@ -16,10 +16,23 @@ export const paymentsOverTimeQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(365).default(30),
 });
 
+const adminScopeSchema = z.discriminatedUnion("scopeType", [
+  z.object({ scopeType: z.literal("ALL") }),
+  z.object({ scopeType: z.literal("FACULTY"), facultyId: z.string().uuid() }),
+  z.object({ scopeType: z.literal("DEPARTMENT"), departmentId: z.string().uuid() }),
+]);
+
 export const createAdminSchema = z.object({
   email: z.string().email().max(255).toLowerCase(),
   temporaryPassword: z.string().min(10).max(128),
   role: assignableAdminRole,
+  scope: adminScopeSchema.optional(),
+});
+
+export const updateAdminScopeSchema = adminScopeSchema;
+
+export const setAdminPermissionsSchema = z.object({
+  permissionCodes: z.array(z.string().trim().min(1).max(100)).max(20),
 });
 
 export const changeAdminRoleSchema = z.object({

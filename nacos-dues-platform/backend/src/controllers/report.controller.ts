@@ -4,6 +4,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 import * as reportService from "../services/report.service";
 import { logAudit } from "../services/audit.service";
 import { collectionReportQuerySchema, paidUnpaidReportQuerySchema, exportQuerySchema } from "../validators/report.validators";
+import { actorScopeFromUser } from "../utils/scope";
 
 // req.query has already been validated AND replaced with the parsed,
 // type-coerced result by middleware/validate.ts (see report.routes.ts) — so
@@ -15,19 +16,19 @@ type ExportQuery = z.infer<typeof exportQuerySchema>;
 
 export const collectionReport = asyncHandler(async (req: Request, res: Response) => {
   const query = req.query as unknown as CollectionReportQuery;
-  const data = await reportService.getCollectionReport(query.sessionId, query.groupBy);
+  const data = await reportService.getCollectionReport(actorScopeFromUser(req.user), query.sessionId, query.groupBy);
   res.status(200).json({ data });
 });
 
 export const paidUnpaidReport = asyncHandler(async (req: Request, res: Response) => {
   const query = req.query as unknown as PaidUnpaidReportQuery;
-  const data = await reportService.getPaidUnpaidReport(query.sessionId);
+  const data = await reportService.getPaidUnpaidReport(actorScopeFromUser(req.user), query.sessionId);
   res.status(200).json({ data });
 });
 
 export const exportCsv = asyncHandler(async (req: Request, res: Response) => {
   const query = req.query as unknown as ExportQuery;
-  const transactions = await reportService.getTransactionsForExport(query);
+  const transactions = await reportService.getTransactionsForExport(actorScopeFromUser(req.user), query);
   const csv = reportService.transactionsToCsv(transactions);
 
   await logAudit({ actorUserId: req.user!.sub, action: "REPORT_EXPORTED", newValue: { format: "csv", rowCount: transactions.length } });
@@ -39,7 +40,7 @@ export const exportCsv = asyncHandler(async (req: Request, res: Response) => {
 
 export const exportExcel = asyncHandler(async (req: Request, res: Response) => {
   const query = req.query as unknown as ExportQuery;
-  const transactions = await reportService.getTransactionsForExport(query);
+  const transactions = await reportService.getTransactionsForExport(actorScopeFromUser(req.user), query);
   const buffer = await reportService.transactionsToExcelBuffer(transactions);
 
   await logAudit({ actorUserId: req.user!.sub, action: "REPORT_EXPORTED", newValue: { format: "xlsx", rowCount: transactions.length } });

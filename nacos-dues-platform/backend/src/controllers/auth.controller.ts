@@ -80,7 +80,15 @@ export const logout = asyncHandler(async (req: Request, res: Response) => {
 export const me = asyncHandler(async (req: Request, res: Response) => {
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: req.user!.sub },
-    select: { id: true, email: true, mfaEnabled: true, student: { select: { id: true, fullName: true, matricNumber: true } } },
+    select: {
+      id: true,
+      email: true,
+      mfaEnabled: true,
+      adminScopeType: true,
+      adminScopeFaculty: { select: { id: true, name: true } },
+      adminScopeDepartment: { select: { id: true, name: true } },
+      student: { select: { id: true, fullName: true, matricNumber: true, level: true, status: true, hasExtension: true } },
+    },
   });
   res.status(200).json({ user, roles: req.user!.roles, permissions: req.user!.permissions });
 });
