@@ -51,11 +51,22 @@ async function seedSuperAdmin() {
 
 async function seedAcademicStructure() {
   console.log("Seeding faculty/department/session...");
-  const faculty = await prisma.faculty.upsert({
-    where: { code: "SCI" },
-    create: { name: "Faculty of Science", code: "SCI" },
-    update: {},
-  });
+  // This chapter sits under the Faculty of Computing. Rename a legacy
+  // "Faculty of Science"/SCI row in place so existing students keep their
+  // foreign-key relationship instead of being orphaned by a new row.
+  const existingComputing = await prisma.faculty.findUnique({ where: { code: "FOC" } });
+  const legacyScience =
+    (await prisma.faculty.findUnique({ where: { code: "SCI" } })) ??
+    (await prisma.faculty.findUnique({ where: { name: "Faculty of Science" } }));
+
+  const faculty = existingComputing
+    ? await prisma.faculty.update({ where: { id: existingComputing.id }, data: { name: "Faculty of Computing" } })
+    : legacyScience
+      ? await prisma.faculty.update({
+          where: { id: legacyScience.id },
+          data: { name: "Faculty of Computing", code: "FOC" },
+        })
+      : await prisma.faculty.create({ data: { name: "Faculty of Computing", code: "FOC" } });
   const department = await prisma.department.upsert({
     where: { facultyId_code: { facultyId: faculty.id, code: "CSC" } },
     create: { facultyId: faculty.id, name: "Computer Science", code: "CSC" },

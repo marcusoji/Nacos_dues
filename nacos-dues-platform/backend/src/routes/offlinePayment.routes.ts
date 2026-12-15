@@ -13,6 +13,7 @@ import {
 const router = Router();
 
 // Student
+router.get("/options", authenticate, requireStudent, offlineController.listOptions);
 router.post("/", authenticate, requireStudent, validate({ body: submitOfflineClaimSchema }), offlineController.submitClaim);
 router.get("/me", authenticate, requireStudent, offlineController.listOwnClaims);
 

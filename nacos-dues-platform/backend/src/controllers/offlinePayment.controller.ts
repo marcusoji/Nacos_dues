@@ -23,20 +23,21 @@ function studentId(req: Request): string {
   return req.user.studentId;
 }
 
+export const listOptions = asyncHandler(async (req: Request, res: Response) => {
+  const options = await offlineService.listOfflineOptions(studentId(req));
+  res.status(200).json(options);
+});
+
 export const submitClaim = asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as SubmitClaimBody;
-  const claim = await offlineService.submitOfflineClaim({
+  const result = await offlineService.submitOfflineClaim({
     studentId: studentId(req),
     sessionId: body.sessionId,
-    paymentDate: body.paymentDate,
-    bankName: body.bankName,
-    depositorName: body.depositorName,
-    paymentReference: body.paymentReference,
+    duesId: body.duesId,
     notes: body.notes,
-    proofUrl: body.proofUrl,
     ctx: requestCtx(req),
   });
-  res.status(201).json({ claim });
+  res.status(201).json(result);
 });
 
 export const listOwnClaims = asyncHandler(async (req: Request, res: Response) => {

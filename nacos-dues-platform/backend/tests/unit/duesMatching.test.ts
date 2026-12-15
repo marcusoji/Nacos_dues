@@ -17,7 +17,7 @@ interface TestDues {
   }[];
 }
 
-const student = { departmentId: "dept-csc", facultyId: "fac-sci", level: "400" };
+const student = { departmentId: "dept-csc", facultyId: "fac-foc", level: "400" };
 
 describe("pickBestMatchingDues", () => {
   it("returns null when there are no dues at all", () => {
@@ -68,7 +68,7 @@ describe("pickBestMatchingDues", () => {
     const facultyDues: TestDues = {
       id: "faculty",
       amountKobo: 300_000n,
-      assignments: [{ scopeType: "FACULTY", facultyId: "fac-sci", departmentId: null }],
+      assignments: [{ scopeType: "FACULTY", facultyId: "fac-foc", departmentId: null }],
     };
     const deptDues: TestDues = {
       id: "dept",
@@ -83,7 +83,7 @@ describe("pickBestMatchingDues", () => {
     const facultyDues: TestDues = {
       id: "faculty",
       amountKobo: 300_000n,
-      assignments: [{ scopeType: "FACULTY", facultyId: "fac-sci", departmentId: null }],
+      assignments: [{ scopeType: "FACULTY", facultyId: "fac-foc", departmentId: null }],
     };
     expect(pickBestMatchingDues([allDues, facultyDues], student)?.id).toBe("faculty");
   });
@@ -135,7 +135,7 @@ describe("pickBestMatchingDues", () => {
     const facultyDues: TestDues = {
       id: "faculty",
       amountKobo: 300_000n,
-      assignments: [{ scopeType: "FACULTY", facultyId: "fac-sci", departmentId: null }],
+      assignments: [{ scopeType: "FACULTY", facultyId: "fac-foc", departmentId: null }],
     };
     const levelDues: TestDues = {
       id: "level",

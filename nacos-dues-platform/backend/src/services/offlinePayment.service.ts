@@ -1,49 +1,133 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { AppError } from "../utils/AppError";
-import { generateTransactionReference } from "../utils/reference";
-import { evaluatePaymentEligibility } from "../utils/graduation";
-import { resolveApplicableDues } from "./dues.service";
+import { generateOfflineTicketNumber, generateTransactionReference } from "../utils/reference";
+import { pickBestMatchingDues } from "./dues.service";
 import { applyGraduationIfEligible } from "./graduation.service";
 import { logAudit } from "./audit.service";
 import { ActorScope, isWithinScope, offlineClaimScopeWhere } from "../utils/scope";
+import { resolveOfflineContact } from "../utils/offlineContact";
+
+function duesScopeLabel(dues: {
+  assignments: {
+    scopeType: "ALL" | "FACULTY" | "DEPARTMENT" | "LEVEL";
+    facultyId: string | null;
+    departmentId: string | null;
+    faculty?: { name: string } | null;
+    department?: { name: string } | null;
+    level?: string | null;
+  }[];
+}, student: { departmentId: string; facultyId: string }): string {
+  const department = dues.assignments.find(
+    (assignment) => assignment.scopeType === "DEPARTMENT" && assignment.departmentId === student.departmentId
+  );
+  if (department) return `Department · ${department.department?.name ?? "your department"}`;
+
+  const faculty = dues.assignments.find(
+    (assignment) => assignment.scopeType === "FACULTY" && assignment.facultyId === student.facultyId
+  );
+  if (faculty) return `Faculty · ${faculty.faculty?.name ?? "your faculty"}`;
+
+  const level = dues.assignments.find((assignment) => assignment.scopeType === "LEVEL");
+  if (level?.level) return `${level.level} Level`;
+
+  return "All students";
+}
 
 /**
- * A student declares "I already paid at the bank / by transfer". This creates
- * a PENDING claim only — never a Transaction and never a Receipt. The amount
- * is copied server-side from the applicable Dues record; a student cannot
- * declare their own amount.
+ * The offline page needs every dues a student can open a ticket for, across
+ * sessions, not just the single best-matching current dues. It also flags
+ * dues already paid or already waiting for screening so the UI can disable
+ * them instead of letting the student create a duplicate ticket.
+ */
+export async function listOfflineOptions(studentId: string) {
+  const student = await prisma.student.findUnique({
+    where: { id: studentId },
+    include: { department: true, faculty: true },
+  });
+  if (!student) throw AppError.notFound("Student profile not found.");
+
+  const [sessions, allDues, paidTransactions, pendingClaims] = await Promise.all([
+    prisma.academicSession.findMany({ orderBy: { startDate: "desc" } }),
+    prisma.dues.findMany({
+      where: { isActive: true, deletedAt: null },
+      include: { session: true, assignments: { include: { faculty: true, department: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.transaction.findMany({
+      where: { studentId: student.id, status: "SUCCESS" },
+      select: { duesId: true },
+    }),
+    prisma.offlinePaymentClaim.findMany({
+      where: { studentId: student.id, status: "PENDING" },
+      select: { duesId: true },
+    }),
+  ]);
+
+  const paidDues = new Set(paidTransactions.map((transaction) => transaction.duesId));
+  const pendingDues = new Set(pendingClaims.map((claim) => claim.duesId));
+
+  return {
+    student: {
+      id: student.id,
+      fullName: student.fullName,
+      matricNumber: student.matricNumber,
+      level: student.level,
+      status: student.status,
+      hasExtension: student.hasExtension,
+      department: student.department.name,
+      faculty: student.faculty.name,
+    },
+    sessions: sessions
+      .map((session) => ({
+        id: session.id,
+        name: session.name,
+        isCurrent: session.isCurrent,
+        dues: allDues
+          .filter((dues) => dues.sessionId === session.id && pickBestMatchingDues([dues], student)?.id === dues.id)
+          .map((dues) => ({
+            id: dues.id,
+            title: dues.title,
+            amountKobo: dues.amountKobo.toString(),
+            scopeLabel: duesScopeLabel(dues, student),
+            alreadyPaid: paidDues.has(dues.id),
+            pendingClaim: pendingDues.has(dues.id),
+            claimable: !paidDues.has(dues.id) && !pendingDues.has(dues.id),
+            contact: resolveOfflineContact(dues, student),
+          })),
+      }))
+      .filter((session) => session.dues.length > 0),
+  };
+}
+
+/**
+ * A student opens an offline-payment ticket from their matric number, the
+ * dues they paid offline, and the session they want the receipt for. This
+ * creates a PENDING claim only — never a Transaction and never a Receipt.
+ * The amount is copied server-side from the selected Dues record.
  */
 export async function submitOfflineClaim(input: {
   studentId: string;
-  sessionId?: string;
-  paymentDate: Date;
-  bankName: string;
-  depositorName: string;
-  paymentReference: string;
+  duesId: string;
+  sessionId: string;
   notes?: string;
-  proofUrl?: string;
   ctx: { ipAddress?: string; userAgent?: string };
 }) {
-  const student = await prisma.student.findUnique({ where: { id: input.studentId } });
+  const student = await prisma.student.findUnique({
+    where: { id: input.studentId },
+    include: { department: true, faculty: true },
+  });
   if (!student) throw AppError.notFound("Student profile not found.");
 
-  const eligibility = evaluatePaymentEligibility(student);
-  if (!eligibility.allowed) {
-    throw AppError.forbidden("Your student record is not eligible to submit a payment claim.", eligibility.reason);
+  const dues = await prisma.dues.findFirst({
+    where: { id: input.duesId, sessionId: input.sessionId, isActive: true, deletedAt: null },
+    include: { session: true, assignments: { include: { faculty: true, department: true } } },
+  });
+  if (!dues) throw AppError.badRequest("That dues is not available for the selected session.", "DUES_NOT_FOUND");
+
+  if (pickBestMatchingDues([dues], student)?.id !== dues.id) {
+    throw AppError.forbidden("That dues does not apply to your student record.", "DUES_NOT_APPLICABLE");
   }
-
-  const session = input.sessionId
-    ? await prisma.academicSession.findUnique({ where: { id: input.sessionId } })
-    : await prisma.academicSession.findFirst({ where: { isCurrent: true } });
-  if (!session) throw AppError.badRequest("No academic session is currently active.", "NO_ACTIVE_SESSION");
-
-  if (student.status === "GRADUATED" && student.hasExtension && student.extensionSessionId && student.extensionSessionId !== session.id) {
-    throw AppError.forbidden("Your extension applies to a different academic session.", "EXTENSION_SESSION_MISMATCH");
-  }
-
-  const dues = await resolveApplicableDues(student, session.id);
-  if (!dues) throw AppError.badRequest("There are no dues configured for this session.", "NO_APPLICABLE_DUES");
 
   const alreadyPaid = await prisma.transaction.findFirst({
     where: { studentId: student.id, duesId: dues.id, status: "SUCCESS" },
@@ -55,48 +139,59 @@ export async function submitOfflineClaim(input: {
     where: { studentId: student.id, duesId: dues.id, status: "PENDING" },
     select: { id: true },
   });
-  if (pending) throw AppError.conflict("You already have a pending claim awaiting screening.", "CLAIM_PENDING");
+  if (pending) throw AppError.conflict("You already have a pending ticket awaiting screening.", "CLAIM_PENDING");
 
+  const ticketNumber = generateOfflineTicketNumber();
   const claim = await prisma.offlinePaymentClaim.create({
     data: {
       studentId: student.id,
       duesId: dues.id,
-      sessionId: session.id,
+      sessionId: dues.sessionId,
+      ticketNumber,
       amountKobo: dues.amountKobo,
-      paymentDate: input.paymentDate,
-      bankName: input.bankName,
-      depositorName: input.depositorName,
-      paymentReference: input.paymentReference,
       notes: input.notes,
-      proofUrl: input.proofUrl,
     },
+    include: { dues: { include: { session: true } } },
   });
 
   await logAudit({
-    action: "OFFLINE_CLAIM_SUBMITTED",
+    action: "OFFLINE_TICKET_CREATED",
     actorRole: "STUDENT",
     actorUserId: student.userId ?? undefined,
     entityType: "OfflinePaymentClaim",
     entityId: claim.id,
     newValue: {
+      ticketNumber,
       duesId: dues.id,
-      sessionId: session.id,
+      sessionId: dues.sessionId,
       amountKobo: dues.amountKobo.toString(),
-      paymentReference: input.paymentReference,
     },
     ipAddress: input.ctx.ipAddress,
     userAgent: input.ctx.userAgent,
   });
 
-  return claim;
+  return { claim, contact: resolveOfflineContact(dues, student) };
 }
 
 export async function listOwnClaims(studentId: string) {
-  return prisma.offlinePaymentClaim.findMany({
+  const student = await prisma.student.findUnique({
+    where: { id: studentId },
+    include: { department: true, faculty: true },
+  });
+
+  const claims = await prisma.offlinePaymentClaim.findMany({
     where: { studentId },
-    include: { dues: { include: { session: true } }, transaction: { include: { receipt: true } } },
+    include: {
+      dues: { include: { session: true, assignments: { include: { faculty: true, department: true } } } },
+      transaction: { include: { receipt: true } },
+    },
     orderBy: { submittedAt: "desc" },
   });
+
+  return claims.map((claim) => ({
+    ...claim,
+    contact: student ? resolveOfflineContact(claim.dues, student) : null,
+  }));
 }
 
 export async function listClaims(
@@ -111,8 +206,8 @@ export async function listClaims(
           OR: [
             { student: { fullName: { contains: params.search, mode: "insensitive" } } },
             { student: { matricNumber: { contains: params.search, mode: "insensitive" } } },
-            { paymentReference: { contains: params.search, mode: "insensitive" } },
-            { bankName: { contains: params.search, mode: "insensitive" } },
+            { ticketNumber: { contains: params.search, mode: "insensitive" } },
+            { dues: { title: { contains: params.search, mode: "insensitive" } } },
           ],
         }
       : {}),
@@ -201,7 +296,7 @@ export async function reviewClaim(input: {
       throw AppError.conflict("A successful payment already exists for this dues.", "ALREADY_PAID");
     }
 
-    const paidAt = input.paidAt ?? claim.paymentDate;
+    const paidAt = input.paidAt ?? claim.paymentDate ?? new Date();
     const transaction = await tx.transaction.create({
       data: {
         reference: generateTransactionReference(),
@@ -213,11 +308,9 @@ export async function reviewClaim(input: {
         provider: "OFFLINE",
         paidAt,
         metadata: {
-          source: "OFFLINE_CLAIM",
+          source: "OFFLINE_TICKET",
           claimId: claim.id,
-          bankName: claim.bankName,
-          depositorName: claim.depositorName,
-          paymentReference: claim.paymentReference,
+          ticketNumber: claim.ticketNumber,
         },
       },
     });

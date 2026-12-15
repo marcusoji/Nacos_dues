@@ -348,6 +348,11 @@ model Dues {
   amountKobo   BigInt   @map("amount_kobo")
   currency     String   @default("NGN")
   isActive     Boolean  @default(true) @map("is_active")
+  // Who a student should send offline-payment evidence to. When unset, the
+  // contact is derived from the dues scope (department/faculty treasurer).
+  contactRole     String? @map("contact_role")
+  contactName     String? @map("contact_name")
+  contactWhatsapp String? @map("contact_whatsapp")
   createdBy    String   @map("created_by")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
@@ -544,12 +549,15 @@ model OfflinePaymentClaim {
   sessionId         String            @map("session_id")
   session           AcademicSession   @relation(fields: [sessionId], references: [id])
 
+  ticketNumber      String?           @unique @map("ticket_number")
   amountKobo        BigInt            @map("amount_kobo") // server-copied from dues.amountKobo
   currency          String            @default("NGN")
-  paymentDate       DateTime          @map("payment_date")
-  bankName          String            @map("bank_name")
-  depositorName     String            @map("depositor_name")
-  paymentReference  String            @map("payment_reference")
+  // Legacy bank-detail fields are optional now: a ticket is opened from the
+  // matric number + dues + session, and evidence is sent over WhatsApp.
+  paymentDate       DateTime?         @map("payment_date")
+  bankName          String?           @map("bank_name")
+  depositorName     String?           @map("depositor_name")
+  paymentReference  String?           @map("payment_reference")
   notes             String?
   proofUrl          String?           @map("proof_url")
 

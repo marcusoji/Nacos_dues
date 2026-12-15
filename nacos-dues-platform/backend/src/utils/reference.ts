@@ -31,3 +31,10 @@ export function formatReceiptNumber(year: number, sequence: number): string {
 export function generateClientIdempotencyKey(): string {
   return crypto.randomUUID();
 }
+
+/** Human-readable offline-payment ticket shown to the student and quoted in
+ * the WhatsApp evidence message. Random rather than sequential so one ticket
+ * number cannot be guessed from another. */
+export function generateOfflineTicketNumber(): string {
+  return `${env.RECEIPT_PREFIX}-OFF-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+}

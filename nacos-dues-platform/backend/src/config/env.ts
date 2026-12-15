@@ -29,6 +29,9 @@ const envSchema = z.object({
   ORG_NAME: z.string().default("NACOS"),
   RECEIPT_PREFIX: z.string().default("NACOS"),
   DEFAULT_CURRENCY: z.string().default("NGN"),
+  // Fallback WhatsApp number for offline-payment evidence when a dues record
+  // does not name its own contact.
+  OFFLINE_PAYMENT_WHATSAPP: z.string().optional(),
 
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().default(10),
   LOGIN_LOCKOUT_THRESHOLD: z.coerce.number().default(5),

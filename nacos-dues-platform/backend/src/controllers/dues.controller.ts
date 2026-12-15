@@ -22,6 +22,9 @@ export const createDues = asyncHandler(async (req: Request, res: Response) => {
     title: req.body.title,
     description: req.body.description,
     amountKobo: naira(req.body.amountNaira),
+    contactRole: req.body.contactRole,
+    contactName: req.body.contactName,
+    contactWhatsapp: req.body.contactWhatsapp,
     createdByUserId: req.user!.sub,
     actorScope: actorScopeFromUser(req.user),
     scope: req.body.scope,
@@ -37,6 +40,19 @@ export const updateDuesAmount = asyncHandler(async (req: Request, res: Response)
     actorUserId: req.user!.sub,
     actorScope: actorScopeFromUser(req.user),
     reason: req.body.reason,
+    ctx: requestCtx(req),
+  });
+  res.status(200).json({ dues });
+});
+
+export const updateDuesContact = asyncHandler(async (req: Request, res: Response) => {
+  const dues = await duesService.updateDuesContact({
+    duesId: req.params.id,
+    contactRole: req.body.contactRole,
+    contactName: req.body.contactName,
+    contactWhatsapp: req.body.contactWhatsapp,
+    actorUserId: req.user!.sub,
+    actorScope: actorScopeFromUser(req.user),
     ctx: requestCtx(req),
   });
   res.status(200).json({ dues });

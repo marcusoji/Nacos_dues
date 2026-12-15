@@ -79,13 +79,55 @@ export interface DashboardSummary {
 
 export type OfflineClaimStatus = "PENDING" | "APPROVED" | "REJECTED";
 
+export interface OfflineContact {
+  bodyType: "DEPARTMENT" | "FACULTY";
+  bodyName: string;
+  role: string;
+  name: string | null;
+  whatsapp: string | null;
+  instruction: string;
+}
+
+export interface OfflineDuesOption {
+  id: string;
+  title: string;
+  amountKobo: string;
+  scopeLabel: string;
+  alreadyPaid: boolean;
+  pendingClaim: boolean;
+  claimable: boolean;
+  contact: OfflineContact;
+}
+
+export interface OfflineSessionOption {
+  id: string;
+  name: string;
+  isCurrent: boolean;
+  dues: OfflineDuesOption[];
+}
+
+export interface OfflineOptions {
+  student: {
+    id: string;
+    fullName: string;
+    matricNumber: string;
+    level: string;
+    status: string;
+    hasExtension: boolean;
+    department: string;
+    faculty: string;
+  };
+  sessions: OfflineSessionOption[];
+}
+
 export interface OfflinePaymentClaim {
   id: string;
+  ticketNumber?: string | null;
   amountKobo: string;
-  paymentDate: string;
-  bankName: string;
-  depositorName: string;
-  paymentReference: string;
+  paymentDate?: string | null;
+  bankName?: string | null;
+  depositorName?: string | null;
+  paymentReference?: string | null;
   notes?: string | null;
   proofUrl?: string | null;
   status: OfflineClaimStatus;
@@ -93,6 +135,7 @@ export interface OfflinePaymentClaim {
   reviewedAt?: string | null;
   reviewNotes?: string | null;
   dues: { id: string; title: string; session: { id: string; name: string } };
+  contact?: OfflineContact | null;
   student?: { fullName: string; matricNumber: string; department: { name: string }; faculty: { name: string } };
   reviewedBy?: { email: string } | null;
   transaction?: { id: string; reference: string; receipt?: { id: string; receiptNumber: string } | null } | null;

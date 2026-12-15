@@ -5,6 +5,9 @@ export const createDuesSchema = z.object({
   title: z.string().trim().min(3).max(160),
   description: z.string().trim().max(1000).optional(),
   amountNaira: z.coerce.number().positive().max(10_000_000),
+  contactRole: z.string().trim().max(80).optional(),
+  contactName: z.string().trim().max(160).optional(),
+  contactWhatsapp: z.string().trim().max(30).optional(),
   scope: z
     .discriminatedUnion("type", [
       z.object({ type: z.literal("ALL") }),
@@ -18,6 +21,12 @@ export const createDuesSchema = z.object({
 export const updateDuesAmountSchema = z.object({
   amountNaira: z.coerce.number().positive().max(10_000_000),
   reason: z.string().trim().min(10).max(500),
+});
+
+export const updateDuesContactSchema = z.object({
+  contactRole: z.string().trim().max(80).optional(),
+  contactName: z.string().trim().max(160).optional(),
+  contactWhatsapp: z.string().trim().max(30).optional(),
 });
 
 export const createSessionSchema = z.object({

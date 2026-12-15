@@ -40,6 +40,7 @@ Standard error shape:
 | `GET /sessions`, `GET /faculties` | Session | Reference data needed by admin screens and registration. |
 | `POST /` | `dues:manage` | Server trusts nothing about amount except what's in the request — this endpoint is the *only* place a dues amount is set. Scoped admins may only target their own department/faculty. |
 | `PATCH /:id/amount` | `dues:manage` + step-up | Requires a written reason; fully audited with before/after values. |
+| `PATCH /:id/contact` | `dues:manage` | Sets the treasurer/financial secretary role, name, and WhatsApp number students are told to send offline evidence to. Scoped admins can only edit their own dues. |
 | `POST /sessions` / `POST /sessions/:id/set-current` | `sessions:manage` | Only one session can be current; setting a new one unsets the rest atomically. |
 
 ## Payments — `/api/payments`
@@ -72,8 +73,9 @@ Standard error shape:
 
 | Method & Path | Auth | Notes |
 |---|---|---|
-| `POST /` | Student | Declares a bank deposit / direct transfer. The server copies the amount from the student's applicable dues; no amount is accepted from the client. |
-| `GET /me` | Student | Own claims and their screening status. |
+| `GET /options` | Student | Sessions and dues the student can open an offline ticket for, with already-paid/pending flags and the treasurer/financial-secretary contact for each dues. |
+| `POST /` | Student | Body: `{ sessionId, duesId, notes? }`. Opens a PENDING ticket from the authenticated student's matric number; the server copies the amount from the selected dues. No amount or matric number is accepted from the client. Returns the ticket and the WhatsApp contact. |
+| `GET /me` | Student | Own tickets, their screening status, and the contact to send evidence to. |
 | `GET /admin` | `offline-payments:view` | Screening queue, scoped to the admin's faculty/department. |
 | `POST /admin/:id/review` | `offline-payments:review` + step-up | `APPROVE` creates a real `SUCCESS` transaction with provider `OFFLINE`; the receipt is then issued separately by a `receipts:issue` admin. |
 

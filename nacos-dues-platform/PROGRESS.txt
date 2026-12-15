@@ -31,12 +31,37 @@ Added and wired end to end (backend + frontend):
     Graduates, Receipt Issuance, Statement of Account. Dues creation now has a
     scope picker. Admin creation now has a data-scope picker.
 
+LATEST UPDATE — Faculty of Computing + offline ticket/WhatsApp flow
+--------------------------------------------------------------------
+  * Seed data now uses "Faculty of Computing" with code FOC. Re-running the
+    seed renames an existing SCI/"Faculty of Science" row in place, so current
+    students keep their foreign keys.
+  * The student Bank/Transfer page is now a ticket form: matric number
+    (read-only, resolved from the authenticated profile), session, and the
+    exact dues paid offline. It no longer asks for bank/teller details.
+  * On submit, a modal shows the ticket number and tells the student to send
+    evidence on WhatsApp to the faculty or departmental treasurer/financial
+    secretary, depending on the dues scope. A wa.me button is shown when a
+    WhatsApp number is configured.
+  * Dues records can carry their own contact role/name/WhatsApp. Admins set it
+    when creating dues, or with the new Contact action in Dues & Sessions.
+    If unset, the contact falls back to the scope-derived officer, then to
+    OFFLINE_PAYMENT_WHATSAPP.
+  * Admin screening now shows ticket number, dues, session and submission
+    date. Approval still creates a real SUCCESS/OFFLINE transaction; receipt
+    issuance remains a separate controlled step.
+
+Schema additions for this update: Dues.contactRole/contactName/contactWhatsapp;
+OfflinePaymentClaim.ticketNumber and nullable legacy bank fields. Apply with
+`npx prisma db push` on an existing database, then `npm run seed` to rename the
+faculty. Set OFFLINE_PAYMENT_WHATSAPP (or per-dues contacts) for WhatsApp links.
+
 To apply the schema on an existing database: run `npx prisma migrate dev` (or
 `npx prisma db push` in a non-production environment), then `npm run seed` to
 insert the new permission codes and role grants. If 400-level students already
 paid before this feature shipped, run `npm run backfill:graduation` once to
 move them to GRADUATED. Verified with
-`tsc --noEmit`, `prisma validate`, the full unit suite (76 tests), and a
+`tsc --noEmit`, `prisma validate`, the full unit suite (83 tests), and a
 production frontend build. Not yet exercised against a live PostgreSQL
 instance or Paystack test mode in this sandbox.
 

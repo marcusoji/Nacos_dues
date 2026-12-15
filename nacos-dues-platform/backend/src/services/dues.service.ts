@@ -120,11 +120,18 @@ function isDuesWritableByScope(
 // ---------------------------------------------------------------------------
 // Admin CRUD
 // ---------------------------------------------------------------------------
+function cleanContact(value: string | null | undefined): string | null {
+  return value?.trim() || null;
+}
+
 export async function createDues(input: {
   sessionId: string;
   title: string;
   description?: string;
   amountKobo: bigint;
+  contactRole?: string;
+  contactName?: string;
+  contactWhatsapp?: string;
   createdByUserId: string;
   actorScope: ActorScope;
   scope?:
@@ -168,6 +175,9 @@ export async function createDues(input: {
         title: input.title,
         description: input.description,
         amountKobo: input.amountKobo,
+        contactRole: cleanContact(input.contactRole),
+        contactName: cleanContact(input.contactName),
+        contactWhatsapp: cleanContact(input.contactWhatsapp),
         createdBy: input.createdByUserId,
       },
     });
@@ -251,6 +261,58 @@ export async function updateDuesAmount(input: {
   });
 
   return updated;
+}
+
+export async function updateDuesContact(input: {
+  duesId: string;
+  contactRole?: string | null;
+  contactName?: string | null;
+  contactWhatsapp?: string | null;
+  actorUserId: string;
+  actorScope: ActorScope;
+  ctx: { ipAddress?: string; userAgent?: string };
+}) {
+  const existing = await prisma.dues.findFirst({
+    where: { id: input.duesId, deletedAt: null, ...duesScopeWhere(input.actorScope) },
+    include: { assignments: { include: { department: { select: { facultyId: true } } } } },
+  });
+  if (!existing) throw AppError.notFound("Dues record not found.");
+  if (!isDuesWritableByScope(existing, input.actorScope)) {
+    throw AppError.forbidden("This dues belongs to another body and cannot be changed by your scope.", "DUES_SCOPE_FORBIDDEN");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.dues.update({
+      where: { id: input.duesId },
+      data: {
+        contactRole: cleanContact(input.contactRole),
+        contactName: cleanContact(input.contactName),
+        contactWhatsapp: cleanContact(input.contactWhatsapp),
+      },
+    });
+    await logAudit(
+      {
+        actorUserId: input.actorUserId,
+        action: "DUES_CONTACT_CHANGED",
+        entityType: "Dues",
+        entityId: input.duesId,
+        oldValue: {
+          contactRole: existing.contactRole,
+          contactName: existing.contactName,
+          contactWhatsapp: existing.contactWhatsapp,
+        },
+        newValue: {
+          contactRole: updated.contactRole,
+          contactName: updated.contactName,
+          contactWhatsapp: updated.contactWhatsapp,
+        },
+        ipAddress: input.ctx.ipAddress,
+        userAgent: input.ctx.userAgent,
+      },
+      tx
+    );
+    return updated;
+  });
 }
 
 export async function listDues(sessionId?: string, scope?: ActorScope) {

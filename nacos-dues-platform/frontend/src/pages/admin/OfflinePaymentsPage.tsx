@@ -65,8 +65,8 @@ export default function OfflinePaymentsPage() {
       <div>
         <h1 className="font-display text-2xl font-semibold text-ink-900">Offline Payments</h1>
         <p className="text-sm text-ink-500 mt-1">
-          Bank deposits and direct transfers declared by students. Approve only after the credit has been confirmed in the
-          association's account.
+          Offline payment tickets opened by students. Check the evidence they sent on WhatsApp and approve only after the
+          credit has been confirmed in the association's account.
         </p>
       </div>
 
@@ -82,7 +82,7 @@ export default function OfflinePaymentsPage() {
         <div className="flex-1 min-w-[220px]">
           <Input
             label="Search"
-            placeholder="Name, matric no., bank or reference"
+            placeholder="Name, matric no., ticket or dues"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -115,7 +115,8 @@ export default function OfflinePaymentsPage() {
                     {claim.student?.department.name} · {claim.student?.faculty.name}
                   </p>
                   <p className="text-xs text-ink-500 mt-1">
-                    {claim.bankName} · ref {claim.paymentReference} · paid {new Date(claim.paymentDate).toLocaleDateString()} ·{" "}
+                    {claim.ticketNumber ?? claim.id.slice(0, 8).toUpperCase()} · {claim.dues.title} · {claim.dues.session.name} ·{" "}
+                    opened {new Date(claim.submittedAt).toLocaleDateString()} ·{" "}
                     <span className="font-medium text-ink-700">{formatNaira(claim.amountKobo)}</span>
                   </p>
                   {claim.reviewNotes && <p className="text-xs text-ink-400 mt-1">Review note: {claim.reviewNotes}</p>}
@@ -174,7 +175,7 @@ function ReviewPanel({
   onSubmit: (input: { decision: "APPROVE" | "REJECT"; reviewNotes: string; paidAt?: string; confirmPassword: string }) => void;
 }) {
   const [reviewNotes, setReviewNotes] = useState("");
-  const [paidAt, setPaidAt] = useState(claim.paymentDate.slice(0, 10));
+  const [paidAt, setPaidAt] = useState((claim.paymentDate ?? claim.submittedAt).slice(0, 10));
   const [confirmPassword, setConfirmPassword] = useState("");
 
   return (
@@ -183,7 +184,8 @@ function ReviewPanel({
         <div>
           <CardTitle>Review {claim.student?.fullName}'s claim</CardTitle>
           <CardDescription>
-            {formatNaira(claim.amountKobo)} · {claim.bankName} · {claim.paymentReference}
+            {claim.ticketNumber ?? claim.id.slice(0, 8).toUpperCase()} · {claim.dues.title} · {claim.dues.session.name} ·{" "}
+            {formatNaira(claim.amountKobo)}
           </CardDescription>
         </div>
         <button onClick={onClose} className="text-ink-400 hover:text-ink-700">

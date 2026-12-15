@@ -11,7 +11,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const now = Date.now();
 const iso = (offsetDays: number) => new Date(now + offsetDays * DAY).toISOString();
 
-const faculty = { id: "fac-sci", name: "Faculty of Science", code: "SCI" };
+const faculty = { id: "fac-foc", name: "Faculty of Computing", code: "FOC" };
 const depCS = { id: "dep-cs", name: "Computer Science", code: "CS" };
 const depMath = { id: "dep-mth", name: "Mathematics", code: "MTH" };
 const depPhy = { id: "dep-phy", name: "Physics", code: "PHY" };
@@ -25,17 +25,27 @@ const session = {
 };
 
 const duesItems = [
-  { id: "dues-1", title: "NACOS Membership Dues", description: "Compulsory association dues", amountKobo: "150000", currency: "NGN", session },
+  {
+    id: "dues-1",
+    title: "NACOS Membership Dues",
+    description: "Compulsory association dues",
+    amountKobo: "150000",
+    currency: "NGN",
+    session,
+    contactRole: "Treasurer / Financial Secretary",
+    contactName: "Faculty Finance Officer",
+    contactWhatsapp: "2348000000000",
+  },
   { id: "dues-2", title: "Freshers Orientation Pack", description: "Optional orientation materials", amountKobo: "50000", currency: "NGN", session },
 ];
 
 const students = [
-  { id: "stu-1", matricNumber: "DCS/22/0417", fullName: "Ada Okafor", level: "100L", status: "ACTIVE", department: { name: depCS.name }, faculty: { name: "Faculty of Science" }, user: { email: "ada.okafor@students.delsu.edu.ng", status: "ACTIVE" } },
-  { id: "stu-2", matricNumber: "DCS/22/0381", fullName: "Musa Danladi", level: "200L", status: "ACTIVE", department: { name: depCS.name }, faculty: { name: "Faculty of Science" }, user: { email: "m.danladi@students.delsu.edu.ng", status: "ACTIVE" } },
-  { id: "stu-3", matricNumber: "DCS/23/0052", fullName: "Blessing Eze", level: "200L", status: "ACTIVE", department: { name: depMath.name }, faculty: { name: "Faculty of Science" }, user: null },
-  { id: "stu-4", matricNumber: "DCS/24/1103", fullName: "Tunde Adewale", level: "100L", status: "ACTIVE", department: { name: depPhy.name }, faculty: { name: "Faculty of Science" }, user: { email: "t.adewale@students.delsu.edu.ng", status: "SUSPENDED" } },
-  { id: "stu-5", matricNumber: "DCS/23/0190", fullName: "Sarah Obioma", level: "300L", status: "ACTIVE", department: { name: depCS.name }, faculty: { name: "Faculty of Science" }, user: { email: "s.obioma@students.delsu.edu.ng", status: "ACTIVE" } },
-  { id: "stu-6", matricNumber: "DCS/22/0750", fullName: "Ibrahim Nafiu", level: "300L", status: "ACTIVE", department: { name: depCS.name }, faculty: { name: "Faculty of Science" }, user: null },
+  { id: "stu-1", matricNumber: "DCS/22/0417", fullName: "Ada Okafor", level: "100L", status: "ACTIVE", department: { name: depCS.name }, faculty: { name: "Faculty of Computing" }, user: { email: "ada.okafor@students.delsu.edu.ng", status: "ACTIVE" } },
+  { id: "stu-2", matricNumber: "DCS/22/0381", fullName: "Musa Danladi", level: "200L", status: "ACTIVE", department: { name: depCS.name }, faculty: { name: "Faculty of Computing" }, user: { email: "m.danladi@students.delsu.edu.ng", status: "ACTIVE" } },
+  { id: "stu-3", matricNumber: "DCS/23/0052", fullName: "Blessing Eze", level: "200L", status: "ACTIVE", department: { name: depMath.name }, faculty: { name: "Faculty of Computing" }, user: null },
+  { id: "stu-4", matricNumber: "DCS/24/1103", fullName: "Tunde Adewale", level: "100L", status: "ACTIVE", department: { name: depPhy.name }, faculty: { name: "Faculty of Computing" }, user: { email: "t.adewale@students.delsu.edu.ng", status: "SUSPENDED" } },
+  { id: "stu-5", matricNumber: "DCS/23/0190", fullName: "Sarah Obioma", level: "300L", status: "ACTIVE", department: { name: depCS.name }, faculty: { name: "Faculty of Computing" }, user: { email: "s.obioma@students.delsu.edu.ng", status: "ACTIVE" } },
+  { id: "stu-6", matricNumber: "DCS/22/0750", fullName: "Ibrahim Nafiu", level: "300L", status: "ACTIVE", department: { name: depCS.name }, faculty: { name: "Faculty of Computing" }, user: null },
 ] as const;
 
 const ada = students[0];
@@ -154,14 +164,33 @@ const dashboardSummary = {
   receipt: { id: "rcpt-1", receiptNumber: "NCS-2425-000184" },
 };
 
+const facultyContact = {
+  bodyType: "FACULTY" as const,
+  bodyName: faculty.name,
+  role: "Treasurer / Financial Secretary",
+  name: "Faculty Finance Officer",
+  whatsapp: "2348000000000",
+  instruction: `Contact the Treasurer / Financial Secretary of ${faculty.name} on WhatsApp and send your evidence of payment.`,
+};
+
+const departmentContact = {
+  bodyType: "DEPARTMENT" as const,
+  bodyName: depCS.name,
+  role: "Departmental Treasurer / Financial Secretary",
+  name: "Departmental Finance Officer",
+  whatsapp: "2348000000001",
+  instruction: `Contact the Departmental Treasurer / Financial Secretary of ${depCS.name} on WhatsApp and send your evidence of payment.`,
+};
+
 const offlineClaims = [
   {
     id: "claim-1",
+    ticketNumber: "NACOS-OFF-1A2B3C4D",
     amountKobo: "150000",
-    paymentDate: iso(-3),
-    bankName: "GTBank",
-    depositorName: "Ada Okafor",
-    paymentReference: "TRF-882104",
+    paymentDate: null,
+    bankName: null,
+    depositorName: null,
+    paymentReference: null,
     notes: null,
     proofUrl: null,
     status: "PENDING",
@@ -169,17 +198,19 @@ const offlineClaims = [
     reviewedAt: null,
     reviewNotes: null,
     dues: { id: "dues-1", title: "NACOS Membership Dues", session },
+    contact: departmentContact,
     student: { fullName: "Blessing Eze", matricNumber: "DCS/23/0052", department: { name: depMath.name }, faculty: { name: faculty.name } },
     reviewedBy: null,
     transaction: null,
   },
   {
     id: "claim-2",
+    ticketNumber: "NACOS-OFF-5E6F7A8B",
     amountKobo: "150000",
     paymentDate: iso(-9),
-    bankName: "Zenith Bank",
-    depositorName: "Musa Danladi",
-    paymentReference: "DEP-441920",
+    bankName: null,
+    depositorName: null,
+    paymentReference: null,
     notes: "Paid at the bursary",
     proofUrl: null,
     status: "APPROVED",
@@ -187,11 +218,44 @@ const offlineClaims = [
     reviewedAt: iso(-7),
     reviewNotes: "Confirmed on statement",
     dues: { id: "dues-1", title: "NACOS Membership Dues", session },
+    contact: departmentContact,
     student: { fullName: "Musa Danladi", matricNumber: "DCS/22/0381", department: { name: depCS.name }, faculty: { name: faculty.name } },
     reviewedBy: { email: "finance@nacos.delsu.edu.ng" },
     transaction: { id: "tx-002", reference: "NCS-TX-9M4KBRA", receipt: { id: "rcpt-3", receiptNumber: "NCS-2425-000190" } },
   },
 ] as const;
+
+const offlineOptions = {
+  student: {
+    id: ada.id,
+    fullName: ada.fullName,
+    matricNumber: ada.matricNumber,
+    level: ada.level,
+    status: ada.status,
+    hasExtension: false,
+    department: depCS.name,
+    faculty: faculty.name,
+  },
+  sessions: [
+    {
+      id: session.id,
+      name: session.name,
+      isCurrent: true,
+      dues: [
+        {
+          id: duesItems[0].id,
+          title: duesItems[0].title,
+          amountKobo: duesItems[0].amountKobo,
+          scopeLabel: "All students",
+          alreadyPaid: false,
+          pendingClaim: false,
+          claimable: true,
+          contact: facultyContact,
+        },
+      ],
+    },
+  ],
+};
 
 const graduates = [
   {
@@ -316,6 +380,21 @@ export interface RoutePattern {
 
 const routes: RoutePattern[] = [
   { method: "GET", match: (p) => p === "/students/me/dashboard", build: () => dashboardSummary },
+  { method: "GET", match: (p) => p === "/offline-payments/options", build: () => offlineOptions },
+  {
+    method: "POST",
+    match: (p) => p === "/offline-payments",
+    build: () => ({
+      claim: {
+        ...offlineClaims[0],
+        id: "claim-demo",
+        ticketNumber: "NACOS-OFF-DEMO1234",
+        status: "PENDING",
+        submittedAt: new Date().toISOString(),
+      },
+      contact: facultyContact,
+    }),
+  },
   { method: "GET", match: (p) => p === "/offline-payments/me", build: () => ({ claims: offlineClaims }) },
   { method: "GET", match: (p) => p === "/offline-payments/admin", build: () => ({ items: offlineClaims, total: offlineClaims.length, page: 1, totalPages: 1 }) },
   { method: "GET", match: (p) => p === "/students/graduates", build: () => ({ items: graduates, total: graduates.length, page: 1, totalPages: 1 }) },

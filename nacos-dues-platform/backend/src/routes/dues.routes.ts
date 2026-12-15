@@ -4,7 +4,12 @@ import { authenticate, requirePermission } from "../middleware/auth";
 import { requireStepUp } from "../middleware/stepUpAuth";
 import { validate } from "../middleware/validate";
 import { PERMISSIONS } from "../constants/permissions";
-import { createDuesSchema, updateDuesAmountSchema, createSessionSchema } from "../validators/dues.validators";
+import {
+  createDuesSchema,
+  updateDuesAmountSchema,
+  updateDuesContactSchema,
+  createSessionSchema,
+} from "../validators/dues.validators";
 import { createFacultySchema, createDepartmentSchema } from "../validators/student.validators";
 
 const router = Router();
@@ -20,6 +25,14 @@ router.patch(
   requireStepUp("DUES_AMOUNT_CHANGE"),
   validate({ body: updateDuesAmountSchema }),
   duesController.updateDuesAmount
+);
+
+router.patch(
+  "/:id/contact",
+  authenticate,
+  requirePermission(PERMISSIONS.DUES_MANAGE),
+  validate({ body: updateDuesContactSchema }),
+  duesController.updateDuesContact
 );
 
 router.get("/sessions", authenticate, duesController.listSessions);

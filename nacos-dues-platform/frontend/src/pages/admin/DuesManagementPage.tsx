@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Wallet, CalendarClock, X } from "lucide-react";
+import { Plus, Wallet, CalendarClock, X, MessageCircle } from "lucide-react";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { formatNaira } from "../../types";
 import { Card, CardHeader, CardTitle, CardDescription } from "../../components/ui/Card";
@@ -22,6 +22,9 @@ interface DuesRow {
   title: string;
   amountKobo: string;
   isActive: boolean;
+  contactRole?: string | null;
+  contactName?: string | null;
+  contactWhatsapp?: string | null;
   session: { id: string; name: string };
   assignments?: DuesAssignment[];
 }
@@ -44,6 +47,7 @@ export default function DuesManagementPage() {
   const qc = useQueryClient();
   const [showNewDues, setShowNewDues] = useState(false);
   const [showNewSession, setShowNewSession] = useState(false);
+  const [contactDues, setContactDues] = useState<DuesRow | null>(null);
 
   const { data: dues } = useQuery({ queryKey: ["admin-dues"], queryFn: async () => (await api.get<{ dues: DuesRow[] }>("/dues")).data.dues });
   const { data: sessions } = useQuery({ queryKey: ["sessions"], queryFn: async () => (await api.get<{ sessions: SessionRow[] }>("/dues/sessions")).data.sessions });
@@ -135,6 +139,11 @@ export default function DuesManagementPage() {
               <div className="flex items-center gap-3">
                 <span className="font-mono font-medium text-ink-800">{formatNaira(d.amountKobo)}</span>
                 {!d.isActive && <Badge className="bg-ink-50 text-ink-400">Inactive</Badge>}
+                {canManage && (
+                  <Button size="sm" variant="ghost" onClick={() => setContactDues(d)}>
+                    <MessageCircle className="h-4 w-4" /> Contact
+                  </Button>
+                )}
               </div>
             </div>
           ))}
@@ -146,6 +155,13 @@ export default function DuesManagementPage() {
             faculties={faculties ?? []}
             onClose={() => setShowNewDues(false)}
             onCreated={() => qc.invalidateQueries({ queryKey: ["admin-dues"] })}
+          />
+        )}
+        {contactDues && (
+          <DuesContactForm
+            dues={contactDues}
+            onClose={() => setContactDues(null)}
+            onSaved={() => qc.invalidateQueries({ queryKey: ["admin-dues"] })}
           />
         )}
       </Card>
@@ -210,6 +226,9 @@ function NewDuesForm({
   const [facultyId, setFacultyId] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [level, setLevel] = useState("400");
+  const [contactRole, setContactRole] = useState("Treasurer / Financial Secretary");
+  const [contactName, setContactName] = useState("");
+  const [contactWhatsapp, setContactWhatsapp] = useState("");
 
   const selectedFaculty = faculties.find((f) => f.id === facultyId);
 
@@ -223,7 +242,15 @@ function NewDuesForm({
             : scopeType === "DEPARTMENT"
               ? { type: "DEPARTMENT" as const, departmentId }
               : { type: "LEVEL" as const, level };
-      return api.post("/dues", { sessionId, title, amountNaira: Number(amountNaira), scope });
+      return api.post("/dues", {
+        sessionId,
+        title,
+        amountNaira: Number(amountNaira),
+        scope,
+        contactRole,
+        contactName: contactName || undefined,
+        contactWhatsapp: contactWhatsapp || undefined,
+      });
     },
     onSuccess: () => {
       onCreated();
@@ -312,9 +339,83 @@ function NewDuesForm({
         )}
       </div>
 
+      <div className="grid sm:grid-cols-3 gap-3">
+        <Select label="Offline contact role" value={contactRole} onChange={(e) => setContactRole(e.target.value)}>
+          <option value="Treasurer / Financial Secretary">Treasurer / Financial Secretary</option>
+          <option value="Treasurer">Treasurer</option>
+          <option value="Financial Secretary">Financial Secretary</option>
+        </Select>
+        <Input label="Contact name (optional)" value={contactName} onChange={(e) => setContactName(e.target.value)} />
+        <Input
+          label="WhatsApp number (optional)"
+          placeholder="e.g. 2348012345678"
+          value={contactWhatsapp}
+          onChange={(e) => setContactWhatsapp(e.target.value)}
+        />
+      </div>
+
       {create.isError && <p className="text-sm text-danger-600">{getApiErrorMessage(create.error)}</p>}
       <Button size="sm" onClick={() => create.mutate()} isLoading={create.isPending} disabled={!title || !amountNaira || scopeIncomplete}>
         Create Dues
+      </Button>
+    </div>
+  );
+}
+
+function DuesContactForm({
+  dues,
+  onClose,
+  onSaved,
+}: {
+  dues: DuesRow;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [contactRole, setContactRole] = useState(dues.contactRole ?? "Treasurer / Financial Secretary");
+  const [contactName, setContactName] = useState(dues.contactName ?? "");
+  const [contactWhatsapp, setContactWhatsapp] = useState(dues.contactWhatsapp ?? "");
+
+  const save = useMutation({
+    mutationFn: async () =>
+      api.patch(`/dues/${dues.id}/contact`, {
+        contactRole,
+        contactName,
+        contactWhatsapp,
+      }),
+    onSuccess: () => {
+      onSaved();
+      onClose();
+    },
+  });
+
+  return (
+    <div className="mt-4 pt-4 border-t border-ink-100 space-y-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm font-medium text-ink-700">Offline payment contact for {dues.title}</p>
+          <p className="text-xs text-ink-400">Students are told to send evidence to this person on WhatsApp.</p>
+        </div>
+        <button onClick={onClose} className="text-ink-400 hover:text-ink-700">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <Select label="Role" value={contactRole} onChange={(e) => setContactRole(e.target.value)}>
+          <option value="Treasurer / Financial Secretary">Treasurer / Financial Secretary</option>
+          <option value="Treasurer">Treasurer</option>
+          <option value="Financial Secretary">Financial Secretary</option>
+        </Select>
+        <Input label="Contact name" value={contactName} onChange={(e) => setContactName(e.target.value)} />
+        <Input
+          label="WhatsApp number"
+          placeholder="e.g. 2348012345678"
+          value={contactWhatsapp}
+          onChange={(e) => setContactWhatsapp(e.target.value)}
+        />
+      </div>
+      {save.isError && <p className="text-sm text-danger-600">{getApiErrorMessage(save.error)}</p>}
+      <Button size="sm" onClick={() => save.mutate()} isLoading={save.isPending}>
+        Save contact
       </Button>
     </div>
   );

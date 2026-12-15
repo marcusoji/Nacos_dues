@@ -2,9 +2,10 @@ import { describe, it, expect, beforeAll } from "vitest";
 
 let generateTransactionReference: typeof import("../../src/utils/reference").generateTransactionReference;
 let formatReceiptNumber: typeof import("../../src/utils/reference").formatReceiptNumber;
+let generateOfflineTicketNumber: typeof import("../../src/utils/reference").generateOfflineTicketNumber;
 
 beforeAll(async () => {
-  ({ generateTransactionReference, formatReceiptNumber } = await import("../../src/utils/reference"));
+  ({ generateTransactionReference, formatReceiptNumber, generateOfflineTicketNumber } = await import("../../src/utils/reference"));
 });
 
 describe("generateTransactionReference", () => {
@@ -26,6 +27,17 @@ describe("generateTransactionReference", () => {
     const randomPartA = a.split("-").pop()!;
     const randomPartB = b.split("-").pop()!;
     expect(randomPartA).not.toBe(randomPartB);
+  });
+});
+
+describe("generateOfflineTicketNumber", () => {
+  it("produces a readable, prefixed ticket number", () => {
+    expect(generateOfflineTicketNumber()).toMatch(/^NACOS-OFF-[0-9A-F]{8}$/);
+  });
+
+  it("does not repeat across a realistic batch", () => {
+    const tickets = new Set(Array.from({ length: 2000 }, () => generateOfflineTicketNumber()));
+    expect(tickets.size).toBe(2000);
   });
 });
 
