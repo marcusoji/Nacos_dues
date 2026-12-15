@@ -71,6 +71,10 @@ export default function StudentImportPage() {
           <CardTitle>Bulk Import Students</CardTitle>
           <CardDescription>
             Upload a CSV with columns: <code className="font-mono text-xs bg-ink-50 px-1.5 py-0.5 rounded">{EXPECTED_HEADERS.join(", ")}</code>
+            <span className="block mt-2 text-xs text-ink-400">
+              Each imported student gets a login account. They sign in with their matric number and the platform's default
+              student password.
+            </span>
           </CardDescription>
         </CardHeader>
 

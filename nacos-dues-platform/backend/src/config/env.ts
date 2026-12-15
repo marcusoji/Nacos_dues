@@ -32,6 +32,9 @@ const envSchema = z.object({
   // Fallback WhatsApp number for offline-payment evidence when a dues record
   // does not name its own contact.
   OFFLINE_PAYMENT_WHATSAPP: z.string().optional(),
+  // Used when an imported student account is provisioned. Replace with
+  // per-student generated passwords once delivery is available.
+  DEFAULT_STUDENT_PASSWORD: z.string().min(8).default("Nacos@2026"),
 
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().default(10),
   LOGIN_LOCKOUT_THRESHOLD: z.coerce.number().default(5),

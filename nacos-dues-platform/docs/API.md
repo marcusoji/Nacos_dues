@@ -11,8 +11,8 @@ Standard error shape:
 
 | Method & Path | Auth | Notes |
 |---|---|---|
-| `POST /register` | Public | Rate-limited. Creates a student account, claims a pre-imported record if the matric number matches an unclaimed one. |
-| `POST /login` | Public | Rate-limited. Returns `{ mfaRequired: true, userId }` if MFA is enabled, otherwise sets session cookies. |
+| `POST /register` | Public | Rate-limited. Fallback for a student who is not on an imported list. Imported students already have accounts and should sign in with their matric number and default password. |
+| `POST /login` | Public | Rate-limited. Students send `{ matricNumber, password }`; admins send `{ email, password }`. An imported student with no account is provisioned on first login using `DEFAULT_STUDENT_PASSWORD`. Returns `{ mfaRequired: true, userId }` if MFA is enabled, otherwise sets session cookies. |
 | `POST /mfa/verify` | Public (requires `userId` from the login step) | Completes login after an MFA challenge. |
 | `POST /refresh` | Cookie (`refresh_token`) | Rotates the refresh token; reused tokens revoke all sessions for the user. |
 | `POST /logout` | Cookie | Revokes the current refresh token. |
@@ -30,7 +30,7 @@ Standard error shape:
 | `POST /:id/extension` | `graduates:manage` + step-up | Grants a graduate a spill-over session so they can keep paying dues. |
 | `DELETE /:id/extension` | `graduates:manage` | Revokes an extension. |
 | `POST /import/validate` | `students:import` | Dry-run — returns a row-level error report, writes nothing. |
-| `POST /import/commit` | `students:import` + step-up password | Only succeeds if validation is clean. |
+| `POST /import/commit` | `students:import` + step-up password | Only succeeds if validation is clean. Creates a login account for every imported student, linked to their matric number, with the configured default password. |
 
 ## Dues — `/api/dues`
 

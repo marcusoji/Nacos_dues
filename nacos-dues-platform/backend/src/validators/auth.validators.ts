@@ -19,10 +19,23 @@ export const registerSchema = z.object({
     .optional(),
 });
 
-export const loginSchema = z.object({
-  email: z.string().email().max(255).toLowerCase(),
-  password: z.string().min(1).max(128),
-});
+export const loginSchema = z
+  .object({
+    // Students sign in with their matric number; admins sign in with email.
+    email: z.string().trim().email().max(255).toLowerCase().optional(),
+    matricNumber: z
+      .string()
+      .trim()
+      .min(4)
+      .max(20)
+      .regex(/^[A-Za-z0-9/-]+$/, "Matric number contains invalid characters")
+      .optional(),
+    password: z.string().min(1).max(128),
+  })
+  .refine((data) => Boolean(data.email) !== Boolean(data.matricNumber), {
+    message: "Enter either your matric number or your email.",
+    path: ["matricNumber"],
+  });
 
 export const mfaVerifySchema = z.object({
   userId: z.string().uuid(),

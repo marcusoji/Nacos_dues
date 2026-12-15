@@ -6,7 +6,7 @@ import { ShieldCheck, LockKeyhole } from "lucide-react";
 import { Button } from "../../components/ui/Button";
 import { api, getApiErrorMessage } from "../../lib/api";
 import { useAuth } from "../../contexts/AuthContext";
-import { loginSchema, LoginFormValues } from "../../validations/auth.schema";
+import { adminLoginSchema, AdminLoginFormValues } from "../../validations/auth.schema";
 
 export default function AdminLoginPage() {
   const navigate = useNavigate();
@@ -20,9 +20,9 @@ export default function AdminLoginPage() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
+  } = useForm<AdminLoginFormValues>({ resolver: zodResolver(adminLoginSchema) });
 
-  const onSubmit = async (values: LoginFormValues) => {
+  const onSubmit = async (values: AdminLoginFormValues) => {
     setServerError(null);
     try {
       const { data } = await api.post("/auth/login", values);

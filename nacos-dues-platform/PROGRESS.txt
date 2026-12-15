@@ -51,6 +51,22 @@ LATEST UPDATE — Faculty of Computing + offline ticket/WhatsApp flow
     date. Approval still creates a real SUCCESS/OFFLINE transaction; receipt
     issuance remains a separate controlled step.
 
+LATEST UPDATE — student login by matric number
+-----------------------------------------------
+  * Students now sign in with their matric number and password. Admin login
+    remains email + password on the separate admin sign-in page.
+  * Bulk import creates a linked User account for every imported student, so
+    the student can log in immediately after import.
+  * A pre-existing imported student with no User is provisioned lazily on the
+    first matric-number login. Only the configured default password can claim
+    that account.
+  * The default password is DEFAULT_STUDENT_PASSWORD (default "Nacos@2026").
+    Change it before production. This is the placeholder until per-student
+    generated passwords can be delivered to students.
+  * Generated student emails use the matric number plus a student-id suffix
+    (@students.nacos.local) because User.email is required and unique; students
+    never need to know or type that address to log in.
+
 Schema additions for this update: Dues.contactRole/contactName/contactWhatsapp;
 OfflinePaymentClaim.ticketNumber and nullable legacy bank fields. Apply with
 `npx prisma db push` on an existing database, then `npm run seed` to rename the
@@ -61,7 +77,7 @@ To apply the schema on an existing database: run `npx prisma migrate dev` (or
 insert the new permission codes and role grants. If 400-level students already
 paid before this feature shipped, run `npm run backfill:graduation` once to
 move them to GRADUATED. Verified with
-`tsc --noEmit`, `prisma validate`, the full unit suite (83 tests), and a
+`tsc --noEmit`, `prisma validate`, the full unit suite (89 tests), and a
 production frontend build. Not yet exercised against a live PostgreSQL
 instance or Paystack test mode in this sandbox.
 

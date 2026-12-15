@@ -9,7 +9,7 @@ import { Input } from "../../components/ui/Input";
 import { api } from "../../lib/api";
 import { getApiErrorMessage } from "../../lib/api";
 import { useAuth } from "../../contexts/AuthContext";
-import { loginSchema, LoginFormValues } from "../../validations/auth.schema";
+import { studentLoginSchema, StudentLoginFormValues } from "../../validations/auth.schema";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -24,11 +24,11 @@ export default function LoginPage() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
+  } = useForm<StudentLoginFormValues>({ resolver: zodResolver(studentLoginSchema) });
 
   const redirectTo = (location.state as { from?: Location })?.from?.pathname ?? "/dashboard";
 
-  const onSubmit = async (values: LoginFormValues) => {
+  const onSubmit = async (values: StudentLoginFormValues) => {
     setServerError(null);
     try {
       const { data } = await api.post("/auth/login", values);
@@ -39,7 +39,7 @@ export default function LoginPage() {
       await refetch();
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setServerError(getApiErrorMessage(err, "Invalid email or password."));
+      setServerError(getApiErrorMessage(err, "Invalid matric number or password."));
     }
   };
 
@@ -66,12 +66,27 @@ export default function LoginPage() {
         <div className="card p-7">
           {!mfaUserId ? (
             <>
-              <h1 className="font-display text-xl font-semibold text-ink-900">Welcome back</h1>
-              <p className="text-sm text-ink-500 mt-1 mb-6">Log in to view your dues and payment history.</p>
+              <h1 className="font-display text-xl font-semibold text-ink-900">Student login</h1>
+              <p className="text-sm text-ink-500 mt-1 mb-6">
+                Use your matric number and the default password issued by your department.
+              </p>
 
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                <Input label="Email" type="email" placeholder="you@example.com" error={errors.email?.message} {...register("email")} />
-                <Input label="Password" type="password" placeholder="••••••••" error={errors.password?.message} {...register("password")} />
+                <Input
+                  label="Matric number"
+                  placeholder="e.g. CSC/2022/041"
+                  autoComplete="username"
+                  error={errors.matricNumber?.message}
+                  {...register("matricNumber")}
+                />
+                <Input
+                  label="Password"
+                  type="password"
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  error={errors.password?.message}
+                  {...register("password")}
+                />
 
                 {serverError && <p className="text-sm text-danger-600 bg-danger-50 border border-danger-100 rounded-lg px-3 py-2">{serverError}</p>}
 
@@ -85,7 +100,7 @@ export default function LoginPage() {
                   Forgot password?
                 </Link>
                 <Link to="/register" className="text-ink-500 hover:text-ink-800">
-                  Create account
+                  Not on the list? Create account
                 </Link>
               </div>
             </>

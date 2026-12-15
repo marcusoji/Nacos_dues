@@ -1,10 +1,20 @@
 import { z } from "zod";
 
-export const loginSchema = z.object({
+export const studentLoginSchema = z.object({
+  matricNumber: z
+    .string()
+    .trim()
+    .min(4, "Enter a valid matric number")
+    .regex(/^[A-Za-z0-9/-]+$/, "Matric number contains invalid characters"),
+  password: z.string().min(1, "Password is required"),
+});
+export type StudentLoginFormValues = z.infer<typeof studentLoginSchema>;
+
+export const adminLoginSchema = z.object({
   email: z.string().email("Enter a valid email address"),
   password: z.string().min(1, "Password is required"),
 });
-export type LoginFormValues = z.infer<typeof loginSchema>;
+export type AdminLoginFormValues = z.infer<typeof adminLoginSchema>;
 
 export const registerSchema = z
   .object({

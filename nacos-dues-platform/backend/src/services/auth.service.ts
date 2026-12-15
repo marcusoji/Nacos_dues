@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { User } from "@prisma/client";
 import { authenticator } from "otplib";
 import { prisma } from "../config/prisma";
 import { env } from "../config/env";
@@ -14,6 +15,7 @@ import { ROLES } from "../constants/permissions";
 import { logAudit, logSecurityEvent } from "./audit.service";
 import { decryptSecret, encryptSecret } from "./mfa.service";
 import { normalizeScope } from "../utils/scope";
+import { provisionStudentAccount } from "./studentAccount.service";
 
 interface RequestContext {
   ipAddress?: string;
@@ -213,12 +215,44 @@ export async function registerStudent(input: {
 // enabled (mandatory for SUPER_ADMIN — enforced in admin.service.ts at
 // account-creation time, not re-checked here to keep this function generic).
 // ---------------------------------------------------------------------------
-export async function login(input: { email: string; password: string; ctx: RequestContext }) {
-  const user = await prisma.user.findUnique({ where: { email: input.email }, include: { student: true } });
+export async function login(input: {
+  email?: string;
+  matricNumber?: string;
+  password: string;
+  ctx: RequestContext;
+}) {
+  // Constant-shape response whether the identifier exists or not, so login
+  // cannot be used to enumerate registered students or emails.
+  const genericError = () => AppError.unauthorized("Invalid login details.", "INVALID_CREDENTIALS");
 
-  // Constant-shape response whether the email exists or not, so login
-  // cannot be used to enumerate registered emails.
-  const genericError = () => AppError.unauthorized("Invalid email or password.", "INVALID_CREDENTIALS");
+  let user: User | null = null;
+  let resolvedStudentId: string | undefined;
+
+  if (input.matricNumber) {
+    const student = await prisma.student.findFirst({
+      where: { matricNumber: { equals: input.matricNumber, mode: "insensitive" } },
+      include: { user: true },
+    });
+    if (!student) throw genericError();
+    resolvedStudentId = student.id;
+
+    if (!student.userId) {
+      // Imported students have no User until their first sign-in. Only the
+      // configured default password may claim that account.
+      if (input.password !== env.DEFAULT_STUDENT_PASSWORD) throw genericError();
+      user = await provisionStudentAccount(student, input.ctx);
+    } else if (!student.user) {
+      throw genericError();
+    } else {
+      user = student.user;
+    }
+  } else if (input.email) {
+    const found = await prisma.user.findUnique({ where: { email: input.email }, include: { student: true } });
+    user = found;
+    resolvedStudentId = found?.student?.id;
+  } else {
+    throw genericError();
+  }
 
   if (!user || user.deletedAt) throw genericError();
 
@@ -285,7 +319,7 @@ export async function login(input: { email: string; password: string; ctx: Reque
     userAgent: input.ctx.userAgent,
   });
 
-  const session = await issueSession(user.id, user.student?.id, input.ctx);
+  const session = await issueSession(user.id, resolvedStudentId, input.ctx);
   return { mfaRequired: false as const, ...session };
 }
 

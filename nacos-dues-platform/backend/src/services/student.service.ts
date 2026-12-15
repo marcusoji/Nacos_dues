@@ -1,7 +1,10 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma";
+import { env } from "../config/env";
 import { AppError } from "../utils/AppError";
+import { hashPassword } from "../utils/password";
 import { logAudit } from "./audit.service";
+import { createStudentUser } from "./studentAccount.service";
 import { resolveApplicableDues } from "./dues.service";
 import { evaluatePaymentEligibility } from "../utils/graduation";
 import { ActorScope, studentScopeWhere } from "../utils/scope";
@@ -268,9 +271,10 @@ export async function commitStudentImport(params: {
       },
     });
 
+    const passwordHash = await hashPassword(env.DEFAULT_STUDENT_PASSWORD);
     for (const row of params.rows) {
       const dept = deptByCode.get(`${row.facultyCode}:${row.departmentCode}`)!;
-      await tx.student.create({
+      const student = await tx.student.create({
         data: {
           matricNumber: row.matricNumber,
           fullName: row.fullName,
@@ -278,11 +282,11 @@ export async function commitStudentImport(params: {
           facultyId: dept.facultyId,
           level: row.level,
           importedBatchId: createdBatch.id,
-          // userId is intentionally left unset — this student record stays
-          // "unclaimed" until someone registers with this exact matric
-          // number (see auth.service.ts registerStudent()).
         },
       });
+      // Imported students can sign in immediately with their matric number
+      // and the configured default password.
+      await createStudentUser(tx, student, passwordHash);
     }
 
     await logAudit(
@@ -291,7 +295,7 @@ export async function commitStudentImport(params: {
         action: "STUDENT_BULK_IMPORT",
         entityType: "StudentImportBatch",
         entityId: createdBatch.id,
-        newValue: { totalRows: params.rows.length, fileName: params.fileName },
+        newValue: { totalRows: params.rows.length, fileName: params.fileName, studentAccountsCreated: params.rows.length },
         ipAddress: params.ctx.ipAddress,
         userAgent: params.ctx.userAgent,
       },
