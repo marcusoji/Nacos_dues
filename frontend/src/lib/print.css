@@ -1,0 +1,6 @@
+@media print {
+  nav, aside, button, form, select, .filter, .student-container-actions, .mobile-profile-nav, .back-to-dashboard, a[href*="format=csv"] { display: none !important; }
+  body { background: #fff; color: #000; }
+  div:has(> table) { overflow: visible !important; }
+  table { width: 100%; font-size: 11px; }
+}

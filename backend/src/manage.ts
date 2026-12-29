@@ -1,0 +1,229 @@
+import { Hono, type Context } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import { z } from 'zod';
+import { requireRole, type App } from './auth';
+import { APPROVERS, FIRST_STAGE, nextStatus } from './approvals';
+import { paystack } from './paystack';
+import { hashPassword } from './security';
+import { SYNC } from './sql';
+
+export const manage = new Hono<App>();
+const deny = (message: string, status: 403 | 404 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
+const STAFF = ['SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'DEPT_ADVISOR', 'FACULTY_ADVISOR'];
+const DETAIL = STAFF.filter((r) => r !== 'DEPT_ADVISOR'); // departmental advisors see totals only
+const GRADUATED_VIEW = ['SUPER_ADMIN', 'FACULTY_PRESIDENT', 'FACULTY_ADVISOR'];
+const id = z.coerce.number().int().positive();
+const log = (c: Context<App>, action: string, target: string, detail?: unknown) =>
+  c.env.DB.prepare('INSERT INTO audit_logs(actor_id,action,target,detail) VALUES(?,?,?,?)').bind(c.get('user').id, action, target, detail ? JSON.stringify(detail) : null);
+
+async function send(c: Context<App>, name: string, rows: Record<string, unknown>[]) {
+  if (c.req.query('format') !== 'csv') return c.json({ rows });
+  await log(c, 'EXPORT', name, c.req.query()).run();
+  // The leading quote stops spreadsheet formulas typed into names.
+  const cell = (v: unknown) => `"${String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
+  const keys = Object.keys(rows[0] ?? {});
+  return c.body('\uFEFF' + [keys, ...rows.map((r) => keys.map((k) => r[k]))].map((l) => l.map(cell).join(',')).join('\r\n'), 200,
+    { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}.csv"` });
+}
+
+// ---- Public settings and departments
+manage.get('/settings', async (c) => c.json({ settings: (await c.env.DB.prepare("SELECT key,value FROM settings WHERE key IN('association_name','contact_phones','support_email')").all()).results }));
+manage.get('/departments', async (c) => c.json({ departments: (await c.env.DB.prepare('SELECT id,name FROM departments WHERE active=1 ORDER BY name').all()).results }));
+const editors = requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT');
+manage.get('/departments/all', editors, async (c) => c.json({ departments: (await c.env.DB.prepare('SELECT id,name,active FROM departments ORDER BY name').all()).results }));
+manage.patch('/settings', editors, async (c) => {
+  const b = z.object({ association_name: z.string().min(2), contact_phones: z.string(), support_email: z.string().email().or(z.literal('')) }).partial().parse(await c.req.json());
+  await c.env.DB.batch([...Object.entries(b).map(([k, v]) => c.env.DB.prepare('UPDATE settings SET value=? WHERE key=?').bind(v, k)), log(c, 'SETTINGS', 'contacts', b)]);
+  return c.body(null, 204);
+});
+manage.post('/departments', editors, async (c) => {
+  const b = z.object({ name: z.string().trim().min(3) }).parse(await c.req.json());
+  await c.env.DB.batch([c.env.DB.prepare('INSERT INTO departments(name) VALUES(?)').bind(b.name), log(c, 'DEPARTMENT_ADDED', b.name)]);
+  return c.body(null, 201);
+});
+manage.patch('/departments/:id', editors, async (c) => {
+  const b = z.object({ name: z.string().trim().min(3), active: z.boolean() }).parse(await c.req.json());
+  await c.env.DB.batch([c.env.DB.prepare('UPDATE departments SET name=?, active=? WHERE id=?').bind(b.name, +b.active, id.parse(c.req.param('id'))), log(c, 'DEPARTMENT_EDITED', b.name, b)]);
+  return c.body(null, 204);
+});
+
+manage.get('/academic-sessions', requireRole(), async (c) => c.json({ sessions: (await c.env.DB.prepare('SELECT id,label,is_current,promoted_at FROM academic_sessions ORDER BY label DESC').all()).results }));
+manage.get('/banks', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT'), async (c) => c.json({ banks: await paystack(c.env.PAYSTACK_SECRET_KEY, '/bank?currency=NGN') }));
+
+// ---- Administrators
+const boss = requireRole('SUPER_ADMIN');
+const adminShape = z.object({ role: z.enum(STAFF as [string, ...string[]]), departmentId: id.nullable() });
+const checkScope = (role: string, dept: number | null) => {
+  if (role.startsWith('DEPT_') && !dept) deny('This role needs a department');
+  if ((role.startsWith('FACULTY_') || role === 'SUPER_ADMIN') && dept) deny('This role is faculty wide');
+};
+manage.get('/admins', boss, async (c) => c.json({ admins: (await c.env.DB.prepare("SELECT id,full_name,email,role,department_id,active,(totp_secret IS NOT NULL) AS two_factor FROM users WHERE role<>'STUDENT' ORDER BY full_name").all()).results }));
+manage.post('/admins', boss, async (c) => {
+  const b = adminShape.extend({ fullName: z.string().min(2), email: z.string().trim().toLowerCase().email(), temporaryPassword: z.string().min(12) }).parse(await c.req.json());
+  checkScope(b.role, b.departmentId);
+  await c.env.DB.batch([c.env.DB.prepare('INSERT INTO users(role,full_name,email,department_id,password_hash,must_change_password) VALUES(?,?,?,?,?,1)').bind(b.role, b.fullName, b.email, b.departmentId, hashPassword(b.temporaryPassword)), log(c, 'ADMIN_ADDED', b.email, { role: b.role })]);
+  return c.body(null, 201);
+});
+manage.patch('/admins/:id', boss, async (c) => {
+  const b = adminShape.extend({ active: z.boolean() }).parse(await c.req.json());
+  const target = id.parse(c.req.param('id'));
+  if (target === c.get('user').id) deny('Another super admin must change your account', 403);
+  checkScope(b.role, b.departmentId);
+  await c.env.DB.batch([c.env.DB.prepare("UPDATE users SET role=?, department_id=?, active=? WHERE id=? AND role<>'STUDENT'").bind(b.role, b.departmentId, +b.active, target),
+    c.env.DB.prepare('DELETE FROM login_sessions WHERE user_id=?').bind(target), log(c, 'ADMIN_EDITED', String(target), b)]);
+  return c.body(null, 204);
+});
+
+manage.post('/admins/:id/reset-two-factor', boss, async (c) => {
+  const target = id.parse(c.req.param('id'));
+  if (target === c.get('user').id) deny('Another super admin must reset your two-factor', 403);
+  await c.env.DB.batch([c.env.DB.prepare('UPDATE users SET totp_secret=NULL, totp_pending=NULL WHERE id=?').bind(target), log(c, 'TWO_FACTOR_RESET', String(target))]);
+  return c.body(null, 204);
+});
+
+// ---- Dues and accounts: lists, edits, retiring
+const staff = requireRole(...STAFF);
+manage.get('/dues', staff, async (c) => {
+  const d = c.get('user').department_id;
+  const dues = await c.env.DB.prepare("SELECT dues.*,(SELECT reason FROM approvals WHERE entity='dues' AND entity_id=dues.id ORDER BY id DESC LIMIT 1) reason FROM dues WHERE ?1 IS NULL OR department_id IS NULL OR department_id=?1 ORDER BY id DESC").bind(d).all();
+  const edits = await c.env.DB.prepare("SELECT e.*,d.department_id FROM due_edits e JOIN dues d ON d.id=e.due_id WHERE e.status LIKE 'PENDING%' AND (?1 IS NULL OR d.department_id=?1)").bind(d).all();
+  return c.json({ dues: dues.results, pendingEdits: edits.results });
+});
+manage.get('/payout-accounts', requireRole(...STAFF.filter((r) => !r.endsWith('ADVISOR'))), async (c) =>
+  c.json({ accounts: (await c.env.DB.prepare("SELECT id,label,account_name,account_number,department_id,status,retire_status,proposed_by,retire_by,(SELECT reason FROM approvals WHERE entity='payout_accounts' AND entity_id=payout_accounts.id ORDER BY id DESC LIMIT 1) reason FROM payout_accounts WHERE ?1 IS NULL OR department_id IS NULL OR department_id=?1").bind(c.get('user').department_id).all()).results }));
+
+const changes = z.object({ name: z.string().min(3), amountKobo: z.number().int().min(10000), deadline: z.string().date().nullable(), accountId: id, maintenanceKobo: z.number().int().min(0).nullable(), active: z.boolean() }).partial().strict();
+manage.post('/dues/:id/edits', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN'), async (c) => {
+  const b = changes.parse(await c.req.json());
+  const u = c.get('user'), db = c.env.DB;
+  const due = await db.prepare("SELECT * FROM dues WHERE id=? AND status IN('ACTIVE','INACTIVE')").bind(id.parse(c.req.param('id'))).first<any>();
+  if (!due || (u.department_id && due.department_id !== u.department_id)) deny('Due not found', 404);
+  if (b.maintenanceKobo !== undefined && (u.role !== 'SUPER_ADMIN' || Object.keys(b).length > 1)) deny('The super admin changes the maintenance fee on its own', 403);
+  if (b.accountId && !(await db.prepare("SELECT 1 FROM payout_accounts WHERE id=? AND status='ACTIVE' AND (department_id IS NULL OR department_id=?)").bind(b.accountId, due.department_id).first())) deny('Choose an active account for this due');
+  // The maintenance fee goes straight to the faculty president.
+  const status = b.maintenanceKobo === undefined ? FIRST_STAGE : 'PENDING_FACULTY';
+  await db.batch([db.prepare('INSERT INTO due_edits(due_id,changes,status,proposed_by) VALUES(?,?,?,?)').bind(due.id, JSON.stringify(b), status, u.id), log(c, 'DUE_EDIT_PROPOSED', String(due.id), b)]);
+  return c.body(null, 201);
+});
+manage.post('/due-edits/:id/decision', requireRole(...APPROVERS), async (c) => {
+  const b = z.object({ approve: z.boolean(), reason: z.string().optional() }).parse(await c.req.json());
+  if (!b.approve && !b.reason) deny('Give a reason for rejecting');
+  const u = c.get('user'), db = c.env.DB, eid = id.parse(c.req.param('id'));
+  const e = await db.prepare('SELECT e.*,d.department_id FROM due_edits e JOIN dues d ON d.id=e.due_id WHERE e.id=?').bind(eid).first<any>();
+  const next = e ? nextStatus(e.status, u, e, b.approve) : null;
+  if (!next) deny('Nothing here for you to approve', 403);
+  const status = next === 'ACTIVE' ? 'APPROVED' : next!;
+  const x = changes.parse(JSON.parse(e.changes));
+  const cols: Record<string, unknown> = { name: x.name, amount_kobo: x.amountKobo, deadline: x.deadline, account_id: x.accountId, maintenance_override_kobo: x.maintenanceKobo, status: x.active === undefined ? undefined : x.active ? 'ACTIVE' : 'INACTIVE' };
+  const set = status === 'APPROVED' ? Object.entries(cols).filter(([, v]) => v !== undefined) : [];
+  await db.batch([...set.map(([col, v]) => db.prepare(`UPDATE dues SET ${col}=? WHERE id=?`).bind(v, e.due_id)),
+    db.prepare('UPDATE due_edits SET status=? WHERE id=?').bind(status, eid),
+    db.prepare('INSERT INTO approvals(entity,entity_id,admin_id,decision,reason) VALUES(?,?,?,?,?)').bind('due_edits', eid, u.id, status, b.reason ?? null),
+    db.prepare(SYNC), log(c, 'DUE_EDIT_DECISION', String(eid), b)]);
+  return c.json({ status });
+});
+// Retiring follows the usual approvals: treasurer or financial secretary proposes, then departmental and faculty presidents.
+const IN_USE = `SELECT 1 FROM dues d WHERE d.account_id=? AND (d.status IN('ACTIVE','PENDING_OFFICER','PENDING_DEPT','PENDING_FACULTY')
+  OR EXISTS(SELECT 1 FROM obligations o WHERE o.due_id=d.id AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL'))) LIMIT 1`;
+manage.post('/payout-accounts/:id/retire', requireRole('TREASURER', 'FIN_SECRETARY'), async (c) => {
+  const aid = id.parse(c.req.param('id')), u = c.get('user'), db = c.env.DB;
+  const a = await db.prepare("SELECT department_id FROM payout_accounts WHERE id=? AND status='ACTIVE' AND retire_status IS NULL").bind(aid).first<{ department_id: number | null }>();
+  if (!a || (u.department_id && a.department_id !== u.department_id)) deny('Account not found', 404);
+  if (await db.prepare(IN_USE).bind(aid).first()) deny('Move the dues using this account to another one first', 409);
+  await db.batch([db.prepare('UPDATE payout_accounts SET retire_status=?, retire_by=? WHERE id=?').bind(FIRST_STAGE, u.id, aid), log(c, 'RETIRE_PROPOSED', String(aid))]);
+  return c.body(null, 204);
+});
+manage.post('/payout-accounts/:id/retire/decision', requireRole(...APPROVERS), async (c) => {
+  const b = z.object({ approve: z.boolean(), reason: z.string().optional() }).parse(await c.req.json());
+  if (!b.approve && !b.reason) deny('Give a reason for rejecting');
+  const aid = id.parse(c.req.param('id')), u = c.get('user'), db = c.env.DB;
+  const a = await db.prepare('SELECT department_id,retire_status,retire_by FROM payout_accounts WHERE id=?').bind(aid).first<{ department_id: number | null; retire_status: string | null; retire_by: number }>();
+  const next = a?.retire_status ? nextStatus(a.retire_status, u, { department_id: a.department_id, proposed_by: a.retire_by }, b.approve) : null;
+  if (!next) deny('Nothing here for you to approve', 403);
+  const final = next === 'ACTIVE';
+  if (final && (await db.prepare(IN_USE).bind(aid).first())) deny('A due now uses this account. Move it first', 409);
+  await db.batch([db.prepare("UPDATE payout_accounts SET retire_status=?, status=CASE WHEN ?=1 THEN 'RETIRED' ELSE status END WHERE id=?").bind(final || next === 'REJECTED' ? null : next, +final, aid), log(c, 'RETIRE_DECISION', String(aid), b)]);
+  return c.body(null, 204);
+});
+
+manage.get('/banks/resolve', requireRole('TREASURER', 'FIN_SECRETARY'), async (c) => {
+  const q = z.object({ bankCode: z.string().regex(/^\w{3,10}$/), accountNumber: z.string().regex(/^\d{10}$/) }).parse(c.req.query());
+  return c.json(await paystack<{ account_name: string }>(c.env.PAYSTACK_SECRET_KEY, `/bank/resolve?account_number=${q.accountNumber}&bank_code=${q.bankCode}`));
+});
+manage.post('/reports/print-log', staff, async (c) => {
+  const { report } = z.object({ report: z.string().max(300) }).parse(await c.req.json());
+  await log(c, 'EXPORT_PDF', report).run();
+  return c.body(null, 204);
+});
+
+// ---- Correcting a student record (wrong or stolen matric number, wrong level)
+manage.patch('/students/:id', boss, async (c) => {
+  const b = z.object({ matric: z.string().trim().toUpperCase().min(5).nullable(), active: z.boolean() }).parse(await c.req.json());
+  const sid = id.parse(c.req.param('id'));
+  await c.env.DB.batch([c.env.DB.prepare("UPDATE users SET matric=?, active=? WHERE id=? AND role='STUDENT'").bind(b.matric, +b.active, sid),
+    c.env.DB.prepare('DELETE FROM login_sessions WHERE user_id=?').bind(sid), log(c, 'STUDENT_CORRECTED', String(sid), b)]);
+  return c.body(null, 204);
+});
+
+// ---- Lists and reports (?format=csv to export). Departmental staff see only their department.
+manage.get('/reports/students', requireRole(...DETAIL), async (c) => {
+  const { results } = await c.env.DB.prepare(`SELECT u.id,u.active,u.full_name,u.matric,d.name department,u.level,
+    (SELECT COUNT(*) FROM obligations o JOIN dues y ON y.id=o.due_id WHERE o.user_id=u.id AND (?5='' OR y.name=?5) AND (?6='' OR y.session_id=(SELECT id FROM academic_sessions WHERE label=?6)) AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')) unpaid_dues
+    FROM users u LEFT JOIN departments d ON d.id=u.department_id WHERE u.role='STUDENT' AND (?1 IS NULL OR u.department_id=?1) AND (?2='' OR u.level=?2)
+    AND NOT (u.level='400' AND u.level_session_id IS NOT NULL AND u.level_session_id<>(SELECT id FROM academic_sessions WHERE is_current=1))
+    AND (u.full_name LIKE ?3 OR COALESCE(u.matric,'') LIKE ?3) AND (?4='' OR u.department_id=?4) AND ((?5='' AND ?6='') OR EXISTS(SELECT 1 FROM obligations o JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id WHERE o.user_id=u.id AND (?5='' OR x.name=?5) AND (?6='' OR s.label=?6))) ORDER BY u.full_name LIMIT 5000`)
+    .bind(c.get('user').department_id, c.req.query('level') ?? '', `%${c.req.query('q') ?? ''}%`, c.req.query('department') ?? '', c.req.query('due') ?? '', c.req.query('session') ?? '').all();
+  return send(c, 'students', results);
+});
+manage.get('/reports/graduates', requireRole(...GRADUATED_VIEW), async (c) => {
+  const { results } = await c.env.DB.prepare(`SELECT u.id,u.active,u.full_name,u.matric,d.name department,'400++' level,s.label last_session,
+    (SELECT COUNT(*) FROM obligations o JOIN dues y ON y.id=o.due_id WHERE o.user_id=u.id AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')) unpaid_dues
+    FROM users u LEFT JOIN departments d ON d.id=u.department_id LEFT JOIN academic_sessions s ON s.id=u.level_session_id
+    WHERE u.role='STUDENT' AND u.level='400' AND u.level_session_id IS NOT NULL AND u.level_session_id<>(SELECT id FROM academic_sessions WHERE is_current=1)
+    AND (?1 IS NULL OR u.department_id=?1) AND (u.full_name LIKE ?2 OR COALESCE(u.matric,'') LIKE ?2)
+    ORDER BY s.label DESC, u.full_name LIMIT 5000`)
+    .bind(c.get('user').department_id, `%${c.req.query('q') ?? ''}%`).all();
+  return send(c, 'graduates', results);
+});
+manage.get('/reports/transactions', requireRole(...DETAIL), async (c) => {
+  const { results } = await c.env.DB.prepare(`SELECT p.reference,u.full_name,u.matric,x.name due,s.label session,p.method,p.status,p.due_kobo/100.0 due_naira,p.maintenance_kobo/100.0 maintenance_naira,p.fee_kobo/100.0 fee_naira,p.created_at
+    FROM payments p JOIN obligations o ON o.id=p.obligation_id JOIN users u ON u.id=o.user_id JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id
+    WHERE (?1 IS NULL OR u.department_id=?1) AND (?2='' OR s.label=?2) AND date(p.created_at) BETWEEN ?3 AND ?4
+    AND (p.reference LIKE ?5 OR u.full_name LIKE ?5 OR COALESCE(u.matric,'') LIKE ?5) AND (?6='' OR u.department_id=?6) AND x.name LIKE ?7 ORDER BY p.id DESC LIMIT 5000`)
+    .bind(c.get('user').department_id, c.req.query('session') ?? '', c.req.query('from') ?? '2000-01-01', c.req.query('to') ?? '2999-12-31', `%${c.req.query('q') ?? ''}%`, c.req.query('department') ?? '', `%${c.req.query('due') ?? ''}%`).all();
+  return send(c, 'transactions', results);
+});
+manage.get('/reports/summary', staff, async (c) => {
+  const { results } = await c.env.DB.prepare(`SELECT d.name department,COUNT(DISTINCT u.id) students,COALESCE(SUM(x.amount_kobo),0)/100.0 expected,
+    COALESCE(SUM(p.due_kobo),0)/100.0 collected,COALESCE(SUM(CASE WHEN p.id IS NULL THEN x.amount_kobo ELSE 0 END),0)/100.0 outstanding
+    FROM obligations o JOIN users u ON u.id=o.user_id JOIN departments d ON d.id=u.department_id JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id
+    LEFT JOIN payments p ON p.obligation_id=o.id AND p.status='SUCCESSFUL'
+    WHERE (?1 IS NULL OR u.department_id=?1) AND (?2='' OR s.label=?2) AND (?3='' OR u.level=?3) AND (?4='' OR u.department_id=?4) AND (?5='' OR x.name=?5) GROUP BY d.id ORDER BY d.name`)
+    .bind(c.get('user').department_id, c.req.query('session') ?? '', c.req.query('level') ?? '', c.req.query('department') ?? '', c.req.query('due') ?? '').all();
+  return send(c, 'summary', results);
+});
+manage.get('/reports/reconciliation', requireRole('SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY'), async (c) => {
+  const q = z.object({ from: z.string().date(), to: z.string().date() }).parse(c.req.query());
+  const remote: { reference: string }[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const batch = await paystack<{ reference: string }[]>(c.env.PAYSTACK_SECRET_KEY, `/transaction?status=success&perPage=100&page=${page}&from=${q.from}T00:00:00Z&to=${q.to}T23:59:59Z`);
+    remote.push(...batch);
+    if (batch.length < 100) break;
+    if (page === 20) deny('Too many payments. Choose a shorter date range');
+  }
+  const { results } = await c.env.DB.prepare(`SELECT p.reference,p.status,u.department_id,date(p.paid_at) paid FROM payments p JOIN obligations o ON o.id=p.obligation_id JOIN users u ON u.id=o.user_id WHERE p.method='PAYSTACK'`).all<any>();
+  const dept = c.get('user').department_id, ours = new Map(results.map((r) => [r.reference, r])), theirs = new Set(remote.map((r) => r.reference));
+  const rows = [
+    ...remote.filter((r) => ours.get(r.reference)?.status !== 'SUCCESSFUL').map((r) => ({ reference: r.reference, problem: 'Paid at Paystack, not marked paid here' })),
+    ...results.filter((r) => r.status === 'SUCCESSFUL' && r.paid >= q.from && r.paid <= q.to && !theirs.has(r.reference)).map((r) => ({ reference: r.reference, problem: 'Marked paid here, not in Paystack list' })),
+  ].filter((r) => !dept || ours.get(r.reference)?.department_id === dept);
+  return send(c, 'reconciliation', rows);
+});
+
+// ---- Audit and security
+manage.get('/audit-logs', boss, async (c) => send(c, 'audit-log', (await c.env.DB.prepare('SELECT a.created_at,u.full_name,a.action,a.target,a.detail FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC, a.id DESC LIMIT 1000').all()).results));
+manage.get('/security-events', boss, async (c) => c.json({ events: (await c.env.DB.prepare("SELECT id,event,identifier,ip,created_at,resolved FROM security_events WHERE event='LOGIN_FAILED' ORDER BY created_at DESC, id DESC LIMIT 500").all()).results }));
+manage.patch('/security-events/:id', boss, async (c) => {
+  await c.env.DB.prepare('UPDATE security_events SET resolved=1 WHERE id=?').bind(id.parse(c.req.param('id'))).run();
+  return c.body(null, 204);
+});

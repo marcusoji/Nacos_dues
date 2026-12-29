@@ -1,0 +1,5 @@
+.screenContent { }
+@media print {
+  .screenContent.screenContent { display: none !important; }
+}
+.screenContent { display: flex; flex-direction: column; gap: 1.5rem; }

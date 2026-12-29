@@ -1,0 +1,4 @@
+.printSurface { display: none !important; }
+@media print {
+  .printSurface { display: block !important; }
+}

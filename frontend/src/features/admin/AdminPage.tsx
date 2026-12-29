@@ -1,0 +1,452 @@
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import { apiClient } from '../../api/client';
+import { errorText, naira, useData } from '../../lib/useData';
+import styles from './AdminPages.module.css';
+
+type Row = Record<string, any>;
+type Me = { user: { id: number; role: string; department_id: number | null } };
+const api = (path: string, body?: unknown, method: 'POST' | 'PATCH' = 'POST') => apiClient.request(path, { method, body: body ?? {} });
+const useMe = () => useData<Me>('auth/me').data?.user;
+const is = (role: string | undefined, ...roles: string[]) => !!role && roles.includes(role);
+const kobo = (v: string) => Math.round(Number(v) * 100);
+
+function useAction(after: () => unknown) {
+  const [message, setMessage] = useState('');
+  const run = async (work: () => Promise<unknown>) => { setMessage(''); try { await work(); await after(); setMessage('Saved.'); } catch (e) { setMessage(errorText(e)); } };
+  return { run, note: message ? <p role="status" className="ui-note">{message}</p> : null };
+}
+const humanize = (v: string) => v.toLowerCase().replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
+const STATUS_TONES: Record<string, [string, string]> = {
+  ACTIVE: ['is-success', 'Active'], APPROVED: ['is-success', 'Approved'], SUCCESSFUL: ['is-success', 'Successful'],
+  CURRENT: ['is-info', 'Current'], DUPLICATE: ['is-info', 'Duplicate'], PENDING: ['is-warning', 'Pending'],
+  PENDING_OFFICER: ['is-warning', 'Awaiting officer'], PENDING_DEPT: ['is-warning', 'Awaiting department'],
+  PENDING_FACULTY: ['is-warning', 'Awaiting faculty'], REJECTED: ['is-danger', 'Rejected'],
+  FAILED: ['is-danger', 'Failed'], INACTIVE: ['is-neutral', 'Inactive'], RESOLVED: ['is-success', 'Resolved'],
+};
+function Status({ value }: { value: unknown }) {
+  const raw = String(value ?? '').toUpperCase();
+  const [tone, label] = STATUS_TONES[raw] ?? ['is-neutral', humanize(raw)];
+  return <span className={`status-pill ${tone}`}>{label}</span>;
+}
+const fmtDateTime = (value: unknown) => { const raw = Number(value); const d = new Date(Number.isFinite(raw) && raw > 1e12 ? raw : String(value ?? '').replace(' ', 'T')); return Number.isNaN(d.getTime()) ? String(value ?? '') : d.toLocaleString('en-NG', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+const fmtDate = (value: unknown) => { const s = String(value ?? ''); const d = new Date(s.length <= 10 ? `${s}T00:00:00` : s.replace(' ', 'T')); return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString('en-NG', { day: '2-digit', month: 'short', year: 'numeric' }); };
+const ACTION_LABELS: Record<string, string> = { SESSION_CURRENT: 'Session made current', TWO_FACTOR_RESET: 'Two-factor reset' };
+const NUMERIC = /(amount|₦|expected|collected|outstanding|students|unpaid|count)/i;
+const MONEY_KEYS = new Set(['expected', 'collected', 'outstanding']);
+
+function Table({ rows, columns, error, empty = 'Nothing to show yet.' }: { error?: string; rows?: Row[]; columns: [string, (r: Row) => ReactNode][]; empty?: string }) {
+  return <div className={`${styles.tableWrap} ui-table`}>
+    <table><thead><tr>{columns.map(([h], i) => <th key={`${h}-${i}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{h}</th>)}</tr></thead>
+      <tbody>{rows?.length ? rows.map((r, i) => <tr key={r.id ?? r.reference ?? i}>{columns.map(([h, cell], j) => <td key={`${h}-${j}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{cell(r)}</td>)}</tr>)
+        : <tr><td colSpan={columns.length}><div className="ui-empty" role="status">
+          <span className="ui-empty-icon" aria-hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M9.5 13h5M9.5 16h3" /></svg></span>
+          <strong>{error ? 'Could not load this list' : rows ? empty : 'Loading…'}</strong>
+          {error && <span>{error}</span>}
+        </div></td></tr>}</tbody></table>
+  </div>;
+}
+const cols = (...pairs: [string, string][]): [string, (r: Row) => ReactNode][] => pairs.map(([h, k]) => [h, (r) => {
+  const v = r[k];
+  if (v === null || v === undefined || v === '') return '';
+  if (k === 'status' || k === 'retire_status') return <Status value={v} />;
+  if (k === 'created_at') return <span className="cell-muted">{fmtDateTime(v)}</span>;
+  if (k === 'paid_on') return fmtDate(v);
+  if (k === 'due_naira') return naira(Number(v) * 100);
+  if (MONEY_KEYS.has(k)) return naira(Number(v) * 100);
+  if (k === 'students' || k === 'unpaid_dues') return <span className="cell-strong">{Number(v).toLocaleString()}</span>;
+  if (k === 'full_name' || k === 'department' || k === 'name' || k === 'label') return <span className="cell-strong">{v}</span>;
+  if (k === 'matric') return <span className="cell-mono">{v}</span>;
+  if (k === 'type') return humanize(String(v));
+  return v;
+}]);
+function Form({ fields, label, onSubmit }: { fields: [name: string, label: string, type?: string | [string, string][]][]; label: string; onSubmit: (v: Record<string, string>) => unknown }) {
+  return <form className="ui-form" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void onSubmit(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>); }}>
+    {fields.map(([name, text, type]) => <label key={name}>{text} {Array.isArray(type) ? <select name={name}>{type.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select> : <input name={name} type={type ?? 'text'} step={type === 'number' ? '0.01' : undefined} required />}</label>)}<button type="submit">{label}</button></form>;
+}
+function Decide({ path, run }: { path: string; run: (w: () => Promise<unknown>) => void }) {
+  return <><button type="button" onClick={() => run(() => api(path, { approve: true }))}>Approve</button><button type="button" className="ui-danger" onClick={() => { const reason = window.prompt('Reason for rejecting'); if (reason) run(() => api(path, { approve: false, reason })); }} >Reject</button></>;
+}
+const canDecide = (me: Me['user'] | undefined, status: string, departmentId: number | null, proposer: number) => !!me && me.id !== proposer && (
+  status === 'PENDING_OFFICER' ? is(me.role, 'TREASURER', 'FIN_SECRETARY') && (!me.department_id || me.department_id === departmentId)
+  : status === 'PENDING_DEPT' ? me.role === 'DEPT_PRESIDENT' && me.department_id === departmentId
+  : status === 'PENDING_FACULTY' && me.role === 'FACULTY_PRESIDENT');
+const Exports = ({ path }: { path: string }) => <p className="ui-actions"><a href={`/api/v1/${path}${path.includes('?') ? '&' : '?'}format=csv`}>Export CSV</a> <button type="button" onClick={() => { void api('reports/print-log', { report: path }).finally(() => window.print()); }}>Export PDF</button></p>;
+const Header = ({ title, text }: { title: string; text: string }) => <div className="page-header"><h1>{title}</h1><p>{text}</p></div>;
+const Search = ({ value, set, label }: { value: string; set: (v: string) => void; label: string }) => <div className="search-container"><img src="/assets/icons/search.svg" alt="" /><input className="search" type="text" placeholder="Search" aria-label={label} value={value} onChange={(e) => set(e.target.value)} /></div>;
+const useSessions = () => useData<{ sessions: Row[] }>('academic-sessions');
+const SessionSelect = ({ value, set }: { value: string; set: (v: string) => void }) => { const s = useSessions(); return <select id="report-session" value={value} onChange={(e) => set(e.target.value)}><option value="">All sessions</option>{s.data?.sessions.map((x) => <option key={x.id}>{x.label}</option>)}</select>; };
+const SUMMARY = cols(['Department', 'department'], ['Students', 'students'], ['Expected (₦)', 'expected'], ['Collected (₦)', 'collected'], ['Outstanding (₦)', 'outstanding']);
+const TRANSACTIONS = cols(['Date', 'created_at'], ['Student', 'full_name'], ['Matric', 'matric'], ['Due', 'due'], ['Method', 'method'], ['Amount (₦)', 'due_naira'], ['Status', 'status']);
+
+type FilterOption = string | [string, string];
+function Filter({ value, set, label, options }: { value: string; set: (v: string) => void; label: string; options: FilterOption[] }) {
+  const [open, setOpen] = useState(false);
+  return <><button type="button" className="filter" aria-expanded={open} onClick={() => setOpen(!open)}><div><img src="/assets/icons/filter.svg" alt="" /></div><span>Filter</span></button>{open && <select aria-label={label} value={value} onChange={(e) => set(e.target.value)}><option value="">All</option>{options.map((o) => { const [v, text] = typeof o === 'string' ? [o, o] : o; return <option key={v} value={v}>{text}</option>; })}</select>}</>;
+}
+const DASH_ICONS: Record<string, ReactNode> = {
+  students: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20v-1.3a5.5 5.5 0 0 1 5.5-5.5 5.5 5.5 0 0 1 5.5 5.5V20"/><path d="M16.2 5.1a3 3 0 0 1 0 5.8M17.3 13.6a5.2 5.2 0 0 1 3.2 4.8V20"/></svg>,
+  paid: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="m8.2 12.3 2.5 2.4 5.2-5.2"/></svg>,
+  pending: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6v4.9l3.1 1.8"/></svg>,
+  payment: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3.2" y="6.3" width="17.6" height="11.4" rx="2.2"/><circle cx="12" cy="12" r="2.4"/><path d="M6.6 9.8h.01M17.4 14.2h.01"/></svg>,
+};
+const parseWhen = (value: unknown) => { const raw = Number(value); const d = new Date(Number.isFinite(raw) && raw > 1e12 ? raw : String(value ?? '').replace(' ', 'T')); return Number.isNaN(d.getTime()) ? null : d; };
+const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const wholeNaira = (kobo: number) => `₦${Math.round(kobo / 100).toLocaleString('en-NG')}`;
+const compactNaira = (kobo: number) => { const amount = kobo / 100; if (amount >= 1e6) return `₦${(amount / 1e6).toFixed(amount % 1e6 ? 1 : 0)}m`; if (amount >= 1e3) return `₦${Math.round(amount / 1e3)}k`; return `₦${Math.round(amount)}`; };
+const dailyTotals = (rows: Row[]) => {
+  const buckets = new Map<string, number>();
+  rows.forEach((r) => { const d = parseWhen(r.created_at); if (d) buckets.set(dayKey(d), (buckets.get(dayKey(d)) ?? 0) + Number(r.due_naira ?? 0) * 100); });
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return Array.from({ length: 30 }, (_, i) => { const d = new Date(today); d.setDate(today.getDate() - (29 - i)); return buckets.get(dayKey(d)) ?? 0; });
+};
+const smoothLine = (points: [number, number][]) => points.reduce((path, point, i) => {
+  if (!i) return `M${point[0].toFixed(1)} ${point[1].toFixed(1)}`;
+  const prev = points[i - 1], before = points[i - 2] ?? prev, next = points[i + 1] ?? point;
+  const c1x = prev[0] + (point[0] - before[0]) / 6, c1y = prev[1] + (point[1] - before[1]) / 6;
+  const c2x = point[0] - (next[0] - prev[0]) / 6, c2y = point[1] - (next[1] - prev[1]) / 6;
+  return `${path} C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${point[0].toFixed(1)} ${point[1].toFixed(1)}`;
+}, '');
+
+function LineChart({ data }: { data: number[] }) {
+  if (!data.some((value) => value > 0)) return <div className={styles.chartEmpty}>No successful payments in the last 30 days yet.</div>;
+  const width = 900, height = 220, pad = { left: 52, right: 12, top: 14, bottom: 28 };
+  const innerW = width - pad.left - pad.right, innerH = height - pad.top - pad.bottom;
+  const max = Math.max(...data), scale = max || 1;
+  const points: [number, number][] = data.map((value, i) => [pad.left + (i / (data.length - 1)) * innerW, pad.top + innerH - (value / scale) * innerH]);
+  const line = smoothLine(points);
+  const area = `${line} L${(pad.left + innerW).toFixed(1)} ${(pad.top + innerH).toFixed(1)} L${pad.left} ${(pad.top + innerH).toFixed(1)} Z`;
+  const ticks = [0, 1 / 3, 2 / 3, 1].map((f) => max * f);
+  const xTicks = [0, 5, 10, 15, 20, 25, 29];
+  return <svg className={styles.lineChart} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Daily successful payment collections over the last 30 days">
+    <defs><linearGradient id="collectionsFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#1f9e5f" stopOpacity="0.18"/><stop offset="100%" stopColor="#1f9e5f" stopOpacity="0"/></linearGradient></defs>
+    {ticks.map((value, i) => { const y = pad.top + innerH - (value / scale) * innerH; return <g key={`y-${i}`}><line x1={pad.left} x2={pad.left + innerW} y1={y} y2={y} className={styles.chartGrid}/><text x={pad.left - 9} y={y + 4} textAnchor="end" className={styles.chartLabel}>{compactNaira(value)}</text></g>; })}
+    {xTicks.map((i) => { const x = pad.left + (i / (data.length - 1)) * innerW; return <g key={`x-${i}`}><line x1={x} x2={x} y1={pad.top} y2={pad.top + innerH} className={styles.chartGrid}/><text x={x} y={height - 4} textAnchor="middle" className={styles.chartLabel}>{i + 1}</text></g>; })}
+    <path d={area} fill="url(#collectionsFill)"/><path d={line} className={styles.chartLine}/>
+    <circle cx={points[points.length - 1][0]} cy={points[points.length - 1][1]} r="3.6" className={styles.chartDot}/>
+  </svg>;
+}
+
+function Dashboard() {
+  const me = useMe();
+  const sessions = useSessions();
+  const currentSession = sessions.data?.sessions.find((s) => s.is_current)?.label ?? '';
+  const scope = currentSession ? `?session=${encodeURIComponent(currentSession)}` : '';
+  const ready = !!sessions.data;
+  const canListStudents = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'FACULTY_ADVISOR');
+  const summary = useData<{ rows: Row[] }>(ready ? `reports/summary${scope}` : null);
+  const roster = useData<{ rows: Row[] }>(ready && canListStudents ? `reports/students${scope}` : null);
+  const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const recent = useData<{ rows: Row[] }>(ready ? `reports/transactions?from=${since}${currentSession ? `&session=${encodeURIComponent(currentSession)}` : ''}` : null);
+  const paid = recent.data?.rows.filter((r) => r.status === 'SUCCESSFUL') ?? [];
+  const departments = summary.data?.rows ?? [];
+  const students = roster.data?.rows ?? [];
+  const total = (key: string) => departments.reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
+  const totalStudents = departments.reduce((sum, row) => sum + Number(row.students ?? 0), 0) || students.length;
+  const paidStudents = students.filter((r) => Number(r.unpaid_dues ?? 0) === 0).length;
+  const pendingStudents = Math.max(totalStudents - paidStudents, 0);
+  const paidTotal = paid.reduce((sum, r) => sum + Number(r.due_naira ?? 0) * 100, 0);
+  const byMethod = (method: string) => paid.filter((r) => r.method === method).reduce((sum, r) => sum + Number(r.due_naira ?? 0) * 100, 0);
+  const paystack = byMethod('PAYSTACK'), teller = byMethod('TELLER');
+  const paystackShare = paidTotal ? Math.round((paystack / paidTotal) * 100) : 0;
+  const tellerShare = paidTotal ? 100 - paystackShare : 0;
+  const donut = paidTotal ? `conic-gradient(#1f9e5f 0 ${paystackShare}%, #8fd8b0 ${paystackShare}% 100%)` : 'conic-gradient(#e8f0ea 0 100%)';
+  const stats = [
+    { label: 'Total Students', value: summary.data ? totalStudents.toLocaleString() : '—', icon: 'students', tone: 'students' },
+    { label: 'Paid', value: roster.data ? paidStudents.toLocaleString() : '—', icon: 'paid', tone: 'paid' },
+    { label: 'Pending', value: roster.data ? pendingStudents.toLocaleString() : '—', icon: 'pending', tone: 'pending' },
+    { label: 'Total Payment', value: summary.data ? wholeNaira(total('collected') * 100) : '—', icon: 'payment', tone: 'payment' },
+  ];
+  const departmentRows = departments.map((r) => ({ name: String(r.department), total: Number(r.expected ?? 0) * 100, paid: Number(r.collected ?? 0) * 100 })).sort((a, b) => b.total - a.total);
+  const deptMax = Math.max(...departmentRows.map((r) => r.total), 1);
+  const error = sessions.error || summary.error || roster.error || recent.error;
+  return <div className={styles.dashMain}>
+    <div className={styles.dashHeader}><h1 className={styles.dashTitle}>Overview</h1><p className={styles.dashSubtitle}>Collection performance for the selected session.</p></div>
+    {error && <p role="status" className="ui-note">{error}</p>}
+    <div className={styles.statGrid}>{stats.map((stat) => <article className={styles.statCard} key={stat.label}><span className={`${styles.statIcon} ${styles[stat.tone]}`}>{DASH_ICONS[stat.icon]}</span><div className={styles.statCopy}><span className={styles.statLabel}>{stat.label}</span><strong className={styles.statValue}>{stat.value}</strong></div></article>)}</div>
+    <div className={styles.dashRow}>
+      <section className={`${styles.dashPanel} ${styles.paymentPanel}`}>
+        <div><h2 className={styles.panelTitle}>Payment Methods</h2><p className={styles.panelSubtitle}>Successful payments by channel</p></div>
+        <div className={styles.donut} style={{ background: donut }} role="img" aria-label={`Paystack ${paystackShare} percent, bank teller ${tellerShare} percent`}/>
+        <div className={styles.donutLegend}>
+          <div className={styles.legendRow}><span className={`${styles.legendDot} ${styles.legendDotPaystack}`}/><span>Paystack</span><strong className={styles.legendValue}>{wholeNaira(paystack)}</strong></div>
+          <div className={styles.legendRow}><span className={`${styles.legendDot} ${styles.legendDotTeller}`}/><span>Bank teller</span><strong className={styles.legendValue}>{wholeNaira(teller)}</strong></div>
+        </div>
+      </section>
+      <section className={`${styles.dashPanel} ${styles.chartPanel}`}>
+        <div><h2 className={styles.panelTitle}>Collections — Last 30 Days</h2></div>
+        <div className={styles.chartBody}><LineChart data={dailyTotals(paid)}/></div>
+        <div className={styles.chartFooter}><strong className={styles.chartTotal}>{wholeNaira(paidTotal)}</strong><span className={styles.chartMeta}>{paid.length} successful {paid.length === 1 ? 'payment' : 'payments'} in the last 30 days</span></div>
+      </section>
+    </div>
+    <section className={`${styles.dashPanel} ${styles.deptPanel}`}>
+      <div><h2 className={styles.panelTitle}>Department Breakdown</h2><p className={styles.panelSubtitle}>Expected vs collected dues by department</p></div>
+      <div className={styles.deptRows}>{departmentRows.length ? departmentRows.map((r) => <div className={styles.deptRow} key={r.name} role="group" aria-label={`${r.name}: total dues ${wholeNaira(r.total)}, paid ${wholeNaira(r.paid)}`} title={`${r.name}: ${wholeNaira(r.paid)} of ${wholeNaira(r.total)} collected`}>
+        <span className={styles.deptName}>{r.name}</span>
+        <div className={styles.deptBars}>
+          <span className={styles.deptBar}><i className={`${styles.deptFill} ${styles.deptFillTotal}`} style={{ width: `${(r.total / deptMax) * 100}%` }}/></span>
+          <span className={styles.deptBar}><i className={`${styles.deptFill} ${styles.deptFillPaid}`} style={{ width: `${(r.paid / deptMax) * 100}%` }}/></span>
+        </div>
+      </div>) : <div className={styles.chartEmpty}>{summary.data ? 'No department data yet.' : 'Loading…'}</div>}</div>
+      <div className={styles.deptAxis}><span/><div className={styles.deptTicks}>{[0, 1 / 4, 2 / 4, 3 / 4, 1].map((f) => <span key={f}>{compactNaira(Math.round(deptMax * f))}</span>)}</div></div>
+      <div className={styles.deptLegend}><span><i className={styles.legendDotTotal}/>Total dues</span><span><i className={styles.legendDotPaid}/>Paid</span></div>
+    </section>
+  </div>;
+}
+function Students() {
+  const [q, setQ] = useState(''); const [level, setLevel] = useState('');
+  const me = useMe();
+  const canSeeGraduated = is(me?.role, 'SUPER_ADMIN', 'FACULTY_ADVISOR', 'FACULTY_PRESIDENT');
+  const graduated = level === 'GRADUATED';
+  const path = graduated ? `reports/graduates?q=${encodeURIComponent(q)}` : `reports/students?q=${encodeURIComponent(q)}&level=${level}`;
+  const d = useData<{ rows: Row[] }>(path); const { run, note } = useAction(d.reload);
+  const levelOptions: FilterOption[] = ['100', '200', '300', '400', 'EXT'];
+  if (canSeeGraduated) levelOptions.push(['GRADUATED', 'Graduated / past 400']);
+  const baseColumns = graduated
+    ? cols(['Name', 'full_name'], ['Matric Number', 'matric'], ['Department', 'department'], ['Level', 'level'], ['Last session', 'last_session'], ['Unpaid dues', 'unpaid_dues'])
+    : cols(['Name', 'full_name'], ['Matric Number', 'matric'], ['Department', 'department'], ['Level', 'level'], ['Unpaid dues', 'unpaid_dues']);
+  const statusColumn: [string, (r: Row) => ReactNode][] = graduated ? [['Status', (r: Row) => <Status value={r.active ? 'ACTIVE' : 'INACTIVE'} />]] : [];
+  const actionColumn: [string, (r: Row) => ReactNode] = ['', (r: Row) => me?.role === 'SUPER_ADMIN' && (graduated
+    ? <button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => { if (window.confirm(`${r.active ? 'Deactivate' : 'Reactivate'} ${r.full_name}?`)) void run(() => api(`students/${r.id}`, { matric: r.matric || null, active: !r.active }, 'PATCH')); }}>{r.active ? 'Deactivate' : 'Reactivate'}</button>
+    : <><button type="button" onClick={() => { const v = window.prompt('Correct matric number (leave empty to clear)', r.matric ?? ''); if (v !== null) void run(() => api(`students/${r.id}`, { matric: v.trim() || null, active: !!r.active }, 'PATCH')); }}>Correct matric</button><button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => { if (window.confirm(`${r.active ? 'Deactivate' : 'Reactivate'} ${r.full_name}?`)) void run(() => api(`students/${r.id}`, { matric: r.matric || null, active: !r.active }, 'PATCH')); }}>{r.active ? 'Deactivate' : 'Reactivate'}</button></>)];
+  const columns: [string, (r: Row) => ReactNode][] = [...baseColumns, ...statusColumn, actionColumn];
+  return <section className="students-main"><Header title="Students" text={d.error || (graduated ? 'Past-400 records. These students are not part of the normal student list.' : canSeeGraduated ? 'Registered students. Graduated records are kept separately.' : 'Registered students.')} /><div className="students-container"><div className="student-container-actions"><Search value={q} set={setQ} label="Search students" /><Filter value={level} set={setLevel} label="Level" options={levelOptions} /></div><Exports path={path} />{note}<Table error={d.error} rows={d.data?.rows} empty={graduated ? 'No graduated students match.' : undefined} columns={columns} /></div></section>;
+}
+function Transactions() {
+  const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState('');
+  const [f, setF] = useState({ session: '', department: '', due: '', from: '2000-01-01', to: '2999-12-31' }); const departments = useData<{ departments: Row[] }>('departments');
+  const path = `reports/transactions?q=${encodeURIComponent(q)}&${new URLSearchParams(f)}`;
+  const d = useData<{ rows: Row[] }>(path); const { run, note } = useAction(d.reload);
+  return <section className="transaction-main"><Header title="Transactions" text={d.error || 'All payments in your scope.'} /><div className="transaction-section"><div className="student-container-actions"><div className="search-container"><input className="search" type="text" placeholder="Search" aria-label="Search transactions" value={q} onChange={(e) => setQ(e.target.value)} /></div><Filter value={status} set={setStatus} label="Status" options={['PENDING', 'SUCCESSFUL', 'FAILED', 'DUPLICATE']} /></div><p className="ui-filters"><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /><select aria-label="Department" value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })}><option value="">All departments</option>{departments.data?.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select><input aria-label="Due name" placeholder="Due" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} />{(['from', 'to'] as const).map((k) => <label key={k}>{k === 'from' ? 'From' : 'To'} <input type="date" onChange={(e) => setF({ ...f, [k]: e.target.value || (k === 'from' ? '2000-01-01' : '2999-12-31') })} /></label>)}</p><Exports path={path} /><p className="ui-toolbar-meta">Showing <strong>{d.data?.rows.length ?? 0}</strong> payments</p>{note}<div className="transaction-container"><Table error={d.error} rows={d.data?.rows.filter((r) => !status || r.status === status)} columns={[...TRANSACTIONS, ['', (r) => r.status === 'PENDING' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void run(() => api(`payments/${r.reference}/check`))}>Check pending</button>], ['Refund', (r) => r.status === 'DUPLICATE' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => { const letter = window.prompt(`Refund ${naira(r.due_naira * 100)} (the due only) from the account that received it. Then enter the student's letter reference or date.`); if (letter) void run(() => api(`payments/${r.reference}/refunded`, { letter })); }}>Mark refunded</button>]]} /></div></div></section>;
+}
+function BankPayments() {
+  const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState('PENDING');
+  const d = useData<{ requests: Row[] }>('teller-requests'); const { run, note } = useAction(d.reload);
+  const rows = d.data?.requests.filter((r) => (!status || r.status === status) && `${r.full_name} ${r.matric} ${r.teller_number}`.toLowerCase().includes(q.toLowerCase()));
+  return <section className="bank-payments-main"><Header title="Bank Payments" text="Tellers for payments made at the bank. Approve only after checking the bank record." /><div className="bank-payments-body"><div className="bank-payment-status"><Search value={q} set={setQ} label="Search bank payments" /><div className="bank-payment-status-select"><label htmlFor="bank-payment-status">Status:</label><select id="bank-payment-status" className="ui-select" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></div></div>{note}<div className="bank-payment-students-status"><Table rows={rows} columns={[
+      ['Student', (r) => <><span className="cell-strong">{r.full_name}</span><span className="cell-sub">{r.matric ?? 'No matric yet'}</span></>],
+      ['Due', (r) => <><span>{r.due}</span><span className="cell-sub">{r.session}</span></>],
+      ['Bank / teller', (r) => <><span>{r.bank}</span><span className="cell-sub">{r.teller_number}</span></>],
+      ['Paid on', (r) => fmtDate(r.paid_on)],
+      ['Notes', (r) => <span className="cell-wrap">{r.notes || '—'}</span>],
+      ['Amount', (r) => naira(r.amount_kobo)],
+      ['Status', (r) => <Status value={r.status} />],
+      ['Slip', (r) => <a href={`/api/v1/teller-requests/${r.id}/photo`} target="_blank" rel="noreferrer">View slip</a>],
+      ['', (r) => r.status === 'PENDING' && is(me?.role, 'TREASURER', 'FIN_SECRETARY') && <Decide path={`teller-requests/${r.id}/decision`} run={run} />],
+    ]} /></div></div></section>;
+}
+function Report() {
+  const [f, setF] = useState({ session: '', level: '', department: '', due: '' });
+  const departments = useData<{ departments: Row[] }>('departments'); const dues = useData<{ dues: Row[] }>('dues');
+  const query = String(new URLSearchParams(f));
+  const summary = `reports/summary?${query}`; const students = `reports/students?${query}`;
+  const select = (key: keyof typeof f, label: string, options: [string, string][]) => <label>{label}<select value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })}><option value="">All</option>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>;
+  return <main className="report-main"><div className="report-header"><div><h1>Report</h1><p>Paid/unpaid status and exportable transaction records.</p></div><label className="sr-only" htmlFor="report-session">Academic session</label><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /></div>
+    <div className="ui-filters">{select('level', 'Level', ['100', '200', '300', '400', 'EXT'].map((l) => [l, l]))}{select('department', 'Department', departments.data?.departments.map((d) => [String(d.id), d.name] as [string, string]) ?? [])}{select('due', 'Due', [...new Set(dues.data?.dues.map((d) => d.name as string))].map((n) => [n, n]))}<button type="button" className="ui-btn" onClick={() => setF({ session: '', level: '', department: '', due: '' })}>Clear filters</button></div>
+    <div className="report-table"><h2>Student Information</h2><Exports path={summary} /><SummaryTable path={summary} /></div><div className="report-container"><div className="report-container-header"><h2>Student List</h2></div><StudentList path={students} /></div></main>;
+}
+function SummaryTable({ path }: { path: string }) { const d = useData<{ rows: Row[] }>(path); return <Table error={d.error} rows={d.data?.rows} columns={SUMMARY} empty={d.error || 'No records match these filters.'} />; }
+function StudentList({ path }: { path: string }) {
+  const d = useData<{ rows: Row[] }>(path);
+  return d.error ? <p role="status" className="ui-note">{d.error}</p> : <><Exports path={path} /><Table error={d.error} rows={d.data?.rows} empty="No students match these filters." columns={cols(['Name', 'full_name'], ['Matric Number', 'matric'], ['Department', 'department'], ['Level', 'level'], ['Unpaid dues', 'unpaid_dues'])} /></>;
+}
+function DueForm({ sessions, accounts, run }: { sessions: Row[]; accounts: Row[]; run: (w: () => Promise<unknown>) => void }) {
+  const departments = useData<{ departments: Row[] }>('departments');
+  return <form className="ui-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const account = accounts.find((a) => a.id === Number(f.get('accountId')));
+    run(() => api('dues', { name: f.get('name'), amountKobo: kobo(String(f.get('amount'))), sessionId: Number(f.get('sessionId')), accountId: account?.id, departmentId: account?.department_id ?? null, departmentIds: f.getAll('departments').map(Number), levels: f.getAll('levels'), deadline: f.get('deadline') || undefined })); }}>
+    <label>Name <input name="name" required /></label><label>Amount (₦) <input name="amount" type="number" step="0.01" required /></label>
+    <label>Session <select name="sessionId">{sessions.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label><label>Account <select name="accountId">{accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
+    <label>Deadline (optional) <input name="deadline" type="date" /></label>
+    <fieldset><legend>Departments (none ticked means all; departmental dues stay in their department)</legend>{departments.data?.departments.map((d) => <label key={d.id}><input type="checkbox" name="departments" value={d.id} />{d.name}</label>)}</fieldset>
+    <fieldset><legend>Levels (none ticked means all)</legend>{['100', '200', '300', '400', 'EXT'].map((l) => <label key={l}><input type="checkbox" name="levels" value={l} />{l}</label>)}</fieldset>
+    <button type="submit">Save due</button></form>;
+}
+function DueDetails({ due, accounts, run }: { due: Row; accounts: Row[]; run: (w: () => Promise<unknown>) => void }) {
+  const [open, setOpen] = useState(false);
+  const usable = accounts.filter((a) => a.status === 'ACTIVE' && (!a.department_id || a.department_id === due.department_id));
+  return <><button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Edit details</button>{open && <form className="ui-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget);
+    const change: Row = {}; const name = String(f.get('name')); const deadline = String(f.get('deadline')) || null; const accountId = Number(f.get('accountId'));
+    if (name !== due.name) change.name = name; if (deadline !== due.deadline) change.deadline = deadline; if (accountId !== due.account_id) change.accountId = accountId;
+    if (Object.keys(change).length) run(async () => { await api(`dues/${due.id}/edits`, change); setOpen(false); }); }}>
+    <label>Name <input name="name" defaultValue={due.name} required /></label><label>Deadline <input name="deadline" type="date" defaultValue={due.deadline ?? ''} /></label>
+    <label>Account <select name="accountId" defaultValue={due.account_id}>{usable.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label><button type="submit">Send for approval</button></form>}</>;
+}
+function TwoFactor({ run }: { run: (w: () => Promise<unknown>) => void }) {
+  const me = useData<{ user: { two_factor: boolean } }>('auth/me'); const [key, setKey] = useState('');
+  return <><button type="button" className="two-fa-set-up" disabled={!me.data || me.data.user.two_factor} onClick={() => run(async () => setKey((await apiClient.request<{ key: string }>('auth/two-factor/setup', { method: 'POST', body: {} })).key))}>{me.data?.user.two_factor ? 'Two factor authentication is on' : 'Set up two factor authentication'}</button>
+    {key && !me.data?.user.two_factor && <><p>In your authenticator app, add this key: <code>{key}</code></p><Form label="Confirm" fields={[['code', '6 digit code']]} onSubmit={(v) => run(async () => { await api('auth/two-factor/confirm', v); await me.reload(); })} /></>}</>;
+}
+function DueActions({ due, me, proposer, accounts, run }: { due: Row; me: Me['user'] | undefined; proposer: boolean; accounts: Row[]; run: (w: () => Promise<unknown>) => void }) {
+  const editable = (proposer || me?.role === 'SUPER_ADMIN') && is(due.status, 'ACTIVE', 'INACTIVE');
+  const decidable = canDecide(me, due.status, due.department_id, due.proposed_by);
+  if (!editable && !decidable) return null;
+  return <details className="due-manage"><summary aria-label={`Manage ${due.name}`}>Manage</summary><div className="due-actions">
+    {decidable && <Decide path={`dues/${due.id}/decision`} run={run} />}
+    {editable && <>
+      <button type="button" onClick={() => { const v = window.prompt('New amount in naira'); if (v) void run(() => api(`dues/${due.id}/edits`, { amountKobo: kobo(v) })); }}>Change amount</button>
+      <DueDetails due={due} accounts={accounts} run={run} />
+      {me?.role === 'SUPER_ADMIN' && <button type="button" onClick={() => { const v = window.prompt('Maintenance fee for this due, in naira'); if (v) void run(() => api(`dues/${due.id}/edits`, { maintenanceKobo: kobo(v) })); }}>Set maintenance fee</button>}
+      <button type="button" onClick={() => void run(() => api(`dues/${due.id}/edits`, { active: due.status !== 'ACTIVE' }))}>{due.status === 'ACTIVE' ? 'Deactivate' : 'Reactivate'}</button>
+    </>}
+  </div></details>;
+}
+
+function DuesAndSessions() {
+  const me = useMe(); const sessions = useSessions(); const [adding, setAdding] = useState(false); const [showAll, setShowAll] = useState(false);
+  const dues = useData<{ dues: Row[]; pendingEdits: Row[] }>('dues');
+  const accounts = useData<{ accounts: Row[] }>('payout-accounts'); const banks = useData<{ banks: Row[] }>('banks');
+  const { run, note } = useAction(() => Promise.all([sessions.reload(), dues.reload(), accounts.reload()]));
+  const proposer = is(me?.role, 'TREASURER', 'FIN_SECRETARY');
+  const active = accounts.data?.accounts.filter((a) => a.status === 'ACTIVE') ?? [];
+  const current = sessions.data?.sessions.find((s) => s.is_current);
+  const allDues = dues.data?.dues ?? [];
+  const visibleDues = showAll || !current ? allDues : allDues.filter((d) => d.session_id === current.id);
+  const otherSessions = current ? allDues.filter((d) => d.session_id !== current.id).length : 0;
+  return <section className="dues-and-session-main"><Header title="Dues and Session" text="Configure what students owe, and which academic session is active." />{note}<div className="dues-and-session-container">
+    <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Academic Sessions</h2><p>Only one session is &quot;current&quot; at a time</p></div><div className="dues-and-session-card-info">{sessions.error && <p role="status" className="ui-note">{sessions.error}</p>}<div className="session-list">{sessions.data?.sessions.map((r) => <div className="academic-sessions-date" key={r.id}>
+      <div className="academic-sessions-date-left"><div><img src={`/assets/icons/date-${r.is_current ? 'active' : 'inactive'}-icon.svg`} alt="" /></div><div className="session-copy"><p>{r.label}</p><span className="session-note">{r.is_current ? 'Current session' : r.promoted_at ? `Promoted ${fmtDate(r.promoted_at)}` : 'Not started yet'}</span></div></div>
+      {r.is_current ? <span className="current">Current</span> : !r.promoted_at && is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <button type="button" className="make-current" onClick={() => { if (window.confirm(`Make ${r.label} current? Students move up a level and this cannot be undone.`)) void run(() => api(`academic-sessions/${r.id}/current`, { confirm: true })); }}>Make Current</button>}
+    </div>)}</div>
+      {is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <Form label="Add session" fields={[['label', 'Session (2026/2027)']]} onSubmit={(v) => run(() => api('academic-sessions', v))} />}</div></div>
+    <div className="dues-and-session-card"><div className="dues-and-session-card-header-top"><div className="dues-and-session-card-header"><h2>Dues</h2><p>{showAll || !current ? 'Every session\'s dues, including drafts and approvals' : `Only dues for the current session (${current.label}) are visible`}</p></div><div className="dues-head-actions">{!!otherSessions && <button type="button" className="dues-filter" aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Show current only' : `Show older dues (${otherSessions})`}</button>}{(proposer || me?.role === 'SUPER_ADMIN') && <button type="button" onClick={() => setAdding(!adding)}>Add Dues</button>}</div></div><div className="dues-and-session-card-info">
+      {dues.error ? <p role="status" className="ui-note">{dues.error}</p> : visibleDues.length ? visibleDues.map((r) => <div className="dues-date" key={r.id}>
+        <div className="dues-left"><div><img src={`/assets/icons/${r.status === 'ACTIVE' ? 'wallet-active-icon.svg' : 'wallet-inactive.svg'}`} alt="" /></div><div className="due-copy"><p className="due-name">{r.name}</p><div className="due-meta"><Status value={r.status} />{r.reason && <span>{r.reason}</span>}{r.deadline && <span>Due {fmtDate(r.deadline)}</span>}</div></div></div>
+        <div className="due-right"><p className="dues-amount">{naira(r.amount_kobo)}</p><DueActions due={r} me={me} proposer={proposer} accounts={accounts.data?.accounts ?? []} run={run} /></div>
+      </div>) : <p className="ui-note" role="status">No dues {current && !showAll ? `for ${current.label}` : 'yet'}. Add one to get started.</p>}
+      {!!dues.data?.pendingEdits.length && <div className="pending-changes"><h3>Pending changes</h3><Table error={dues.error} rows={dues.data.pendingEdits} columns={[...cols(['Due ID', 'due_id']), ['Change', (r) => <span className="cell-wrap">{changeText(r.changes)}</span>], ...cols(['Status', 'status']), ['', (r) => canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`due-edits/${r.id}/decision`} run={run} />]]} /></div>}
+      {adding && <DueForm sessions={sessions.data?.sessions ?? []} accounts={active} run={run} />}</div></div>
+    {me && !me.role.endsWith('ADVISOR') && <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Payout Accounts</h2><p>Where each due is paid</p></div><div className="dues-and-session-card-info"><Table error={accounts.error} rows={accounts.data?.accounts} columns={[['Label', (r) => <span className="payout-label"><span className="payout-icon" aria-hidden>{DASH_ICONS.payment}</span>{r.label}</span>], ...cols(['Name', 'account_name'], ['Number', 'account_number'], ['Status', 'status'], ['Retiring', 'retire_status'], ['Reason', 'reason']), ['', (r) => <>{canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`payout-accounts/${r.id}/decision`} run={run} />}{canDecide(me, r.retire_status, r.department_id, r.retire_by) && <Decide path={`payout-accounts/${r.id}/retire/decision`} run={run} />}{proposer && r.status === 'ACTIVE' && !r.retire_status && <button type="button" onClick={() => void run(() => api(`payout-accounts/${r.id}/retire`))}>Retire</button>}</>]]} />
+      {proposer && <Form label="Add account" fields={[['label', 'Label'], ['bankCode', 'Bank', banks.data?.banks.map((b) => [b.code, b.name] as [string, string]) ?? []], ['accountNumber', 'Account number']]} onSubmit={(v) => run(async () => { const found = await apiClient.request<{ account_name: string }>(`banks/resolve?bankCode=${v.bankCode}&accountNumber=${v.accountNumber}`); if (!window.confirm(`Account name: ${found.account_name}. Is this correct?`)) throw new Error('Cancelled.'); await api('payout-accounts', v); })} />}</div></div>}</div></section>;
+}
+function Reconciliation() {
+  const [path, setPath] = useState('');
+  return <section className="reconciliation-main"><Header title="Reconciliation" text="Compare NACOS's records against Paystack's directly for a date range." />
+    <div className="reconciliation-container">
+      <form className="reconciliation-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); setPath(`reports/reconciliation?from=${f.get('startDate')}&to=${f.get('endDate')}`); }}>
+        <div className="reconciliation-dates">
+          {[['start', 'Start date'], ['end', 'End date']].map(([k, t]) => <label className="reconciliation-field" key={k} htmlFor={`${k}-date`}><span>{t}</span><input type="date" name={`${k}Date`} id={`${k}-date`} required /></label>)}
+        </div>
+        <div className="reconciliation-actions"><button type="submit">Run reconciliation</button><p>Checks both sides for the same range. This needs a live Paystack key on the server.</p></div>
+      </form>
+      {!path && <div className="ui-empty"><span className="ui-empty-icon" aria-hidden>⇄</span><strong>No comparison run yet</strong><span>Pick a date range to find payments that exist at Paystack but not here, or the other way round.</span></div>}
+    </div>
+    {path && <Mismatches key={path} path={path} />}
+  </section>;
+}
+function Mismatches({ path }: { path: string }) {
+  const d = useData<{ rows: Row[] }>(path);
+  return <div className="reconciliation-results"><div className="dues-card-head"><h2>Result</h2><p className="ui-toolbar-meta"><strong>{d.data?.rows.length ?? 0}</strong> mismatches</p></div>
+    {d.error && <p role="status" className="ui-note">{d.error}</p>}<Exports path={path} />
+    <Table error={d.error} rows={d.data?.rows} empty="Everything matches." columns={cols(['Reference', 'reference'], ['Problem', 'problem'])} /></div>;
+}
+const ROLES: [string, string][] = ['TREASURER', 'FIN_SECRETARY', 'DEPT_PRESIDENT', 'FACULTY_PRESIDENT', 'DEPT_ADVISOR', 'FACULTY_ADVISOR', 'SUPER_ADMIN'].map((r) => [r, r.replaceAll('_', ' ').toLowerCase()]);
+function RoleScope({ admin, departments, save }: { admin: Row; departments: [string, string][]; save: (role: string, departmentId: number | null) => void }) {
+  const [role, setRole] = useState<string>(admin.role); const [dept, setDept] = useState(String(admin.department_id ?? ''));
+  const departmental = role.startsWith('DEPT_'); const optional = role === 'TREASURER' || role === 'FIN_SECRETARY';
+  const changed = role !== admin.role || dept !== String(admin.department_id ?? '');
+  return <span className="ui-actions"><select aria-label={`Role for ${admin.full_name}`} value={role} onChange={(e) => setRole(e.target.value)}>{ROLES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+    {(departmental || optional) && <select aria-label={`Department for ${admin.full_name}`} value={dept} onChange={(e) => setDept(e.target.value)}><option value="">{departmental ? 'Choose a department' : 'Whole faculty'}</option>{departments.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
+    {changed && <button type="button" className="ui-btn" disabled={departmental && !dept} onClick={() => save(role, (departmental || optional) && dept ? Number(dept) : null)}>Save</button>}</span>;
+}
+function Administrators() {
+  const me = useMe();
+  const d = useData<{ admins: Row[] }>('admins'); const departments = useData<{ departments: Row[] }>('departments'); const { run, note } = useAction(d.reload);
+  const [adding, setAdding] = useState(false);
+  const depts: [string, string][] = [['', 'Whole faculty'], ...(departments.data?.departments.map((x) => [String(x.id), x.name] as [string, string]) ?? [])];
+  return <section><div className="page-header"><h1>Administrators</h1><div className="admin-page-title"><p>{d.error || 'Who has elevated access to this system'}</p><button type="button" onClick={() => setAdding(!adding)}>Add Admin</button></div></div>{note}<Table error={d.error} rows={d.data?.admins} columns={[...cols(['Name', 'full_name'], ['Email', 'email']), ['Role', (r) => <RoleScope key={`${r.role}-${r.department_id}`} admin={r} departments={depts.slice(1)} save={(role, departmentId) => void run(() => api(`admins/${r.id}`, { role, departmentId, active: !!r.active }, 'PATCH'))} />], ['2FA', (r) => <span className="admin-2fa"><Status value={r.two_factor ? 'ACTIVE' : 'INACTIVE'} />{r.id !== me?.id && <button type="button" onClick={() => void run(() => api(`admins/${r.id}/reset-two-factor`))}>{r.two_factor ? 'Reset' : 'Clear'}</button>}</span>], ['', (r) => r.id === me?.id ? <span className="cell-muted">You</span> : <button type="button" onClick={() => void run(() => api(`admins/${r.id}`, { role: r.role, departmentId: r.department_id, active: !r.active }, 'PATCH'))}>{r.active ? 'Deactivate' : 'Reactivate'}</button>]]} />
+    {adding && <Form label="Save admin" fields={[['fullName', 'Full name'], ['email', 'Email', 'email'], ['role', 'Role', ROLES], ['departmentId', 'Scope', depts], ['temporaryPassword', 'Temporary password (12+ characters)', 'password']]} onSubmit={(v) => run(() => api('admins', { ...v, departmentId: v.departmentId ? Number(v.departmentId) : null }))} />}</section>;
+}
+const changeText = (raw: string) => {
+  try {
+    const c = JSON.parse(raw || '{}');
+    return Object.entries(c).map(([k, v]) => `${humanize(k.replace(/Kobo$/, ''))}: ${k.endsWith('Kobo') && typeof v === 'number' ? naira(v) : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : v}`).join(' · ');
+  } catch { return raw; }
+};
+function details(r: Row) {
+  const p = JSON.parse(r.payload || '{}');
+  return r.type === 'MAINTENANCE_FEE' ? `New maintenance fee: ${naira(p.amountKobo)}` : r.type === 'PROFILE' ? `Change ${p.field} to ${p.value}` : `Pay old due number ${p.dueId}`;
+}
+const REQUEST_SECTIONS = [
+  { title: 'Profile edit requests', hint: 'Name, matric, department or level changes submitted by students.', roles: ['SUPER_ADMIN'], types: ['PROFILE'] },
+  { title: 'Old due requests', hint: 'Students asking to pay a due from an earlier session.', roles: ['TREASURER', 'FIN_SECRETARY'], types: ['OLD_DUE'] },
+  { title: 'Maintenance fee requests', hint: 'Proposed changes to the fee added to every payment.', roles: ['FACULTY_PRESIDENT'], types: ['MAINTENANCE_FEE'] },
+] as const;
+function Settings() {
+  const me = useMe(); const requests = useData<{ requests: Row[] }>('requests'); const departments = useData<{ departments: Row[] }>('departments/all');
+  const contacts = useData<{ settings: Row[] }>('settings'); const { run, note } = useAction(() => Promise.all([requests.reload(), departments.reload(), contacts.reload()]));
+  const editor = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT');
+  const fee = contacts.data?.settings.find((s) => s.key === 'maintenance_fee_kobo');
+  const sections = REQUEST_SECTIONS.filter((s) => is(me?.role, ...s.roles));
+  return <section className="settings-main"><Header title="Settings" text="Your account security and system configuration" />{note}
+    <div className="settings-grid">
+      <section className="settings-card">
+        <div className="settings-card-head"><h2>Account security</h2><p>Two factor authentication and password changes for your own account.</p></div>
+        <TwoFactor run={run} />
+        <Form label="Change password" fields={[['currentPassword', 'Current password', 'password'], ['password', 'New password', 'password']]} onSubmit={(v) => run(() => api('auth/password', v))} />
+      </section>
+      <section className="settings-card">
+        <div className="settings-card-head"><h2>Maintenance fee</h2><p>Added to every Paystack payment. A change needs faculty president approval.</p></div>
+        {fee && <p className="settings-current">Current fee <strong>{naira(Number(fee.value))}</strong></p>}
+        {me?.role === 'SUPER_ADMIN' ? <Form label="Propose change" fields={[['amount', 'Amount (₦)', 'number']]} onSubmit={(v) => run(() => api('requests', { type: 'MAINTENANCE_FEE', amountKobo: kobo(v.amount) }))} /> : <p className="settings-muted">Only a super admin can propose a change.</p>}
+      </section>
+    </div>
+    {sections.map((s) => <section className="settings-card" key={s.title}>
+      <div className="settings-card-head"><h2>{s.title}</h2><p>{s.hint}</p></div>
+      <Table error={requests.error} rows={requests.data?.requests.filter((r) => (s.types as readonly string[]).includes(r.type))} empty="No requests waiting for you." columns={[...cols(['Student', 'full_name'], ['Type', 'type'], ['Status', 'status']), ['Details', (r) => details(r)], ['', (r) => r.status === 'PENDING' && <Decide path={`requests/${r.id}/decision`} run={run} />]]} />
+    </section>)}
+    {editor && <>
+      <section className="settings-card">
+        <div className="settings-card-head"><h2>Contact details</h2><p>Shown on the public site and on receipts.</p></div>
+        <dl className="settings-list">{['association_name', 'contact_phones', 'support_email'].map((key) => <div key={key}><dt>{humanize(key)}</dt><dd>{contacts.data?.settings.find((s) => s.key === key)?.value || 'Not set'}</dd></div>)}</dl>
+        <div className="settings-forms">
+          <Form label="Save contact numbers" fields={[['contact_phones', 'Phone numbers']]} onSubmit={(v) => run(() => api('settings', v, 'PATCH'))} />
+          <Form label="Save name" fields={[['association_name', 'Association name']]} onSubmit={(v) => run(() => api('settings', v, 'PATCH'))} />
+          <Form label="Save email" fields={[['support_email', 'Support email', 'email']]} onSubmit={(v) => run(() => api('settings', v, 'PATCH'))} />
+        </div>
+      </section>
+      <section className="settings-card">
+        <div className="settings-card-head"><h2>Departments</h2><p>Used by student records, dues and reports.</p></div>
+        <Table error={departments.error} rows={departments.data?.departments} columns={[...cols(['Name', 'name']), ['Status', (r) => (r.active ? 'Active' : 'Inactive')], ['', (r) => <><button type="button" onClick={() => { const name = window.prompt('Department name', r.name); if (name) void run(() => api(`departments/${r.id}`, { name, active: !!r.active }, 'PATCH')); }}>Rename</button><button type="button" onClick={() => void run(() => api(`departments/${r.id}`, { name: r.name, active: !r.active }, 'PATCH'))}>{r.active ? 'Deactivate' : 'Reactivate'}</button></>]]} />
+        <Form label="Add department" fields={[['name', 'Name']]} onSubmit={(v) => run(() => api('departments', v))} />
+      </section>
+    </>}
+  </section>;
+}
+function Resource({ name }: { name: string }) {
+  const audit = name === 'audit-logs';
+  const d = useData<Row>(audit ? 'audit-logs' : 'security-events');
+  const { run, note } = useAction(d.reload);
+  const [q, setQ] = useState(''); const [status, setStatus] = useState('');
+  const all: Row[] = (audit ? d.data?.rows : d.data?.events) ?? [];
+  const rows = all.filter((r) => {
+    if (status === 'open' && r.resolved) return false;
+    if (status === 'resolved' && !r.resolved) return false;
+    const hay = `${r.full_name ?? ''} ${r.action ?? ''} ${r.target ?? ''} ${r.identifier ?? ''} ${r.ip ?? ''}`.toLowerCase();
+    return hay.includes(q.trim().toLowerCase());
+  });
+  return <section className={styles.page}>
+    <div className={styles.pageHeader}><h1>{audit ? 'Audit Logs' : 'Security Events'}</h1><p>{d.error || (audit ? 'Administrative actions and account activity' : 'Failed sign-in attempts')}</p></div>
+    <div className="resource-toolbar">
+      <div className="search-container"><img src="/assets/icons/search.svg" alt="" /><input className="search" type="text" placeholder={audit ? 'Search actions or people' : 'Search users or IPs'} aria-label={audit ? 'Search audit logs' : 'Search security events'} value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      {audit ? <Exports path="audit-logs" /> : <select className="ui-select" aria-label="Filter security events" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All events</option><option value="open">Unresolved</option><option value="resolved">Resolved</option></select>}
+    </div>
+    <p className="ui-toolbar-meta">Showing <strong>{rows.length}</strong> of {all.length} {audit ? 'entries' : 'events'}</p>{note}
+    <Table rows={rows} empty={audit ? 'No audit entries yet.' : 'No failed sign-ins in this view.'} columns={audit ? [
+      ['Time', (r) => <span className="cell-muted">{fmtDateTime(r.created_at)}</span>],
+      ['Administrator', (r) => <span className="cell-strong">{r.full_name ?? 'System'}</span>],
+      ['Action', (r) => <span className="status-pill is-info">{ACTION_LABELS[String(r.action)] ?? humanize(String(r.action))}</span>],
+      ['Target', (r) => <span className="cell-mono">{/^\d+$/.test(String(r.target)) ? `#${r.target}` : String(r.target)}</span>],
+      ['Detail', (r) => <span className="cell-wrap cell-muted">{String(r.detail ?? '').startsWith('{') ? changeText(String(r.detail)) : r.detail || '—'}</span>],
+    ] : [
+      ['Time', (r) => <span className="cell-muted">{fmtDateTime(r.created_at)}</span>],
+      ['User', (r) => <span className="cell-strong">{r.identifier}</span>],
+      ['IP address', (r) => <span className="cell-mono">{r.ip}</span>],
+      ['Status', (r) => r.resolved ? <Status value="RESOLVED" /> : <button type="button" onClick={() => void run(() => api(`security-events/${r.id}`, {}, 'PATCH'))}>Mark resolved</button>],
+    ]} />
+  </section>;
+}
+export function AdminPage() {
+  const name = useLocation().pathname.split('/').pop() ?? 'dashboard';
+  const pages: Record<string, ReactNode> = { dashboard: <Dashboard />, report: <Report />, students: <Students />, transactions: <Transactions />, 'bank-payments': <BankPayments />, 'dues-and-sessions': <DuesAndSessions />, reconciliation: <Reconciliation />, administrators: <Administrators />, settings: <Settings />, 'audit-logs': <Resource name="audit-logs" />, security: <Resource name="security" /> };
+  return <>{pages[name] ?? <p>Page not found.</p>}</>;
+}

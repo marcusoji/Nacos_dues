@@ -1,0 +1,9 @@
+node_modules/
+dist/
+
+node_modules
+dist
+# local overrides and secrets; the committed .env.development/.env.production hold only the public API path
+.env
+.env.local
+.env.*.local

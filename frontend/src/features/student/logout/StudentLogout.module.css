@@ -1,0 +1,9 @@
+.page { max-width:1200px; margin:2rem auto; padding:1rem; }
+.card { max-width:38rem; margin:4rem auto; padding:2rem; border-radius:1rem; background:#fff; box-shadow:var(--shadow-card-student); }
+.card h1 { font:700 2rem var(--font-heading); }
+.card p { margin:1rem 0 1.5rem; line-height:1.6; color:#4b5563; }
+.actions { display:flex; gap:.75rem; }
+.actions a { padding:.8rem 1rem; border-radius:.5rem; text-decoration:none; font-weight:600; }
+.primary { background:#1f9e5f; color:#fff; }
+.secondary { background:#edf2ee; color:#25312a; }
+@media(max-width:400px) { .actions { flex-direction:column; } .actions a { text-align:center; } }

@@ -1,0 +1,8 @@
+{"name":"nacos-api","private":true,"type":"module","scripts":{
+"dev":"wrangler dev --env dev","typecheck":"tsc --noEmit","test":"node --experimental-sqlite --import tsx test/core.test.ts",
+"db:local":"wrangler d1 migrations apply DB --env dev --local",
+"db:dev":"wrangler d1 migrations apply DB --env dev --remote",
+"db:prod":"wrangler d1 migrations apply DB --env production --remote",
+"deploy:dev":"VITE_API_BASE_URL=/api/v1/ npm --prefix ../frontend run build && wrangler deploy --env dev",
+"deploy:prod":"VITE_API_BASE_URL=/api/v1/ npm --prefix ../frontend run build && wrangler deploy --env production"},
+"dependencies":{"hono":"^4","zod":"^3"},"devDependencies":{"@cloudflare/workers-types":"^4","@types/node":"^22","tsx":"^4","typescript":"^5","wrangler":"^4.36"}}

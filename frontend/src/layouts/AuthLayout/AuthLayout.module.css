@@ -1,0 +1,1134 @@
+/* ============================================================
+   NACOS Dues — Public & Auth Layouts (Fluid & Responsive)
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   1. Landing Page (Home) Layout
+   ------------------------------------------------------------ */
+.authLayout {
+    background: linear-gradient(var(--color-primary-dark), var(--color-primary-darker));
+    color: var(--color-text-light);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    box-sizing: border-box;
+}
+
+/* Generic nav fallback */
+.authLayout nav {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    padding: 2.5rem 2rem;
+    max-width: 1200px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+/* Landing Page Header & Navigation */
+.authLayout :global(.landing-header) {
+    width: 100%;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    background: rgba(12, 58, 27, 0.96);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    transition: background 0.25s ease;
+}
+
+.authLayout :global(.landing-nav) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 1rem;
+    max-width: 1200px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.authLayout :global(.landing-nav-brand) {
+    display: flex;
+    align-items: center;
+}
+
+.authLayout :global(.landing-nav-brand) :global(.nav-logos) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    text-decoration: none;
+    color: var(--color-white);
+}
+
+.authLayout :global(.landing-nav-brand) :global(.nav-logos) :global(.logos) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.authLayout :global(.landing-nav-brand) :global(.nav-logos) :global(.logos) img {
+    height: 2.25rem;
+    width: auto;
+}
+
+.authLayout :global(.landing-nav-brand) :global(.nav-logos) p {
+    font-family: var(--font-heading);
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: var(--color-white);
+    letter-spacing: -0.01em;
+    margin: 0;
+}
+
+.authLayout :global(.landing-nav-brand) :global(.mobile-menu-btn), .authLayout :global(.mobile-nav-header) {
+    display: none;
+}
+
+.authLayout :global(.landing-nav-menu) {
+    display: flex;
+    align-items: center;
+    gap: 2.5rem;
+}
+
+.authLayout :global(.landing-nav-menu) :global(.nav-links) {
+    display: flex;
+    align-items: center;
+    gap: 1.75rem;
+}
+
+.authLayout :global(.landing-nav-menu) :global(.nav-sign-up) {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.authLayout :global(.landing-nav-menu) :global(.nav-log-in) {
+    color: var(--color-white);
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-sm);
+    transition: color 0.2s ease, background 0.2s ease;
+}
+
+.authLayout :global(.landing-nav-menu) :global(.nav-log-in):hover {
+    color: var(--color-primary-light);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.authLayout :global(.landing-nav-menu) :global(.nav-create-account) {
+    color: var(--color-white);
+    text-decoration: none;
+    background: var(--color-primary);
+    padding: 0.9rem 2rem;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
+.authLayout :global(.landing-nav-menu) :global(.nav-create-account):hover {
+    background: rgba(36, 180, 108, 1);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 12px rgba(31, 158, 95, 0.45);
+}
+
+@media (min-width: 769px) {
+    .authLayout :global(.landing-nav) {
+        position: relative;
+    }
+
+    .authLayout :global(.landing-nav-menu) {
+        flex: 1;
+        justify-content: flex-end;
+        position: static;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-links) {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        justify-content: center;
+        margin: 0;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-sign-up) {
+        margin-left: auto;
+    }
+}
+
+.authLayout :global(.landing-nav-menu) :global(.nav-get-started) {
+    display: none;
+}
+
+/* Offset for in-page anchors with sticky header */
+.authLayout :global(#how-it-works), .authLayout :global(#verify-receipt) {
+    scroll-margin-top: 5rem;
+}
+
+.authLayout :global(.hero) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5rem;
+    padding: 5rem 0;
+    text-align: center;
+    max-width: 900px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.authLayout :global(.hero-intro) {
+    display: flex;
+    flex-direction: column;
+    gap: 1.3rem;
+}
+
+.authLayout :global(.hero) :global(.hero-intro) h1 {
+    color: var(--color-primary-light);
+    font-size: 1.3rem;
+    font-weight: var(--font-weight-bold);
+}
+
+.authLayout :global(.hero-sub-intro) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    align-items: center;
+}
+
+.authLayout :global(.hero-description) {
+    font-family: var(--font-heading);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 2.7rem;
+    font-weight: var(--font-weight-bold);
+    line-height: 1.2;
+}
+
+.authLayout :global(.hero-description) p:last-child {
+    color: var(--color-primary-light);
+}
+
+.authLayout :global(.hero-comment) {
+    font-size: 0.9rem;
+    max-width: 500px;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.authLayout :global(.hero-lower-part) {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.authLayout :global(.hero-links) {
+    display: flex;
+    gap: var(--space-7);
+    flex-wrap: wrap;
+    justify-content: space-between;
+    width: 100%;
+}
+
+.authLayout :global(.hero-links) a {
+    text-decoration: none;
+    color: var(--color-white);
+    font-size: var(--font-size-ui-base);
+    font-weight: var(--font-weight-semibold);
+    padding: var(--space-5) var(--space-10);
+    border-radius: var(--radius-md);
+    width: 300px;
+    box-sizing: border-box;
+    text-align: center;
+    transition: opacity 0.2s, background 0.2s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.authLayout :global(.hero-links) a:hover {
+    opacity: 0.92;
+}
+
+.authLayout :global(.hero-links) a:first-child {
+    background: var(--color-primary);
+}
+
+.authLayout :global(.hero-links) a:last-child {
+    background: var(--color-primary-semi);
+    border: 1px solid var(--color-primary);
+}
+
+.authLayout :global(.hero-stats) {
+    display: flex;
+    gap: 7rem;
+    margin-top: var(--space-4);
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.authLayout :global(.hero-stat) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    text-align: center;
+}
+
+.authLayout :global(.hero-stat) p:first-child {
+    font-size: 1.4rem;
+    font-family: var(--font-heading);
+    color: var(--color-white);
+}
+
+.authLayout :global(.hero-stat) p:last-child {
+    font-size: var(--font-size-ui-base);
+    font-weight: 300;
+    color: var(--color-white);
+    width: 100px;
+}
+
+/* ------------------------------------------------------------
+   2. How It Works Section
+   ------------------------------------------------------------ */
+.authLayout :global(.how-it-work) {
+    background: var(--color-bg-light);
+    color: var(--color-black);
+    padding: var(--space-16) var(--space-8);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.authLayout :global(.how-it-work) h2 {
+    font-family: var(--font-heading);
+    font-size: clamp(2rem, 4vw, var(--font-size-desktop-subheading));
+    text-align: center;
+}
+
+.authLayout :global(.how-it-works-steps) {
+    display: flex;
+    gap: var(--space-10);
+    max-width: 1100px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.authLayout :global(.how-it-works-step) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    flex: 1;
+    min-width: 0;
+}
+
+.authLayout :global(.how-it-works-step-num) {
+    font-family: "Space grotesk";
+    font-size: var(--font-size-desktop-subheading);
+    font-weight: var(--font-weight-bold);
+    background: var(--color-primary);
+    border-radius: var(--radius-full);
+    color: var(--color-white);
+    width: 4.5rem;
+    height: 4.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.authLayout :global(.how-it-works-step-info) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.authLayout :global(.how-it-works-step-info) p:nth-child(1) {
+    font-weight: var(--font-weight-bold);
+    font-size: var(--font-size-subheading);
+    font-family: var(--font-heading);
+}
+
+.authLayout :global(.how-it-works-step-info) p:last-child {
+    line-height: 1.6;
+    color: var(--color-text-muted);
+}
+
+.authLayout :global(.how-it-work-btns) {
+    display: none;
+}
+
+/* ------------------------------------------------------------
+   3. Public Receipt Verification Section (Landing)
+   ------------------------------------------------------------ */
+.authLayout :global(.verify-receipt) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-16) var(--space-8);
+    gap: var(--space-6);
+    text-align: center;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.authLayout :global(.verify-receipt) h2 {
+    font-family: var(--font-heading);
+    font-size: clamp(2rem, 4vw, var(--font-size-desktop-subheading));
+}
+
+.authLayout :global(.verify-receipt-comment) {
+    font-size: 0.9rem;
+    color: var(--color-primary-light);
+}
+
+.authLayout :global(.share-receipt-link) {
+    color: var(--color-primary-light);
+    font-size: 0.7rem;
+}
+
+.authLayout :global(.back-dashboard-btn) {
+    font-size: 1.05rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--color-primary);
+    text-align: center;
+    transition: color 0.2s ease, text-decoration 0.2s ease;
+}
+
+.authLayout :global(.back-dashboard-btn):hover {
+    color: var(--color-primary-dark);
+    text-decoration: underline;
+}
+
+/* ------------------------------------------------------------
+   4. Auth Pages (Login, Create Account, Forgot Password, Verify)
+   ------------------------------------------------------------ */
+.authLayout :global(.create-account-body), .authLayout :global(.log-in-body), .authLayout :global(.forgot-password-body), .authLayout :global(.receipt-verification-body) {
+    background: var(--color-bg-light);
+    color: var(--color-black);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.authLayout :global(.create-account-nav), .authLayout :global(.log-in-nav), .authLayout :global(.forgot-password-nav), .authLayout :global(.receipt-verification-nav) {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0.5rem 2.5rem;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.authLayout :global(.logo-link) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-decoration: none;
+    color: var(--color-black);
+}
+
+.authLayout :global(.logo-link) div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.authLayout :global(.logo-link) img {
+    height: 2.25rem;
+    width: auto;
+    display: block;
+    object-fit: contain;
+}
+
+.authLayout :global(.create-account-nav-logo-name), .authLayout :global(.log-in-nav-logo-name), .authLayout :global(.forgot-password-nav-logo-name), .authLayout :global(.receipt-verification-nav-logo-name), .authLayout :global(.logo-link) p {
+    font-family: var(--font-heading);
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--color-black);
+    letter-spacing: -0.01em;
+    margin: 0;
+    margin-left: 0.25rem;
+}
+
+.authLayout :global(.create-account-section), .authLayout :global(.log-in-section), .authLayout :global(.forgot-password-section), .authLayout :global(.receipt-verification-section) {
+    flex: 1;
+    display: flex;
+    gap: 2.5rem;
+    margin-top: 3rem;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 1.5rem 4rem;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.authLayout :global(.receipt-verification-section-intro) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.authLayout :global(.receipt-verification-section-intro) p {
+    color: rgba(31, 158, 95, 1);
+    font-size: 0.9rem;
+}
+
+.authLayout :global(.create-account-section-intro), .authLayout :global(.log-in-section-intro), .authLayout :global(.receipt-verification-intro) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: center;
+    max-width: 32rem;
+}
+
+.authLayout :global(.create-account-section-intro) h1, .authLayout :global(.log-in-section-intro) h1, .authLayout :global(.forgot-password-section) h1 {
+    font-size: clamp(1.75rem, 3vw, 2.25rem);
+    font-family: var(--font-heading);
+}
+
+.authLayout :global(.create-account-section-intro) p, .authLayout :global(.log-in-section-intro) p {
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    text-align: center;
+}
+
+.authLayout :global(.admin-login) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    align-items: center;
+    margin-top: 0.5rem;
+}
+
+.authLayout :global(.admin-login) p {
+    font-size: 1.1rem;
+    color: var(--color-black);
+    font-style: italic;
+}
+
+.authLayout :global(.log-in-section-intro) img {
+    width: 2.5rem;
+    height: auto;
+}
+
+.authLayout footer {
+    background: var(--color-bg-light);
+    color: var(--color-black);
+    text-align: center;
+    padding: var(--space-4);
+    font-size: var(--font-size-body);
+}
+
+/* ------------------------------------------------------------
+   5. Public & Auth Responsive Breakpoints
+   ------------------------------------------------------------ */
+
+/* Tablet (769px - 1024px) */
+@media (min-width: 769px) and (max-width: 1024px) {
+    .authLayout :global(.landing-header) {
+        width: 100%;
+        min-width: 100%;
+    }
+
+    .authLayout :global(.landing-nav) {
+        padding: 1.25rem 1.5rem;
+        gap: 1rem;
+    }
+
+    .authLayout :global(.landing-nav-menu) {
+        gap: 1.5rem;
+    }
+
+    .authLayout :global(.mobile-nav-logo-link) {
+        display: none;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-links) {
+        gap: 1.25rem;
+    }
+
+    .authLayout :global(.hero) {
+        padding: 4rem 2rem;
+    }
+
+    .authLayout nav {
+        padding: 2rem 1.5rem;
+    }
+}
+
+/* Mobile (<= 768px) */
+@media (max-width: 768px) {
+    .authLayout :global(.landing-header) {
+        width: 100%;
+        min-width: 100%;
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: rgba(12, 58, 27, 0.96);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        transition: background 0.25s ease;
+    }
+
+    .authLayout :global(.landing-nav) {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        padding: 0.85rem 1.25rem;
+        gap: 0;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        position: relative;
+    }
+
+    .authLayout :global(.landing-nav-brand) {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+    }
+
+    .authLayout :global(.landing-nav-brand) :global(.nav-logos) {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 0.6rem;
+        text-align: left;
+    }
+
+    .authLayout :global(.landing-nav-brand) :global(.nav-logos) :global(.logos) {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .authLayout :global(.landing-nav-brand) :global(.nav-logos) :global(.logos) img {
+        height: 2rem;
+        width: auto;
+    }
+
+    .authLayout :global(.landing-nav-brand) :global(.nav-logos) p {
+        font-size: 1.2rem;
+    }
+
+    .authLayout :global(.landing-nav-brand) :global(.mobile-menu-btn) {
+        display: flex;
+        width: 44px;
+        height: 44px;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        padding: 0;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 5px;
+        border-radius: var(--radius-sm);
+        transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .authLayout :global(.landing-nav-brand) :global(.mobile-menu-btn):hover {
+        background: rgba(255, 255, 255, 0.16);
+    }
+
+    .authLayout :global(.landing-nav-brand) :global(.mobile-menu-btn):focus-visible {
+        outline: 2px solid var(--color-primary-light);
+        outline-offset: 2px;
+    }
+
+    /* Hide outside hamburger button when mobile overlay is open or closing */
+    .authLayout :global(.landing-header):global(.nav-open) :global(.landing-nav-brand) :global(.mobile-menu-btn), .authLayout :global(.landing-header):global(.nav-closing) :global(.landing-nav-brand) :global(.mobile-menu-btn), .authLayout header:global(.nav-open) :global(.landing-nav-brand) :global(.mobile-menu-btn), .authLayout header:global(.nav-closing) :global(.landing-nav-brand) :global(.mobile-menu-btn) {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    /* Mobile Navigation Overlay — White, Full Width, 80% Height */
+    .authLayout :global(.landing-nav-menu) {
+        display: none;
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: 100vw;
+        min-width: 0;
+        max-width: none;
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100vh;
+        max-height: 100dvh;
+        background: #ffffff;
+        border-radius: 0 0 2rem 2rem;
+        border-right: none;
+        padding: 1.25rem 1.25rem;
+        margin-top: 0;
+        gap: 0;
+        z-index: 1050;
+        box-sizing: border-box;
+        overflow-y: auto;
+    }
+
+    .authLayout :global(.landing-header):global(.nav-open) :global(.landing-nav-menu), .authLayout header:global(.nav-open) :global(.landing-nav-menu) {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        animation: landingNavSlideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .authLayout :global(.landing-header):global(.nav-closing) :global(.landing-nav-menu), .authLayout header:global(.nav-closing) :global(.landing-nav-menu) {
+        display: flex;
+        flex-direction: column;
+        animation: landingNavSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Mobile Close (X) Header inside Overlay */
+    .authLayout :global(.landing-nav-menu) :global(.mobile-nav-header) {
+        display: flex;
+        position: relative;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+        padding: 0 3.25rem 0 0;
+        margin-bottom: 0.25rem;
+        box-sizing: border-box;
+    }
+
+    .authLayout :global(.mobile-nav-logo-link) {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 0.6rem;
+        color: var(--color-primary-dark);
+        text-decoration: none;
+    }
+
+    .authLayout :global(.mobile-nav-logo-link) :global(.logos) {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .authLayout :global(.mobile-nav-logo-link) :global(.logos) img {
+        height: 2rem;
+        width: auto;
+    }
+
+    .authLayout :global(.mobile-nav-logo-link) p {
+        margin: 0;
+        font-family: var(--font-heading);
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: var(--color-primary-dark);
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-links) {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center;
+        flex: 1 1 auto;
+        width: 100%;
+        gap: 1rem;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-links) a {
+        text-decoration: underline;
+        display: block;
+        flex: 0 0 auto;
+        width: auto !important;
+        text-align: center;
+        padding: 0.75rem 0.25rem;
+        border-radius: 0.75rem;
+        color: var(--color-black);
+        font-size: 1.5rem;
+        font-weight: 600;
+        white-space: nowrap;
+        box-sizing: border-box;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-links) a:hover, .authLayout :global(.landing-nav-menu) :global(.nav-links) a:focus-visible {
+        background: rgba(31, 158, 95, 0.1);
+        color: var(--color-primary);
+    }
+
+    .authLayout :global(.landing-header):global(.nav-open)::before, .authLayout :global(.landing-header):global(.nav-closing)::before, .authLayout header:global(.nav-open)::before, .authLayout header:global(.nav-closing)::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.42);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        z-index: 1040;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.mobile-close-btn) {
+        display: flex;
+        position: absolute;
+        top: 0;
+        right: 0;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        background: transparent;
+        border: none;
+        border-radius: 50%;
+        cursor: pointer;
+        padding: 0;
+        color: #000000;
+        z-index: 1060;
+        transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .authLayout :global(.mobile-close-btn):hover {
+        background: rgba(0, 0, 0, 0.08);
+    }
+
+    .authLayout :global(.mobile-close-btn):focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    .authLayout :global(.mobile-close-btn):active {
+        background: rgba(0, 0, 0, 0.14);
+        transform: scale(0.92);
+    }
+
+    .authLayout :global(.mobile-close-btn) svg {
+        display: block;
+        color: #000000;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-sign-up) {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+        gap: 0.75rem;
+        margin-top: 0;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-log-in) {
+        display: none;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-get-started), .authLayout :global(.landing-nav-menu) :global(.nav-create-account) {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 48px;
+        padding: 0.75rem 1rem;
+        border-radius: 0.75rem;
+        box-sizing: border-box;
+        font-size: 0.95rem;
+        font-weight: 700;
+        text-align: center;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-get-started) {
+        background: var(--color-primary);
+        color: var(--color-white);
+        text-decoration: none;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-create-account) {
+        background: var(--color-white);
+        color: var(--color-primary);
+        border: 1.5px solid var(--color-primary);
+    }
+
+
+    /* Fallback generic nav */
+    .authLayout nav:not(:global(.landing-nav)):not(:global(.create-account-nav)):not(:global(.log-in-nav)):not(:global(.forgot-password-nav)):not(:global(.receipt-verification-nav)) {
+        flex-direction: column;
+        align-items: center;
+        gap: var(--space-5);
+        padding: var(--space-6) var(--space-4);
+    }
+
+    .authLayout :global(.create-account-nav), .authLayout :global(.log-in-nav), .authLayout :global(.forgot-password-nav), .authLayout :global(.receipt-verification-nav) {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 0;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .authLayout :global(.hero) {
+        padding: var(--space-10) var(--space-4);
+        gap: var(--space-6);
+    }
+
+    .authLayout :global(.hero) :global(.hero-intro) h1 {
+        font-size: var(--font-size-caption);
+    }
+
+    .authLayout :global(.hero-description) p {
+        font-size: 1.5rem;
+    }
+
+    .authLayout :global(.hero-comment) {
+        font-size: 0.7rem;
+        padding: 0 1.5rem;
+        color: rgba(253, 255, 254, 1);
+    }
+
+    .authLayout :global(.hero-links) {
+        flex-direction: column;
+        width: 100%;
+        gap: var(--space-3);
+    }
+
+    .authLayout :global(.hero-links) a {
+        width: 100%;
+        padding: 0.85rem var(--space-4);
+        font-size: var(--font-size-ui-base);
+    }
+
+    .authLayout :global(.how-it-work-btns) {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        gap: var(--space-3);
+    }
+
+    .authLayout :global(.how-it-work-btns) a {
+        text-decoration: none;
+        color: var(--color-white);
+        font-size: var(--font-size-ui-base);
+        font-weight: var(--font-weight-semibold);
+        padding: 0.85rem var(--space-4);
+        border-radius: var(--radius-sm);
+        box-sizing: border-box;
+        text-align: center;
+        transition: opacity 0.2s, background 0.2s;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+    }
+
+    .authLayout :global(.how-it-work-btns) a:hover {
+        opacity: 0.92;
+    }
+
+    .authLayout :global(.how-it-work-btns) a:first-child {
+        background: var(--color-primary);
+    }
+
+    .authLayout :global(.how-it-work-btns) a:last-child {
+        background: var(--color-bg-light);
+        color: var(--color-black);
+        border: 1px solid var(--color-primary);
+    }
+
+    .authLayout :global(.hero-stats) {
+        gap: var(--space-4);
+        width: 100%;
+    }
+
+    .authLayout :global(.hero-stat) p:first-child {
+        font-size: var(--font-size-subheading);
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-white);
+    }
+
+    .authLayout :global(.hero-stat) p:last-child {
+        font-size: var(--font-size-caption);
+        font-weight: 300;
+        color: var(--color-white);
+        width: auto;
+        max-width: 6.5rem;
+    }
+
+    .authLayout :global(.how-it-work) {
+        padding: var(--space-10) var(--space-4);
+        gap: var(--space-8);
+    }
+
+    .authLayout :global(.how-it-work) h2 {
+        font-size: 1.6rem;
+    }
+
+    .authLayout :global(.how-it-works-steps) {
+        flex-direction: column;
+        gap: var(--space-8);
+        width: 100%;
+    }
+
+    .authLayout :global(.how-it-works-step) {
+        flex-direction: row;
+        gap: var(--space-4);
+    }
+
+    .authLayout :global(.how-it-works-step-num) {
+        padding: 0;
+        width: 3.5rem;
+        height: 3.5rem;
+        font-size: var(--font-size-subheading);
+        flex-shrink: 0;
+    }
+
+    .authLayout :global(.how-it-works-step-info) p:nth-child(1) {
+        font-size: var(--font-size-subheading);
+    }
+
+    .authLayout :global(.how-it-works-step-info) p:last-child {
+        font-size: var(--font-size-body);
+    }
+
+    .authLayout :global(.verify-receipt) {
+        gap: var(--space-2);
+        padding: var(--space-10) var(--space-4);
+    }
+
+    .authLayout :global(.verify-receipt) h2 {
+        font-size: var(--font-size-heading);
+    }
+
+    .authLayout :global(.verify-receipt-comment) {
+        font-size: var(--font-size-body);
+    }
+
+    .authLayout :global(.create-account-section), .authLayout :global(.log-in-section), .authLayout :global(.forgot-password-section), .authLayout :global(.receipt-verification-section) {
+        padding: 0 var(--space-4) var(--space-12);
+        gap: var(--space-8);
+    }
+
+    .authLayout :global(.logo-link) {
+        gap: 0.4rem;
+    }
+
+    .authLayout :global(.logo-link) img {
+        height: 2rem;
+        width: auto;
+    }
+
+    .authLayout :global(.create-account-nav-logo-name), .authLayout :global(.log-in-nav-logo-name), .authLayout :global(.forgot-password-nav-logo-name), .authLayout :global(.receipt-verification-nav-logo-name), .authLayout :global(.logo-link) p {
+        font-size: 1.2rem;
+        margin-left: 0.2rem;
+    }
+
+    .authLayout footer {
+        font-size: var(--font-size-smaller);
+        padding: var(--space-4) var(--space-10);
+    }
+}
+
+/* Compact Mobile (<= 360px — iPhone SE) */
+@media (max-width: 360px) {
+    .authLayout :global(.landing-nav), .authLayout :global(.create-account-nav), .authLayout :global(.log-in-nav), .authLayout :global(.forgot-password-nav), .authLayout :global(.receipt-verification-nav) {
+        padding: var(--space-2) var(--space-3);
+    }
+
+    .authLayout :global(.landing-nav-brand) :global(.nav-logos), .authLayout :global(.logo-link) {
+        gap: var(--space-2);
+    }
+
+    .authLayout :global(.landing-nav-brand) :global(.nav-logos) :global(.logos) img, .authLayout :global(.logo-link) img {
+        height: 1.5rem;
+        width: auto;
+    }
+
+    .authLayout :global(.landing-nav-brand) :global(.nav-logos) p, .authLayout :global(.create-account-nav-logo-name), .authLayout :global(.log-in-nav-logo-name), .authLayout :global(.forgot-password-nav-logo-name), .authLayout :global(.receipt-verification-nav-logo-name), .authLayout :global(.logo-link) p {
+        font-size: var(--font-size-ui-md);
+        margin-left: 0;
+    }
+
+    .authLayout footer {
+        padding: var(--space-4) var(--space-3);
+    }
+
+    .authLayout :global(.hero) {
+        padding: var(--space-6) var(--space-2);
+        gap: var(--space-4);
+    }
+
+    .authLayout :global(.hero-description) p {
+        font-size: 1.45rem;
+    }
+
+    .authLayout :global(.hero-comment) {
+        font-size: var(--font-size-body);
+    }
+
+    .authLayout :global(.hero-stats) {
+        gap: var(--space-2);
+    }
+
+    .authLayout :global(.hero-stat) p:first-child {
+        font-size: var(--font-size-subheading);
+    }
+
+    .authLayout :global(.hero-stat) p:last-child {
+        font-size: var(--font-size-smaller);
+        max-width: 5.5rem;
+    }
+
+    .authLayout :global(.how-it-work) {
+        padding: var(--space-8) var(--space-2);
+        gap: var(--space-6);
+    }
+
+    .authLayout :global(.how-it-works-step-num) {
+        width: 3rem;
+        height: 3rem;
+        font-size: var(--font-size-ui-md);
+        flex-shrink: 0;
+    }
+
+    .authLayout :global(.how-it-works-step-info) p:nth-child(1) {
+        font-size: var(--font-size-ui-md);
+    }
+
+    .authLayout :global(.how-it-works-step-info) p:last-child {
+        font-size: var(--font-size-body);
+    }
+
+    .authLayout :global(.verify-receipt) {
+        padding: var(--space-8) var(--space-2);
+    }
+
+    .authLayout :global(.create-account-section), .authLayout :global(.log-in-section), .authLayout :global(.forgot-password-section), .authLayout :global(.receipt-verification-section) {
+        padding: 0 var(--space-2) var(--space-8);
+        gap: var(--space-6);
+    }
+}
+
+@keyframes landingNavSlideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes landingNavSlideUp {
+    from {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+}

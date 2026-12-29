@@ -1,0 +1,111 @@
+/* ============================================================
+   NACOS Dues — Central Design Tokens
+   ============================================================ */
+
+:root {
+    /* Brand & Accent Colors */
+    --color-primary: rgba(31, 158, 95, 1);
+    --color-primary-dark: rgba(12, 58, 27, 1);
+    --color-primary-darker: rgba(3, 23, 10, 1);
+    --color-primary-light: rgba(137, 206, 168, 1);
+    --color-primary-light-subtle: rgba(137, 206, 168, 0.15);
+    --color-pending-subtle: rgba(239, 199, 37, 0.2);
+    --color-primary-subtle: rgba(31, 158, 95, 0.1);
+    --color-primary-tint: rgba(31, 158, 95, 0.15);
+    --color-primary-hover: rgba(31, 158, 95, 0.3);
+    --color-primary-nav-active: rgba(31, 158, 95, 0.35);
+    --color-primary-semi: rgba(31, 158, 95, 0.5);
+
+    /* Icon Color Filters (Transforms strokes to Brand Primary #1f9e5f / Light Primary #89cea8) */
+    --filter-primary: brightness(0) saturate(100%) invert(48%) sepia(20%) saturate(1301%) hue-rotate(98deg) brightness(99%) contrast(101%);
+    --filter-primary-light: brightness(0) saturate(100%) invert(89%) sepia(4%) saturate(2868%) hue-rotate(92deg) brightness(84%) contrast(97%);
+
+    /* Neutrals & Surfaces */
+    --color-bg-light: rgba(248, 255, 251, 1);
+    --color-white: #ffffff;
+    --color-black: #000000;
+    --color-text-light: rgba(248, 255, 251, 1);
+    --color-text-muted: #4b5563;
+    --color-text-nav-dim: rgba(255, 255, 255, 0.8);
+    --color-border-primary: rgba(31, 158, 95, 1);
+    --color-border-subtle: rgba(0, 0, 0, 0.4);
+
+    /* Box Shadows */
+    --shadow-card-admin: 0 0 5px 1px rgb(243, 243, 243);
+    --shadow-card-student: 0 8px 24px rgba(0, 0, 0, 0.08);
+
+    /* Typography Families */
+    --font-heading: "Space Grotesk", sans-serif;
+    --font-body: "Inter", sans-serif;
+
+    /* Typography Scale — Mobile / General Baseline (from Text Style Reference) */
+    --font-size-heading: 1.75rem;          /* 28px — Primary section headers & mobile titles */
+    --font-size-subheading: 1.25rem;       /* 20px — Secondary headings & section subtitles */
+    --font-size-body: 0.875rem;            /* 14px — Default body copy, inputs, descriptions */
+    --font-size-body-bold: 0.875rem;       /* 14px — Emphasized content, buttons, key stats */
+    --font-size-smaller: 0.625rem;         /* 10px — Footnotes, captions, metadata */
+
+    /* Typography Scale — Desktop Reference Tokens (Landing / Marketing) */
+    --font-size-desktop-heading: 3.5rem;       /* 56px — Hero titles & main banners */
+    --font-size-desktop-subheading: 2.625rem;   /* 42px — Subtitles & prominent page headings */
+    --font-size-desktop-body: 1.5rem;          /* 24px — Main body paragraphs on large screens */
+    --font-size-desktop-small: 1.125rem;       /* 18px — Secondary body text & labels on desktop */
+
+    /* Typography Scale — App & Portal Semantic Scale */
+    --font-size-display: clamp(1.75rem, 4.5vw, 3.5rem);      /* Hero display headline */
+    --font-size-page-title: clamp(1.5rem, 3.5vw, 2.5rem);    /* Overview / Page H1 */
+    --font-size-section-title: clamp(1.25rem, 2.5vw, 1.75rem); /* Section / Card major H2 */
+    --font-size-card-title: clamp(1.05rem, 1.8vw, 1.35rem);  /* Card titles & item names */
+    --font-size-stat-num: clamp(1.5rem, 3vw, 2.5rem);        /* Dashboard stats & amounts */
+    --font-size-ui-lg: 1.125rem;                             /* 18px — Prominent UI text / buttons */
+    --font-size-ui-md: 1rem;                                 /* 16px — Standard form controls, buttons */
+    --font-size-ui-base: 0.875rem;                           /* 14px — Standard body, labels, nav links */
+    --font-size-caption: 0.75rem;                            /* 12px — Secondary info, matric, dates */
+    --font-size-micro: 0.625rem;                             /* 10px — Tiny pills, badges, chips */
+
+    /* Typography Font Weights */
+    --font-weight-regular: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+    --font-weight-extrabold: 800;
+
+    /* Spacing Scale (4px / 8px Modular Scale) */
+    --space-1: 0.25rem;    /* 4px */
+    --space-2: 0.5rem;     /* 8px */
+    --space-3: 0.75rem;    /* 12px */
+    --space-4: 1rem;       /* 16px */
+    --space-5: 1.25rem;    /* 20px */
+    --space-6: 1.5rem;     /* 24px */
+    --space-7: 1.75rem;    /* 28px */
+    --space-8: 2rem;       /* 32px */
+    --space-10: 2.5rem;    /* 40px */
+    --space-12: 3rem;      /* 48px */
+    --space-16: 4rem;      /* 64px */
+
+    /* Border Radii */
+    --radius-sm: 0.5rem;
+    --radius-md: 1rem;
+    --radius-lg: 2rem;
+    --radius-full: 50%;
+
+    /* Component Dimensions */
+    --btn-height-lg: 3.25rem;
+    --btn-height-md: 2.75rem;
+    --btn-height-sm: 2.125rem;
+    --input-height-lg: 3.25rem;
+    --input-height-md: 2.75rem;
+    --input-height-sm: 2.25rem;
+    --icon-size-xs: 1.125rem; /* 18px */
+    --icon-size-sm: 1.5rem;   /* 24px */
+    --icon-size-md: 2rem;     /* 32px */
+    --icon-size-lg: 2.5rem;   /* 40px */
+    --icon-size-xl: 3rem;     /* 48px */
+
+    /* Layout Dimensions */
+    --sidebar-width: 315px;
+    --sidebar-width-tablet: 240px;
+    --content-max-width: 1200px;
+    --auth-card-max-width: 33rem;
+    --receipt-card-max-width: 32rem;
+}

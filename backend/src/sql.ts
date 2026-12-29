@@ -1,0 +1,26 @@
+// Saves every current-session due a student owes, so later level changes never erase it. Safe to repeat.
+export const SYNC = `INSERT OR IGNORE INTO obligations(user_id,due_id,level)
+SELECT u.id,d.id,u.level FROM users u
+JOIN academic_sessions s ON s.is_current=1 AND u.level_session_id=s.id
+JOIN dues d ON d.session_id=s.id AND d.status='ACTIVE'
+WHERE u.role='STUDENT' AND u.active=1
+AND (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) OR EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND x.department_id=u.department_id))
+AND (NOT EXISTS(SELECT 1 FROM due_levels l WHERE l.due_id=d.id) OR EXISTS(SELECT 1 FROM due_levels l WHERE l.due_id=d.id AND l.level=u.level))`;
+// ?1 = session being made current. Run in this order inside one batch.
+export const MAKE_CURRENT = [
+  `UPDATE users SET level=CASE level WHEN '100' THEN '200' WHEN '200' THEN '300' WHEN '300' THEN '400' ELSE level END, level_session_id=?1
+   WHERE role='STUDENT' AND level<>'400' AND level_session_id IS NOT NULL
+   AND EXISTS(SELECT 1 FROM academic_sessions WHERE id=?1 AND promoted_at IS NULL)`,
+  `UPDATE users SET level_session_id=?1 WHERE role='STUDENT' AND level_session_id IS NULL AND EXISTS(SELECT 1 FROM academic_sessions WHERE id=?1)`,
+  `UPDATE academic_sessions SET is_current=0 WHERE id<>?1 AND EXISTS(SELECT 1 FROM academic_sessions WHERE id=?1)`,
+  `UPDATE academic_sessions SET is_current=1, promoted_at=COALESCE(promoted_at,CURRENT_TIMESTAMP) WHERE id=?1`,
+];
+
+// Teller approval: one batch. ?1 teller id, ?2 reference, ?3 officer id, ?4 receipt code. Does nothing unless still PENDING.
+export const APPROVE_TELLER = [
+  `INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,status,paid_at)
+   SELECT ?2,t.obligation_id,'TELLER',d.account_id,d.amount_kobo,0,0,'SUCCESSFUL',CURRENT_TIMESTAMP FROM teller_requests t JOIN obligations o ON o.id=t.obligation_id JOIN dues d ON d.id=o.due_id WHERE t.id=?1 AND t.status='PENDING'`,
+  `INSERT INTO receipts(code,payment_id,snapshot) SELECT ?4,p.id,json_object('name',u.full_name,'matric',u.matric,'department',dp.name,'due',d.name,'session',s.label,'amountKobo',p.due_kobo,'paidAt',t.paid_on)
+   FROM payments p JOIN teller_requests t ON t.obligation_id=p.obligation_id AND t.id=?1 JOIN obligations o ON o.id=p.obligation_id JOIN users u ON u.id=o.user_id LEFT JOIN departments dp ON dp.id=u.department_id JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id WHERE p.reference=?2`,
+  `UPDATE teller_requests SET status='APPROVED', reviewed_by=?3 WHERE id=?1 AND status='PENDING'`,
+];

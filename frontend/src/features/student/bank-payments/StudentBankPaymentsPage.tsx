@@ -1,0 +1,49 @@
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { apiClient } from '../../../api/client';
+import { compressPhoto, toBase64 } from '../../../lib/compressPhoto';
+import { errorText, naira, useData, type Due } from '../../../lib/useData';
+import styles from './BankPayments.module.css';
+
+type Teller = { id: number; due: string; session: string; teller_number: string; status: string; reason: string | null; amount_kobo: number; paid_on: string; matric: string | null; bank: string; full_name: string };
+
+const fmtDay = (value: string) => { const d = new Date(`${value}T00:00:00`); return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' }); };
+
+export function StudentBankPaymentsPage() {
+  const dues = useData<{ dues: Due[] }>('students/me/dues');
+  const tellers = useData<{ requests: Teller[] }>('teller-requests');
+  const me = useData<{ user: { full_name: string; matric: string | null } }>('auth/me'); const [dueId, setDueId] = useState('');
+  const [photo, setPhoto] = useState<Blob>(); const [preview, setPreview] = useState(''); const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false);
+  const pick = async (file?: File) => {
+    setPhoto(undefined); setPreview(''); setMessage('');
+    if (!file) return;
+    try { const small = await compressPhoto(file); setPhoto(small); setPreview(URL.createObjectURL(small)); }
+    catch (e) { setMessage(errorText(e)); }
+  };
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget, v = Object.fromEntries(new FormData(form)) as Record<string, string>;
+    if (!photo) return setMessage('Add a photo of your teller.');
+    setBusy(true);
+    try {
+      await apiClient.request('teller-requests', { method: 'POST', body: { obligationId: Number(v.obligationId), bank: v.bank, tellerNumber: v.tellerNumber, paidOn: v.paidOn, amountKobo: Math.round(Number(v.amount) * 100), photoBase64: await toBase64(photo), notes: v.notes } });
+      form.reset(); setPhoto(undefined); setPreview(''); setMessage('Teller sent for review.'); await tellers.reload();
+    } catch (e) { setMessage(errorText(e)); }
+    setBusy(false);
+  };
+  return <main className={styles.page}><div className="mobile-profile-nav" aria-label="Student navigation"><Link to="/student/dashboard"><div><img src="/assets/icons/dashboard-student-nav.svg" alt=""/></div><span>Dashboard</span></Link><Link to="/student/bank-payments" className="active" aria-current="page"><div><img src="/assets/icons/bank-payments-student-nav.svg" alt=""/></div><span>Bank Payments</span></Link></div><section className="bank-payments-container"><h1>Bank Payment</h1><p>For dues you already paid at the bank with a teller.</p><form onSubmit={submit}><div className="bank-payments-container-top">
+    {[['ticket-full-name', 'Full Name', me.data?.user.full_name], ['ticket-matric-number', 'Matric Number', me.data?.user.matric ?? ''], ['ticket-session', 'Session', dues.data?.dues.find((d) => String(d.obligationId) === dueId)?.session ?? '']].map(([id, label, value]) => <div className="bank-payments-container-input" key={id}><label htmlFor={id!}>{label}</label><input id={id!} value={value ?? ''} readOnly /></div>)}<div className="bank-payments-container-input"><label htmlFor="obligationId">Dues</label><select id="obligationId" name="obligationId" required value={dueId} onChange={(e) => setDueId(e.target.value)}><option value="" disabled>Select Due</option>{dues.data?.dues.filter((d) => !d.paid).map((d) => <option key={d.obligationId} value={d.obligationId}>{d.name}, {d.session} ({naira(d.amountKobo)})</option>)}</select></div>
+    {[['bank', 'Bank', 'text'], ['tellerNumber', 'Teller Number', 'text'], ['paidOn', 'Date Paid', 'date'], ['amount', 'Amount (₦)', 'number']].map(([id, label, type]) => <div className="bank-payments-container-input" key={id}><label htmlFor={id}>{label}</label><input id={id} name={id} type={type} step={type === 'number' ? '0.01' : undefined} required /></div>)}
+    <div className="bank-payments-container-input"><label htmlFor="photo">Photo of Teller</label><input id="photo" type="file" accept="image/*" required onChange={(e) => void pick(e.target.files?.[0])} /></div></div>
+    <div className="bank-payments-container-textarea"><label htmlFor="ticket-notes">Notes (Optional)</label><textarea name="notes" id="ticket-notes" rows={5} maxLength={500} /></div>
+    {preview && <figure><img src={preview} alt="Teller preview" style={{ maxWidth: '100%' }} /><figcaption>Check that the teller number, amount and date are readable before sending.</figcaption></figure>}
+    <button type="submit" disabled={busy || !photo}><img src="/assets/icons/ticket.svg" alt="" /><span>{busy ? 'Sending…' : 'Create Ticket'}</span></button>{message || dues.error ? <p role="status" className="ui-note">{message || dues.error}</p> : null}</form></section>
+    <section className="your-tickets-container"><div className="dues-card-head"><h2>Your Tickets</h2><span className="dues-count">{tellers.data?.requests.length ?? 0} submitted</span></div>{tellers.data?.requests.length ? tellers.data.requests.map((t) => {
+      const tone = t.status === 'APPROVED' ? 'is-success' : t.status === 'REJECTED' ? 'is-danger' : 'is-warning';
+      return <div className="tickets-card" key={t.id}>
+        <div className="ticket-card-head"><p className="ticket-card-name">{t.full_name}</p><span className="ticket-card-date">{fmtDay(t.paid_on)}</span></div>
+        <div className="ticket-card-body"><strong className="ticket-card-amount">{naira(t.amount_kobo)}</strong><span className={`status-pill ${tone}`}>{t.status.toLowerCase()}</span><span className="ticket-card-matric">{t.matric}</span><span className="ticket-card-code">{t.bank} · {t.teller_number}</span></div>
+        <p className="ticket-card-due">{t.due}{t.session ? ` · ${t.session}` : ''}{t.reason ? ` — ${t.reason}` : ''}</p>
+      </div>;
+    }) : <div className="ui-empty"><span className="ui-empty-icon" aria-hidden>⌁</span><strong>{tellers.error ? 'Could not load your tickets' : 'No tellers yet'}</strong><span>{tellers.error || 'Send a teller here when you have paid at the bank. It will appear in this list for review.'}</span></div>}</section></main>;
+}

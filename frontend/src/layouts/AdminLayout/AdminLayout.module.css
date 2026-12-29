@@ -1,0 +1,3270 @@
+/* ============================================================
+   NACOS Dues — Admin Portal Layout (Fluid & Responsive)
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   1. Admin Layout Shell & Sidebar
+   ------------------------------------------------------------ */
+.adminShell {
+    font-family: var(--font-body);
+    display: flex;
+    min-height: 100vh;
+    box-sizing: border-box;
+}
+
+@media (min-width: 769px) {
+    .adminShell header {
+        background: var(--color-primary-dark);
+        color: var(--color-white);
+        width: var(--sidebar-width);
+        min-width: var(--sidebar-width);
+        flex-shrink: 0;
+        transition: width 0.2s ease;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    }
+
+    .adminShell header::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .adminShell header::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 4px;
+    }
+
+    .adminShell nav {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        height: 100vh;
+        min-height: 0;
+        padding: 1.5rem 1.75rem 1.25rem;
+        box-sizing: border-box;
+    }
+
+    .adminShell header :global(.nav-brand) {
+        width: 100%;
+    }
+
+    .adminShell header :global(.mobile-verify-receipt), .adminShell :global(.mobile-verify-receipt) {
+        display: none !important;
+    }
+
+    .adminShell header :global(.desktop-verify-receipt) {
+        display: block;
+        width: 100%;
+        margin: 0;
+        padding: 0.45rem 0.75rem;
+        border-radius: 0.5rem;
+        background: var(--color-white);
+        color: var(--color-primary-dark);
+        font-size: 0.85rem;
+        font-weight: 700;
+        text-align: center;
+        text-decoration: none;
+        box-sizing: border-box;
+    }
+
+    .adminShell header :global(.nav-links) {
+        min-height: 0;
+        flex: 1;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+    }
+
+    .adminShell :global(.mobile-admin-log-out) {
+        display: none;
+    }
+
+    .adminShell :global(.mobile-admin-footer), .adminShell :global(.mobile-nav-logo-link) {
+        display: none;
+    }
+
+    .adminShell header :global(.desktop-admin-log-out) {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        flex-shrink: 0;
+        padding: 0.6rem 0.75rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+        box-sizing: border-box;
+        color: var(--color-white);
+        text-decoration: none;
+    }
+
+    .adminShell header :global(.desktop-admin-log-out) :global(.admin-info) {
+        min-width: 0;
+    }
+
+    .adminShell header :global(.desktop-admin-log-out) :global(.admin-info) p {
+        max-width: 155px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .adminShell header :global(.logo) {
+        display: flex;
+        align-items: center;
+        font-family: var(--font-heading);
+        font-size: 1.5rem;
+        font-weight: 600;
+    }
+
+    .adminShell header :global(.nav-links) ul {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin: 0;
+        padding: 0;
+    }
+
+    .adminShell header :global(.nav-links) ul li {
+        text-decoration: none;
+        list-style: none;
+    }
+
+    .adminShell header :global(.nav-links) ul li a {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+}
+
+.adminShell main {
+    flex: 1;
+    min-width: 0;
+    padding: 3.5rem var(--space-10);
+    background: var(--color-bg-light);
+    box-sizing: border-box;
+}
+
+.adminShell h1 {
+    font-size: var(--font-size-page-title);
+    font-weight: var(--font-weight-extrabold);
+    font-family: var(--font-heading);
+}
+
+.adminShell :global(.page-header) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-8);
+}
+
+.adminShell :global(.page-header) p {
+    color: var(--color-primary);
+}
+
+/* ------------------------------------------------------------
+   2. Admin Dashboard Layout & Charts
+   ------------------------------------------------------------ */
+.adminShell :global(.dashboard-main) {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+}
+
+.adminShell :global(.dashboard-container) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.adminShell :global(.dashboard-info) {
+    --dashboard-info-gap: 1.25rem;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--dashboard-info-gap);
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.adminShell :global(.dashboard-info) :global(.dashboard-icon-card) {
+    flex: 1 1 calc((100% - 3 * var(--dashboard-info-gap)) / 4);
+    width: calc((100% - 3 * var(--dashboard-info-gap)) / 4);
+    max-width: calc((100% - 3 * var(--dashboard-info-gap)) / 4);
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.adminShell :global(.dashboard-icon-card-payment) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.adminShell :global(.dashboard-icon-card-payment) p:first-of-type {
+    color: var(--color-text-secondary);
+    font-size: 0.9rem;
+    white-space: normal;
+}
+
+.adminShell :global(.dashboard-icon-card-payment) p:last-of-type {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    white-space: nowrap;
+}
+
+.adminShell :global(.payment-method-collections) {
+    display: grid;
+    grid-template-columns: minmax(0, 30fr) minmax(0, 70fr);
+    gap: 2rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.adminShell :global(.payment-method-info) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.adminShell :global(.payment-method-info-header) h2 {
+    font-family: var(--font-heading);
+    font-size: 1.35rem;
+}
+
+.adminShell :global(.payment-method-info-header) p {
+    font-size: 0.7rem;
+    color: var(--color-primary);
+}
+
+.adminShell :global(.collections) h2, .adminShell :global(.department-breakdown) h2 {
+    font-size: 1.35rem;
+}
+
+.adminShell :global(.collections) p, .adminShell :global(.department-breakdown) p {
+    font-weight: 600;
+    font-size: 1.1rem;
+}
+
+/* ------------------------------------------------------------
+   3. Students Page Layout
+   ------------------------------------------------------------ */
+.adminShell :global(.students-main) {
+    display: flex;
+    flex-direction: column;
+}
+
+.adminShell :global(.student-container-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+}
+
+.adminShell :global(.student-container-actions) a {
+    text-decoration: none;
+}
+
+.adminShell :global(.students-container) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+}
+
+.adminShell :global(.registered-students) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.adminShell :global(.student-name) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+}
+
+.adminShell :global(.student-name) p {
+    font-weight: 600;
+} 
+
+.adminShell :global(.student-status) {
+    display: flex;
+    gap: 3rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.adminShell :global(.student-status) p:first-of-type {
+    font-size: 1.5rem;
+    font-weight: var(--font-weight-semibold);
+    font-family: var(--font-heading);
+}
+
+.adminShell :global(.student-department) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+}
+
+
+.adminShell :global(.student-department) p:last-of-type {
+    font-size: var(--font-size-ui-base);
+    font-style: italic;
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+}
+
+.adminShell :global(.import-container) {
+    box-shadow: var(--shadow-card-admin);
+    padding: 1rem 1.5rem;
+    border-radius: 1rem;
+}
+
+.adminShell :global(.import-main) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.adminShell :global(.import-container) {
+    display: flex;
+    width: 100%;
+}
+
+.adminShell :global(.import-container) > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.adminShell :global(.import-container-left) {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.adminShell :global(.import-container) h1 {
+    font-size: 1.3rem;
+}
+
+.adminShell :global(.import-container) p {
+    font-size: 0.9rem;
+}
+
+.adminShell :global(.import-upload-container) {
+    border: 2px dashed var(--color-primary);
+    padding: 3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    align-items: center;
+    border-radius: 1rem;
+}
+
+.adminShell :global(.import-upload-container) p {
+    color: var(--color-primary);
+}
+
+.adminShell :global(.back-to-admin-student) {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.adminShell :global(.back-to-admin-student) a {
+    text-decoration: none;
+    color: var(--color-primary);
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+/* ------------------------------------------------------------
+   4. Dues and Session Page Layout
+   ------------------------------------------------------------ */
+.adminShell :global(.dues-and-session-main) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-10);
+}
+
+.adminShell :global(.dues-and-session-container) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+}
+
+.adminShell :global(.dues-and-session-card-header) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.adminShell :global(.dues-and-session-card-header) h2 {
+    font-size: 1.3rem;
+    font-family: var(--font-heading);
+}
+
+.adminShell :global(.dues-and-session-card-header) p {
+    color: var(--color-primary);
+    font-size: 0.7rem;
+}
+
+.adminShell :global(.dues-and-session-card-info) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+.adminShell :global(.academic-sessions-date), .adminShell :global(.dues-date) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 0.75rem;
+    flex-wrap: wrap;
+    gap: 3rem;
+}
+
+.adminShell :global(.academic-sessions-date-left) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+}
+
+.adminShell :global(.academic-sessions-date-left) p {
+    font-size: 1rem;
+    font-weight: var(--font-weight-bold);
+}
+
+.adminShell :global(.current) {
+    padding: var(--space-2) var(--space-6);
+    border-radius: var(--radius-lg);
+    border: 1.5px solid var(--color-primary);
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+    background-color: var(--color-primary-hover);
+}
+
+.adminShell :global(.make-current) {
+    padding: var(--space-2) var(--space-6);
+    border-radius: var(--radius-lg);
+    border: 1.5px solid rgba(142, 142, 147, 1);
+    color: rgba(142, 142, 147, 1);
+    font-weight: var(--font-weight-bold);
+    background-color: rgba(142, 142, 147, 0.1);
+}
+
+.adminShell :global(.dues-and-session-card-header-top) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.adminShell :global(.dues-and-session-card-header-top) button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: var(--space-2) var(--space-6);
+    border-radius: var(--radius-lg);
+    border: 1.5px solid var(--color-primary);
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+    font-family: inherit;
+    cursor: pointer;
+    background-color: var(--color-primary-hover);
+    transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.adminShell :global(.dues-and-session-card-header-top) button:hover {
+    background-color: var(--color-primary-nav-active);
+}
+
+.adminShell :global(.dues-left) {
+    display: flex;
+    gap: var(--space-4);
+    align-items: center;
+}
+
+.adminShell :global(.dues-left) p {
+    font-size: 1rem;
+}
+
+.adminShell :global(.dues-amount) {
+    font-size: 1.7rem;
+    font-family: var(--font-heading);
+    font-weight: var(--font-weight-bold);
+}
+
+.adminShell :global(.academic-sessions-date) {
+    padding: 0.8rem 0;
+    border-bottom: 1px solid #edf2ee;
+}
+
+.adminShell :global(.academic-sessions-date-left) img {
+    display: block;
+    width: 2.25rem;
+    height: auto;
+}
+
+.adminShell :global(.session-copy) {
+    min-width: 0;
+}
+
+.adminShell :global(.session-note) {
+    display: block;
+    margin-top: 0.1rem;
+    color: #6b776f;
+    font-size: 0.72rem;
+    font-weight: 400;
+}
+
+.adminShell :global(.current) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    font-family: inherit;
+    font-size: 0.75rem;
+}
+
+.adminShell :global(.make-current) {
+    font-family: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+.adminShell :global(.dues-head-actions) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.adminShell :global(.dues-and-session-card-header-top) :global(.dues-filter) {
+    border-color: #d5e2d9;
+    color: #415348;
+    background: #f6faf7;
+}
+
+.adminShell :global(.dues-date) {
+    padding: 0.85rem 0;
+    border-bottom: 1px solid #edf2ee;
+}
+
+.adminShell :global(.dues-left) img {
+    display: block;
+    width: 2.5rem;
+    height: auto;
+}
+
+.adminShell :global(.due-copy) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.22rem;
+    min-width: 0;
+}
+
+.adminShell :global(.due-name) {
+    color: #14311f;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.adminShell :global(.due-meta) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.6rem;
+    color: #6b776f;
+    font-size: 0.72rem;
+}
+
+.adminShell :global(.due-right) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.2rem;
+}
+
+.adminShell :global(.due-manage) {
+    width: 100%;
+}
+
+.adminShell :global(.due-manage) summary {
+    margin-left: auto;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid #d5e2d9;
+    border-radius: 999px;
+    background: #f6faf7;
+    color: #415348;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.5;
+    list-style: none;
+    cursor: pointer;
+    width: max-content;
+}
+
+.adminShell :global(.due-manage) summary::-webkit-details-marker {
+    display: none;
+}
+
+.adminShell :global(.due-manage)[open] summary {
+    border-color: var(--color-primary);
+    color: var(--color-primary-dark);
+    background: var(--color-primary-subtle);
+}
+
+.adminShell :global(.due-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+
+.adminShell :global(.due-actions) button {
+    min-height: 2rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--color-primary);
+    border-radius: 999px;
+    background: var(--color-primary-subtle);
+    color: var(--color-primary-dark);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.adminShell :global(.due-actions) button:hover {
+    background: var(--color-primary-hover);
+}
+
+.adminShell :global(.due-actions .ui-form) {
+    flex: 1 0 100%;
+    margin: 0.25rem 0 0;
+    padding: 0.8rem;
+    background: #f8fbf9;
+    box-shadow: none;
+}
+
+.adminShell :global(.due-actions .ui-form) button {
+    min-height: 2.2rem;
+    font-size: 0.72rem;
+}
+
+.adminShell :global(.pending-changes) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: 0.4rem;
+}
+
+.adminShell :global(.pending-changes) h3 {
+    color: #14311f;
+    font-family: var(--font-heading);
+    font-size: 1rem;
+}
+
+.adminShell :global(.payout-label) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 700;
+}
+
+.adminShell :global(.payout-icon) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 50%;
+    background: #eef8f2;
+    color: var(--color-primary);
+    flex: 0 0 auto;
+}
+
+.adminShell :global(.payout-icon) svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+.adminShell :global(.academic-sessions-date):last-child, .adminShell :global(.dues-date):last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+@media (max-width: 640px) {
+    .adminShell :global(.dues-and-session-card-header-top) {
+        flex-wrap: wrap;
+        align-items: flex-start;
+    }
+
+    .adminShell :global(.dues-and-session-card-header-top) :global(.dues-and-session-card-header) {
+        flex: 1 0 100%;
+    }
+
+    .adminShell :global(.due-right) {
+        align-items: flex-start;
+        width: 100%;
+    }
+
+    .adminShell :global(.due-actions) {
+        justify-content: flex-start;
+    }
+
+    .adminShell :global(.dues-head-actions) {
+        justify-content: flex-start;
+        width: 100%;
+    }
+}
+
+/* ------------------------------------------------------------
+   5. Audit Logs Page Layout
+   ------------------------------------------------------------ */
+.adminShell :global(.audit-logs-main) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-10);
+}
+
+.adminShell :global(.audit-logs-container) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: var(--space-6);
+    width: 100%;
+}
+
+.adminShell :global(.audit-logs-card-info) {
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+
+.adminShell :global(.audit-logs-card-info) p:first-of-type {
+    color: var(--color-primary);
+    font-weight: 700;
+}
+
+/* ------------------------------------------------------------
+   6. Security Page Layout
+   ------------------------------------------------------------ */
+.adminShell :global(.security-main) {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+}
+
+.adminShell :global(.failed-login-info) {
+    display: flex;
+    gap: 1.5rem;
+    align-items: center;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.adminShell :global(.failed-login-text) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.adminShell :global(.failed-login-text) h2 {
+    font-size: 1.5rem;
+    font-family: var(--font-heading);
+}
+
+.adminShell :global(.failed-login-text-mark-as-read) {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+.adminShell :global(.failed-login-ip) {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    align-items: flex-end;
+    text-align: right;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.adminShell :global(.failed-login-ip) p:first-of-type {
+    color: var(--color-black);
+    white-space: nowrap;
+}
+
+.adminShell :global(.failed-login-ip) p:last-of-type {
+    color: var(--color-primary);
+    font-style: italic;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* ------------------------------------------------------------
+   7. Bank Payments Page Layout
+   ------------------------------------------------------------ */
+.adminShell :global(.bank-payments-body) {
+    display: flex;
+    flex-direction: column;
+    gap: 3rem;
+}
+
+.adminShell :global(.bank-payment-status) {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.adminShell :global(.bank-payment-status-select) label {
+    color: rgba(31, 158, 95, 1);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.adminShell :global(.bank-payment-status-select) select {
+    padding: 0.5rem 1rem;
+    font-size: 0.9rem;
+    color: rgba(31, 158, 95, 1);
+    background-color: rgba(137, 206, 168, 0.15);
+    border: 1px solid rgba(31, 158, 95, 1);
+    border-radius: 0.3rem;
+}
+
+.adminShell :global(.bank-payment-students-status) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.adminShell :global(.bank-payment-student-status) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: var(--color-bg-light);
+    box-shadow: var(--shadow-card-admin);
+    padding: 1rem;
+    border-radius: 1rem;
+}
+
+.adminShell :global(.bank-payment-student-status-left) {
+    display: flex;
+    gap: 3rem;
+}
+
+.adminShell :global(.bank-payment-student-status-left-left) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.adminShell :global(.bank-payment-student-status-amount) {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+.adminShell :global(.bank-payment-student-status-amount) p:first-of-type {
+    font-size: 1rem;
+}
+
+.adminShell :global(.bank-payment-student-status-matric-no) {
+    font-style: italic;
+    font-weight: 700;
+    font-size: 0.8rem;
+}
+
+
+.adminShell :global(.bank-payment-student-status-right-id) p {
+    font-size: 0.8rem;
+    font-style: italic;
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+.adminShell :global(.bank-payment-student-status-amount) p:first-of-type {
+    font-family: var(--font-heading);
+    font-size: 2rem;
+    font-weight: 700;
+}
+
+.adminShell :global(.bank-payment-student-status-right) {
+    display: flex;
+    gap: 3rem;
+}
+
+.adminShell :global(.bank-payment-student-status-right-right) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    align-items: flex-end;
+}
+
+.adminShell :global(.bank-payment-student-status-right-right) {
+    font-size: 0.8rem;
+}
+
+.adminShell :global(.bank-payment-student-status-btns) {
+    display: flex;
+    gap: 1rem;
+}
+
+.adminShell :global(.bank-payment-student-status-btns) button {
+    border: none;
+    padding: 0.8rem 1.2rem;
+    font-size: 0.6rem;
+    font-weight: 600;
+    border-radius: 0.5rem;
+    color: white;
+}
+
+.adminShell :global(.bank-payment-student-status-btns) button:hover {
+    cursor: pointer;
+}
+
+.adminShell :global(.bank-payment-student-status-btns) button:first-of-type {
+    background-color: rgba(250, 52, 52, 1);
+}
+
+.adminShell :global(.bank-payment-student-status-btns) button:last-of-type {
+    background-color: rgba(31, 158, 95, 1);
+}
+
+/* ------------------------------------------------------------
+   8. Settings Page Layout
+   ------------------------------------------------------------ */
+.adminShell :global(.settings-main) {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+}
+
+.adminShell :global(.profile-edit-request-container) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+
+.adminShell :global(.profile-edit-request-container) h2 {
+    font-size: 2.5rem;
+    font-family: var(--font-heading);
+}
+
+.adminShell :global(.profile-edit-request-card) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    box-shadow: var(--shadow-card-admin);
+    padding: 1rem;
+    border-radius: 1rem;
+}
+
+.adminShell :global(.profile-edit-request-card-top) {
+    display: flex;
+    justify-content: space-between;
+}
+
+.adminShell :global(.profile-edit-request-name) {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+.adminShell :global(.profile-edit-request-name) p:first-of-type {
+    font-size: 1.2rem;
+    font-weight: 600;    
+}
+
+.adminShell :global(.profile-edit-request-name) p:last-of-type {
+    font-size: 0.8rem;
+    font-style: italic;
+}
+
+.adminShell :global(.profile-edit-request-card-date) {
+    font-size: 0.8rem;
+}
+
+.adminShell :global(.profile-edit-request-card-bottom) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.adminShell :global(.profile-edit-request-change) {
+    display: flex;
+    gap: 2rem;
+}
+
+.adminShell :global(.profile-edit-view-receipt) {
+    text-decoration: none;
+    color: white;
+    background: var(--color-primary);
+    padding: 1rem;
+    font-size: 0.7rem;
+    border-radius: 0.5rem;
+}
+
+/* ------------------------------------------------------------
+   9. Administrators Page Layout
+   ------------------------------------------------------------ */
+.adminShell :global(.admin-page-title) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.adminShell :global(.admin-email) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.adminShell :global(.admin-email) p:last-of-type {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    font-style: italic;
+}
+
+.adminShell :global(.admin-card-status) {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+/* ------------------------------------------------------------
+   10. Report Page Layout
+   ------------------------------------------------------------ */
+.adminShell :global(.report-header) {
+    display: flex;
+    justify-content: space-between;
+}
+
+.adminShell :global(.report-header) p {
+    color: var(--color-primary);
+}
+
+.adminShell :global(.report-header) select {
+    align-self: flex-start;
+    padding: 0.5rem 2rem;
+    color: var(--color-primary);
+    border: 2px solid var(--color-primary);
+    border-radius: 0.5rem;
+    font-weight: 600;
+    font-weight: 0.9rem;
+    background: rgba(137, 206, 168, 0.15);
+}
+
+.adminShell :global(.report-payment) {
+    display: flex;
+    justify-content: space-between;
+    gap: 2rem;
+}
+
+.adminShell :global(.report-payment-card) {
+    box-shadow: var(--shadow-card-admin);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border-radius: 1rem;
+    padding: 0.5rem 1rem;
+}
+
+.adminShell :global(.report-payment-card-img) {
+    padding: 0.5rem;
+    background-color: rgba(137, 206, 168, 0.15);
+    border-radius: 1rem;
+}
+
+.adminShell :global(.report-payment-card-info) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.adminShell :global(.report-payment-card-info) p:first-of-type {
+    font-size: 0.9rem;
+}
+
+.adminShell :global(.report-payment-card-info) p:last-of-type {
+    font-size: 1.2rem;
+    font-family: var(--font-heading);
+    font-weight: 600;
+}
+
+.adminShell :global(.report-table) {
+    box-shadow: var(--shadow-card-admin);
+    padding: 1rem;
+    border-radius: 1rem;
+}
+
+.adminShell :global(.report-table) h2 {
+    font-family: var(--font-heading);
+    font-size: 1.2rem;
+}
+
+.adminShell :global(.report-table) table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.adminShell :global(.report-table) thead tr, .adminShell :global(.report-table) tbody tr {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr;
+    align-items: center;
+}
+
+.adminShell :global(.report-table) th, .adminShell :global(.report-table) td {
+    padding: 0.75rem 0.5rem;
+    text-align: left;
+}
+
+.adminShell :global(.report-table-heading) {
+    color: var(--color-primary);
+    border-bottom: 0.5px solid rgba(142, 142, 147, 1);
+}
+
+.adminShell :global(.report-table) tbody tr {
+    border-bottom: 0.5px solid rgba(142, 142, 147, 1);
+}
+
+.adminShell :global(.expected), .adminShell :global(.collected), .adminShell :global(.outstanding) {
+    font-size: 1.3rem;
+    font-family: var(--font-heading);
+    font-weight: 700;
+}
+
+.adminShell :global(.report-container-header) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.adminShell :global(.report-container-header) h2 {
+    font-family: var(--font-heading);
+    font-size: 1.3rem;
+}
+
+.adminShell :global(.report-container-header-download) {
+    background-color: var(--color-primary);
+    padding: 0.5rem 1.5rem;
+    border-radius: 0.5rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: white;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    text-decoration: none;
+}
+
+.adminShell :global(.report-main) {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+}
+
+.adminShell :global(.report-container) {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.adminShell :global(.report-list) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.adminShell :global(.report-card-name) {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.adminShell :global(.report-card-name) p:last-of-type {
+    color: var(--color-primary);
+    font-style: italic;
+    font-weight: 700;
+    font-size: 0.8rem;
+}
+
+.adminShell :global(.report-card-course) {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+/* ------------------------------------------------------------
+   11. Transaction Page Layout
+   ------------------------------------------------------------ */
+.adminShell :global(.transaction-main) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.adminShell :global(.transaction-section) {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+}
+
+.adminShell :global(.transaction-container) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.adminShell :global(.transaction-card-info) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.adminShell :global(.transfer-code) {
+    color: var(--color-primary);
+    font-weight: 700;
+    font-style: italic;
+    font-size: 0.8rem;
+}
+
+.adminShell :global(.transaction-amount-paid) {
+    display: flex;
+    gap: 1.25rem;
+    align-items: center;
+    font-family: var(--font-heading);
+}
+
+.adminShell :global(.transaction-amount-paid) p:first-child {
+    font-size: 2rem;
+    font-weight: 700;
+}
+
+.adminShell :global(.transaction-card-info-matric-no) {
+    font-style: italic;
+    font-weight: 700;
+    font-size: 0.8rem;
+}
+
+.adminShell :global(.transaction-date) {
+    font-size: 0.8rem;
+}
+
+.adminShell :global(.transaction-card-left) {
+    align-items: center;
+    gap: 3rem;
+    display: flex;
+}
+
+/* ------------------------------------------------------------
+   12. Reconciliation Page Layout
+   ------------------------------------------------------------ */
+.adminShell :global(.reconciliation-main) {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+}
+
+.adminShell :global(.reconciliation-container) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    width: 100%;
+    max-width: 100%;
+}
+
+@media (min-width: 769px) {
+    .adminShell :global(.reconciliation-container) {
+        align-items: flex-start;
+        width: fit-content;
+    }
+}
+
+/* ------------------------------------------------------------
+   13. Logout Page Layout
+   ------------------------------------------------------------ */
+.adminShell :global(.logout-card) h1 {
+    font-size: clamp(1.75rem, 3vw, 2.5rem);
+    font-family: var(--font-heading);
+}
+
+.adminShell :global(.logout-card) p {
+    font-size: 1.05rem;
+    color: var(--color-text-muted);
+    line-height: 1.6;
+}
+
+/* ------------------------------------------------------------
+   14. Admin Portal Responsive Breakpoints
+   ------------------------------------------------------------ */
+
+/* Tablet & Intermediate (769px - 1024px) — Row Layout (Sticky Sidebar beside Content) */
+@media (min-width: 769px) and (max-width: 1024px) {
+    .adminShell {
+        flex-direction: row;
+    }
+
+    .adminShell header {
+        width: 240px;
+        min-width: 240px;
+        flex-shrink: 0;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+    }
+
+    .adminShell nav {
+        padding: 1rem;
+        gap: 0.6rem;
+    }
+
+    .adminShell header :global(.nav-links) ul li a {
+        font-size: 0.82rem;
+        gap: 0.55rem;
+        padding: 0.2rem 0;
+    }
+
+    .adminShell header :global(.logo) {
+        font-size: 1.25rem;
+    }
+
+    .adminShell header :global(.logo) img {
+        height: 24px;
+        width: auto;
+    }
+
+    .adminShell main {
+        padding: 2.5rem 1.5rem;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .adminShell :global(.payment-method-collcetions) {
+        grid-template-columns: 1fr;
+    }
+
+    .adminShell :global(.payment-charts) {
+        flex-direction: column;
+    }
+
+    .adminShell :global(.collections), .adminShell :global(.department-breakdown) {
+        width: 100%;
+    }
+
+    .adminShell :global(.dashboard-info) {
+        --dashboard-info-gap: 1rem;
+        gap: var(--dashboard-info-gap);
+    }
+
+    .adminShell :global(.dashboard-info) :global(.dashboard-icon-card) {
+        flex: 1 1 calc((100% - var(--dashboard-info-gap)) / 2);
+        width: calc((100% - var(--dashboard-info-gap)) / 2);
+        max-width: calc((100% - var(--dashboard-info-gap)) / 2);
+        min-width: 0;
+    }
+
+    .adminShell :global(.security-card) {
+        padding: 1.25rem 1.5rem;
+        gap: 1.25rem;
+    }
+
+    .adminShell :global(.failed-login-info) img {
+        width: 58px;
+        height: auto;
+    }
+
+    .adminShell :global(.failed-login-text) h2 {
+        font-size: 1.85rem;
+    }
+
+    .adminShell :global(.failed-login-ip) {
+        gap: 1.15rem;
+        align-items: flex-end;
+        text-align: right;
+        margin-left: auto;
+    }
+
+    .adminShell :global(.failed-login-ip) p:first-of-type {
+        font-size: 1.25rem;
+    }
+
+    .adminShell :global(.failed-login-ip) p:last-of-type {
+        font-size: 0.95rem;
+    }
+}
+
+/* Mobile (<= 768px) — Column Layout with Landing-Style Navigation Overlay */
+@media (max-width: 768px) {
+    .adminShell :global(.settings-main) {
+        padding: 1.25rem 1rem 2.5rem;
+        gap: 1.25rem;
+    }
+
+    .adminShell :global(.two-fa-set-up) {
+        width: 100%;
+        min-height: 48px;
+        box-sizing: border-box;
+        align-self: stretch;
+        text-align: center;
+    }
+
+    .adminShell :global(.profile-edit-request-container) {
+        gap: 1rem;
+    }
+
+    .adminShell :global(.profile-edit-request-container) h2 {
+        font-size: 1.5rem;
+    }
+
+    .adminShell :global(.profile-edit-request-card) {
+        gap: 1.25rem;
+        padding: 1rem;
+    }
+
+    .adminShell :global(.profile-edit-request-card-top) {
+        align-items: flex-start;
+        gap: 0.75rem;
+    }
+
+    .adminShell :global(.profile-edit-request-name) {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+    }
+
+    .adminShell :global(.profile-edit-request-card-date) {
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .adminShell :global(.profile-edit-request-card-bottom) {
+        align-items: flex-end;
+        gap: 0.75rem;
+    }
+
+    .adminShell :global(.profile-edit-request-change) {
+        min-width: 0;
+        flex: 1;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .adminShell :global(.profile-edit-request-change) > div {
+        display: flex;
+        align-items: center;
+    }
+
+    .adminShell :global(.profile-edit-view-receipt) {
+        flex: 0 0 auto;
+        padding: 0.75rem 0.85rem;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .adminShell :global(.import-main) {
+        padding: 1.25rem 1rem 2.5rem;
+        gap: 1.25rem;
+    }
+
+    .adminShell :global(.back-to-admin-student) {
+        align-items: center;
+        margin-bottom: 0;
+    }
+
+    .adminShell :global(.import-container) {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        padding: 1rem;
+        box-sizing: border-box;
+    }
+
+    .adminShell :global(.import-container) > div:last-child {
+        display: none;
+    }
+
+    .adminShell :global(.import-container-left) {
+        width: 100%;
+        gap: 1rem;
+    }
+
+    .adminShell :global(.import-container) h1 {
+        font-size: 1.5rem;
+    }
+
+    .adminShell :global(.import-container) p {
+        line-height: 1.5;
+    }
+
+    .adminShell :global(.import-upload-container) {
+        width: 100%;
+        min-height: 180px;
+        justify-content: center;
+        box-sizing: border-box;
+        padding: 1.5rem 1rem;
+    }
+
+    .adminShell {
+        flex-direction: column;
+    }
+
+    .adminShell :global(.report-main), .adminShell :global(.bank-payments-main) {
+        padding: 1.5rem 1rem 3rem;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .adminShell :global(.report-header) {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .adminShell :global(.report-header) select {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .adminShell :global(.report-payment) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+        width: 100%;
+    }
+
+    .adminShell :global(.report-payment-card) {
+        min-width: 0;
+        padding: 0.85rem;
+        gap: 0.75rem;
+    }
+
+    .adminShell :global(.report-payment-card-info) p:first-of-type {
+        font-size: 0.78rem;
+        line-height: 1.2;
+    }
+
+    .adminShell :global(.report-payment-card-info) p:last-of-type {
+        font-size: 1.15rem;
+    }
+
+    .adminShell :global(.report-table) {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .adminShell :global(.report-table) table {
+        min-width: 620px;
+    }
+
+    .adminShell :global(.report-container-header) {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .adminShell :global(.report-card) {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .adminShell :global(.report-card-name), .adminShell :global(.report-card-course) {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+    }
+
+    .adminShell :global(.bank-payment-status) {
+        align-items: stretch;
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .adminShell :global(.bank-payment-status) > div, .adminShell :global(.bank-payment-status-select), .adminShell :global(.bank-payment-status-select) select {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .adminShell :global(.bank-payment-student-status) {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 1rem;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .adminShell :global(.bank-payment-student-status-left), .adminShell :global(.bank-payment-student-status-right), .adminShell :global(.bank-payment-student-status-right-right) {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .adminShell :global(.bank-payment-student-status-left) {
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    .adminShell :global(.bank-payment-student-status-left-left) {
+        gap: 0.75rem;
+    }
+
+    .adminShell :global(.bank-payment-student-status-right) {
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    .adminShell :global(.bank-payment-student-status-right-right) {
+        align-items: flex-end;
+        gap: 0.75rem;
+    }
+
+    .adminShell :global(.bank-payment-student-status-btns) {
+        width: 100%;
+    }
+
+    .adminShell :global(.bank-payment-student-status-btns) button {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .adminShell :global(.payment-method-collections) {
+        display: contents;
+        width: 100%;
+    }
+
+    .adminShell :global(.payment-method-collections) :global(.payment-methods) {
+        order: 1;
+    }
+
+    .adminShell :global(.payment-method-collections) :global(.collections) {
+        order: 3;
+    }
+
+    .adminShell :global(.department-breakdown) {
+        order: 2;
+    }
+
+    .adminShell header :global(.desktop-admin-log-out) {
+        display: none;
+    }
+
+    .adminShell :global(.mobile-admin-log-out) {
+        display: list-item;
+    }
+
+    .adminShell header :global(.desktop-verify-receipt) {
+        display: none !important;
+    }
+
+    .adminShell header :global(.mobile-verify-receipt) {
+        display: block;
+    }
+
+    /* Top Bar: Light background rgba(248, 255, 251, 1), containing ONLY Logo and Hamburger */
+    .adminShell header {
+        position: sticky;
+        top: 0;
+        width: 100%;
+        min-width: 100%;
+        height: auto;
+        min-height: unset;
+        z-index: 1045;
+        background: rgba(248, 255, 251, 1);
+        border-bottom: 1px solid rgba(12, 58, 27, 0.08);
+        box-shadow: 0 2px 8px rgba(12, 58, 27, 0.06);
+        overflow: visible;
+    }
+
+    .adminShell header nav {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.85rem 1.25rem;
+        gap: 0;
+        min-height: unset;
+        position: relative;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .adminShell header :global(.nav-brand) {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+    }
+
+    .adminShell header :global(.logo) {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        text-decoration: none;
+        font-family: var(--font-heading);
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: rgba(12, 58, 27, 1);
+    }
+
+    .adminShell header :global(.logo) p {
+        color: rgba(12, 58, 27, 1);
+        margin: 0;
+    }
+
+    .adminShell header :global(.logo) img {
+        height: 24px;
+        width: auto;
+    }
+
+    .adminShell :global(.mobile-menu-btn) {
+        display: flex;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 5px;
+        border-radius: var(--radius-sm);
+        transition: background 0.2s ease;
+        z-index: 1050;
+    }
+
+    .adminShell :global(.mobile-menu-btn):hover {
+        background: rgba(12, 58, 27, 0.06);
+    }
+
+    .adminShell :global(.mobile-menu-btn):focus-visible {
+        outline: 2px solid rgba(12, 58, 27, 0.4);
+        outline-offset: 2px;
+    }
+
+    .adminShell :global(.mobile-menu-btn) :global(.hamburger-line) {
+        display: block;
+        width: 22px;
+        height: 2.5px;
+        border-radius: 2px;
+        background-color: rgba(12, 58, 27, 1);
+        transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    /* Hide outside hamburger button when mobile overlay is open or closing */
+    .adminShell header:global(.nav-open) :global(.nav-brand) :global(.mobile-menu-btn), .adminShell header:global(.nav-closing) :global(.nav-brand) :global(.mobile-menu-btn) {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    /* Backdrop overlay when mobile menu is open */
+    .adminShell header:global(.nav-open)::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        z-index: 1040;
+        animation: adminBackdropFadeIn 0.2s ease forwards;
+    }
+
+    /* Backdrop overlay when mobile menu is closing */
+    .adminShell header:global(.nav-closing)::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        z-index: 1040;
+        animation: adminBackdropFadeOut 0.2s ease forwards;
+    }
+
+    /* Mobile Navigation Overlay — Full Screen */
+    .adminShell header :global(.nav-links) {
+        display: none;
+        position: fixed;
+        inset: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: 100vw;
+        min-width: 0;
+        max-width: none;
+        height: 100vh;
+        height: 100dvh;
+        max-height: none;
+        background: rgba(12, 58, 27, 1);
+        border-radius: 0;
+        border-right: none;
+        border-top: none;
+        padding: 1.25rem;
+        margin-top: 0;
+        gap: 0;
+        z-index: 1050;
+        box-sizing: border-box;
+        box-shadow: -8px 12px 32px rgba(0, 0, 0, 0.45);
+        overflow-y: auto;
+        overflow-x: hidden;
+        transform: none;
+    }
+
+    /* Opening and closing animations matching landing page mobile navigation */
+    .adminShell header:global(.nav-open) :global(.nav-links) {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        animation: adminNavSlideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .adminShell header:global(.nav-closing) :global(.nav-links) {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        animation: adminNavSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Mobile Close (X) Header inside Overlay */
+    .adminShell header :global(.mobile-nav-header) {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+        padding: 0;
+        margin-bottom: 0.75rem;
+        flex-shrink: 0;
+    }
+
+    .adminShell header :global(.mobile-nav-logo-link) {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        color: var(--color-white);
+        text-decoration: none;
+    }
+
+    .adminShell header :global(.mobile-nav-logo-link) :global(.logos) {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .adminShell header :global(.mobile-nav-logo-link) :global(.logos) img {
+        width: 30px;
+        height: 30px;
+    }
+
+    .adminShell header :global(.mobile-nav-logo-link) p {
+        margin: 0;
+        font-family: var(--font-heading);
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--color-white);
+    }
+
+    .adminShell header :global(.mobile-close-btn) {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        background: transparent;
+        border: none;
+        border-radius: 50%;
+        cursor: pointer;
+        padding: 0;
+        color: var(--color-white);
+        transition: background 0.2s ease, transform 0.15s ease, color 0.2s ease;
+    }
+
+    .adminShell header :global(.mobile-close-btn):hover {
+        background: rgba(255, 255, 255, 0.12);
+        color: var(--color-primary-light);
+    }
+
+    .adminShell header :global(.mobile-close-btn):active {
+        background: rgba(255, 255, 255, 0.2);
+        transform: scale(0.92);
+    }
+
+    .adminShell header :global(.mobile-close-btn) svg {
+        display: block;
+        color: inherit;
+        stroke: currentColor;
+    }
+
+    .adminShell header :global(.nav-links) ul {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        flex: 1;
+        gap: 0.5rem;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        width: 100%;
+    }
+
+    .adminShell header :global(.nav-links) ul li {
+        width: 100%;
+        list-style: none;
+    }
+
+    .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link) {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        padding: 0.6rem 0.85rem;
+        border-radius: 1.25rem;
+        color: rgba(255, 255, 255, 0.85);
+        text-decoration: none;
+        font-family: var(--font-body);
+        font-size: 0.95rem;
+        font-weight: 500;
+        background: transparent;
+        transition: color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+        white-space: nowrap;
+    }
+
+    .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link) p {
+        color: inherit;
+        margin: 0;
+        font-size: inherit;
+        font-weight: inherit;
+    }
+
+    .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link) img {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+        transition: filter 0.15s ease;
+    }
+
+    /* Hover and active states: rgba(137, 206, 168, 1), no background */
+    .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link):hover, .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link):global(.active) {
+        color: rgba(137, 206, 168, 1);
+        background: transparent;
+    }
+
+    .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link):hover p, .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link):global(.active) p {
+        color: rgba(137, 206, 168, 1);
+    }
+
+    .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link):hover img, .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link):global(.active) img {
+        filter: var(--filter-primary-light);
+    }
+
+    /* Verify A Receipt Button */
+    .adminShell header :global(.verify-receipt) {
+        display: block;
+        margin-top: 0.75rem;
+        padding: 0.7rem 1rem;
+        background: var(--color-white);
+        color: rgba(12, 58, 27, 1);
+        font-family: var(--font-body);
+        font-weight: 600;
+        font-size: 0.95rem;
+        text-align: center;
+        border-radius: 2rem;
+        text-decoration: none;
+        width: 100%;
+        box-sizing: border-box;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .adminShell header :global(.verify-receipt):hover {
+        background: rgba(248, 255, 251, 1);
+        transform: scale(0.99);
+    }
+
+    .adminShell header :global(.mobile-admin-footer) {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        width: 100%;
+        flex-shrink: 0;
+        padding-top: 0.75rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .adminShell header :global(.mobile-admin-account) {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex: 1;
+        min-width: 0;
+        color: var(--color-white);
+        text-decoration: none;
+    }
+
+    .adminShell header :global(.mobile-admin-account) img {
+        width: 22px;
+        height: 22px;
+        flex-shrink: 0;
+        filter: var(--filter-primary-light);
+    }
+
+    .adminShell header :global(.mobile-admin-info) {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .adminShell header :global(.mobile-admin-info) p {
+        margin: 0;
+        line-height: 1.25;
+    }
+
+    .adminShell header :global(.mobile-admin-info) p:first-child {
+        max-width: 150px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+
+    .adminShell header :global(.mobile-admin-info) p:last-child {
+        color: var(--color-primary-light);
+        font-size: 0.72rem;
+    }
+
+    .adminShell header :global(.mobile-admin-footer) :global(.mobile-verify-receipt) {
+        width: auto;
+        margin: 0;
+        padding: 0.65rem 0.75rem;
+        white-space: nowrap;
+        font-size: 0.78rem;
+    }
+
+    /* Scrollbar for mobile navigation overlay */
+    .adminShell header :global(.nav-links)::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .adminShell header :global(.nav-links)::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .adminShell header :global(.nav-links)::-webkit-scrollbar-thumb {
+        background: rgba(137, 206, 168, 0.35);
+        border-radius: 4px;
+    }
+
+    .adminShell header :global(.nav-links)::-webkit-scrollbar-thumb:hover {
+        background: rgba(137, 206, 168, 0.6);
+    }
+
+    .adminShell main {
+        padding: 1.5rem 1rem 3rem;
+        width: 100%;
+    }
+
+    .adminShell :global(.payment-method-collcetions) {
+        grid-template-columns: 1fr;
+    }
+
+    .adminShell :global(.payment-methods) {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .adminShell :global(.payment-methods) > div:last-child, .adminShell :global(.collections) > div, .adminShell :global(.department-breakdown) > div {
+        width: 100%;
+    }
+
+    .adminShell :global(.payment-methods) img, .adminShell :global(.collections) img, .adminShell :global(.department-breakdown) img {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        object-fit: contain;
+    }
+
+    .adminShell :global(.page-header) h1 {
+        font-size: 2rem;
+    }
+
+    .adminShell :global(.page-header) p {
+        font-size: 1rem;
+    }
+
+    .adminShell :global(.payment-charts) {
+        flex-direction: column;
+    }
+
+    .adminShell :global(.department-breakdown) {
+        order: 2;
+    }
+
+    .adminShell :global(.collections) {
+        order: 3;
+    }
+
+    .adminShell :global(.collections), .adminShell :global(.department-breakdown) {
+        width: 100%;
+    }
+
+    .adminShell :global(.dashboard-info) {
+        --dashboard-info-gap: 0.85rem;
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: var(--dashboard-info-gap);
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .adminShell :global(.dashboard-info) :global(.dashboard-icon-card) {
+        flex: 1 1 calc((100% - var(--dashboard-info-gap)) / 2);
+        width: calc((100% - var(--dashboard-info-gap)) / 2);
+        max-width: calc((100% - var(--dashboard-info-gap)) / 2);
+        min-width: 0;
+        padding: 1rem 0.8rem;
+        gap: 0.75rem;
+        box-sizing: border-box;
+    }
+
+    .adminShell :global(.dashboard-icon-card) img, .adminShell :global(.dashboard-icon-card) svg {
+        width: 2.5rem;
+        height: 2.5rem;
+        padding: 0.55rem;
+        flex-shrink: 0;
+    }
+
+    .adminShell :global(.dashboard-icon-card-payment) {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .adminShell :global(.dashboard-icon-card-payment) p:first-of-type {
+        font-size: 0.82rem;
+        line-height: 1.2;
+    }
+
+    .adminShell :global(.dashboard-icon-card-payment) p:last-of-type {
+        font-size: 1.2rem;
+    }
+
+    .adminShell :global(.student-name), .adminShell :global(.student-department) {
+        gap: 0.5rem;
+    }
+
+    .adminShell :global(.student-name) p, .adminShell :global(.student-department) p:first-of-type {
+        font-size: 1rem;
+    }
+
+    /* ------------------------------------------------------------
+       Transaction Card Mobile 2-Column Split Layout
+       Left side:
+         - Name
+         - Under name: Amount and Status on the same line
+         - Under that: Date
+       Right side:
+         - Matric Number
+         - Under that: Transfer Mode
+         - Under that: Transaction Code
+       ------------------------------------------------------------ */
+    .adminShell :global(.transaction-card) {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        row-gap: 0.85rem;
+        column-gap: 1rem;
+        padding: 1.25rem 1rem;
+        align-items: center;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .adminShell :global(.transaction-card-left), .adminShell :global(.transaction-card-left) :global(.transaction-card-info), .adminShell :global(.transaction-card) > :global(.transaction-card-info) {
+        display: contents;
+    }
+
+    /* Left Side Items */
+    .adminShell :global(.transaction-card-info-name) {
+        grid-column: 1;
+        grid-row: 1;
+        justify-self: start;
+        text-align: left;
+        font-size: 1.15rem;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .adminShell :global(.transaction-amount-paid) {
+        grid-column: 1;
+        grid-row: 2;
+        justify-self: start;
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        margin: 0;
+    }
+
+    .adminShell :global(.transaction-amount-paid) p:first-child {
+        font-size: clamp(1.4rem, 4.5vw, 1.85rem);
+        font-weight: 700;
+        line-height: 1;
+        margin: 0;
+    }
+
+    .adminShell :global(.transaction-amount-paid) p:last-child {
+        padding: 0.2rem 0.85rem;
+        font-size: 0.75rem;
+        margin: 0;
+    }
+
+    .adminShell :global(.transaction-date) {
+        grid-column: 1;
+        grid-row: 3;
+        justify-self: start;
+        text-align: left;
+        font-size: 0.95rem;
+        color: var(--color-text-muted);
+        margin: 0;
+    }
+
+    /* Right Side Items */
+    .adminShell :global(.transaction-card-info-matric-no) {
+        grid-column: 2;
+        grid-row: 1;
+        justify-self: end;
+        text-align: right;
+        font-size: 1rem;
+        font-style: italic;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    .adminShell :global(.transfer-mode) {
+        grid-column: 2;
+        grid-row: 2;
+        justify-self: end;
+        text-align: right;
+        font-size: 1.05rem;
+        font-weight: 500;
+        margin: 0;
+    }
+
+    .adminShell :global(.transfer-code) {
+        grid-column: 2;
+        grid-row: 3;
+        justify-self: end;
+        text-align: right;
+        font-size: 0.9rem;
+        font-weight: 700;
+        font-style: italic;
+        color: var(--color-primary);
+        margin: 0;
+    }
+
+    /* ------------------------------------------------------------
+       Reconciliation Mobile Layout (<= 768px): Stretch to the End
+       ------------------------------------------------------------ */
+    .adminShell :global(.reconciliation-container) {
+        width: 100%;
+        max-width: 100%;
+        align-items: stretch;
+    }
+
+    .adminShell :global(.reconciliation-dates) {
+        width: 100%;
+    }
+
+    .adminShell :global(.reconciliation-start-date), .adminShell :global(.reconciliation-end-date) {
+        width: 100%;
+        align-items: stretch;
+    }
+
+    .adminShell :global(.date-input-wrapper) {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .adminShell :global(.date-input-wrapper) input[type="date"], .adminShell :global(.reconciliation-start-date) input, .adminShell :global(.reconciliation-end-date) input {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .adminShell :global(.reconciliation-container) button {
+        width: 100%;
+        max-width: 100%;
+        align-self: stretch;
+        padding: 0.85rem 1.5rem;
+        box-sizing: border-box;
+    }
+
+    /* ------------------------------------------------------------
+       Security Card Mobile Responsive Layout (<= 768px)
+       failed-login-ip anchored to the right, fully readable
+       ------------------------------------------------------------ */
+    .adminShell :global(.security-card) {
+        display: flex;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: flex-start;
+        padding: 1.25rem 1rem;
+        gap: 1rem;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .adminShell :global(.failed-login-info) {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .adminShell :global(.failed-login-info) > div:first-child img, .adminShell :global(.failed-login-info) img {
+        width: 38px;
+        height: auto;
+        flex-shrink: 0;
+    }
+
+    .adminShell :global(.failed-login-text) {
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+        min-width: 0;
+        flex: 1;
+    }
+
+    .adminShell :global(.failed-login-text) h2 {
+        font-size: 1.2rem;
+        line-height: 1.2;
+        margin: 0;
+        word-break: break-word;
+    }
+
+    .adminShell :global(.failed-login-text-mark-as-read) {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+    }
+
+    .adminShell :global(.failed-login-text-mark-as-read) button {
+        padding: 0.35rem 0.75rem;
+        font-size: 0.8rem;
+        white-space: nowrap;
+    }
+
+    .adminShell :global(.failed-login-text-mark-as-read) p {
+        padding: 0.25rem 0.75rem;
+        font-size: 0.78rem;
+        white-space: nowrap;
+    }
+
+    .adminShell :global(.failed-login-ip) {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        text-align: right;
+        flex-shrink: 0;
+        gap: 0.35rem;
+        margin-left: auto;
+    }
+
+    .adminShell :global(.failed-login-ip) p:first-of-type {
+        font-size: 1.05rem;
+        font-weight: 700;
+        margin: 0;
+        white-space: nowrap;
+        color: var(--color-black);
+    }
+
+    .adminShell :global(.failed-login-ip) p:last-of-type {
+        font-size: 0.82rem;
+        color: var(--color-primary);
+        font-style: italic;
+        font-weight: 700;
+        margin: 0;
+        line-height: 1.3;
+        white-space: nowrap;
+    }
+}
+
+/* Compact Mobile (<= 480px) — 2 Equal Cards Per Row */
+@media (max-width: 480px) {
+    .adminShell :global(.dashboard-info) {
+        --dashboard-info-gap: 0.65rem;
+        gap: var(--dashboard-info-gap);
+    }
+
+    .adminShell :global(.dashboard-info) :global(.dashboard-icon-card) {
+        flex: 1 1 calc((100% - var(--dashboard-info-gap)) / 2);
+        width: calc((100% - var(--dashboard-info-gap)) / 2);
+        max-width: calc((100% - var(--dashboard-info-gap)) / 2);
+        min-width: 0;
+        padding: 0.75rem 0.6rem;
+        gap: 0.55rem;
+    }
+
+    .adminShell :global(.dashboard-icon-card) img, .adminShell :global(.dashboard-icon-card) svg {
+        width: 2.25rem;
+        height: 2.25rem;
+        padding: 0.45rem;
+        border-radius: 0.85rem;
+    }
+
+    .adminShell :global(.dashboard-icon-card-payment) p:first-of-type {
+        font-size: 0.76rem;
+        line-height: 1.2;
+    }
+
+    .adminShell :global(.dashboard-icon-card-payment) p:last-of-type {
+        font-size: 1.12rem;
+    }
+
+    .adminShell :global(.dues-and-session-card-header) h2 {
+        font-size: 1.5rem;
+    }
+
+    .adminShell :global(.dues-and-session-card-header) p {
+        font-size: 0.9rem;
+    }
+
+    .adminShell :global(.academic-sessions-date-left), .adminShell :global(.dues-left) {
+        gap: 0.5rem;
+    }
+
+    .adminShell :global(.academic-sessions-date-left) img, .adminShell :global(.dues-left) img {
+        width: 2rem;
+    }
+
+    .adminShell :global(.academic-sessions-date-left) p, .adminShell :global(.dues-left) p, .adminShell :global(.dues-amount) {
+        font-size: 1rem;
+    }
+
+    .adminShell :global(.make-current), .adminShell :global(.current) {
+        font-size: 0.7rem;
+        padding: 0.3rem 1.5rem;
+    }
+
+    .adminShell :global(.dues-and-session-card-header-top) {
+        gap: 0.75rem;
+        align-items: center;
+    }
+
+    .adminShell :global(.dues-and-session-card-header-top) button {
+        font-size: 0.75rem;
+        padding: 0.35rem 0.9rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .adminShell :global(.transaction-card) {
+        padding: 1rem 0.85rem;
+        row-gap: 0.65rem;
+        column-gap: 0.75rem;
+    }
+
+    .adminShell :global(.transaction-card-info-name) {
+        font-size: 1rem;
+    }
+
+    .adminShell :global(.transaction-amount-paid) {
+        gap: 0.5rem;
+    }
+
+    .adminShell :global(.transaction-amount-paid) p:first-child {
+        font-size: 1.45rem;
+    }
+
+    .adminShell :global(.transaction-amount-paid) p:last-child {
+        padding: 0.15rem 0.65rem;
+        font-size: 0.7rem;
+    }
+
+    .adminShell :global(.transaction-date) {
+        font-size: 0.82rem;
+    }
+
+    .adminShell :global(.transaction-card-info-matric-no) {
+        font-size: 0.88rem;
+    }
+
+    .adminShell :global(.transfer-mode) {
+        font-size: 0.9rem;
+    }
+
+    .adminShell :global(.transfer-code) {
+        font-size: 0.8rem;
+    }
+
+    /* Security Card Compact Mobile (<= 480px) */
+    .adminShell :global(.security-card) {
+        padding: 1rem 0.75rem;
+        gap: 0.75rem;
+    }
+
+    .adminShell :global(.failed-login-info) {
+        gap: 0.6rem;
+    }
+
+    .adminShell :global(.failed-login-info) > div:first-child img, .adminShell :global(.failed-login-info) img {
+        width: 32px;
+    }
+
+    .adminShell :global(.failed-login-text) {
+        gap: 0.35rem;
+    }
+
+    .adminShell :global(.failed-login-text) h2 {
+        font-size: 1.05rem;
+    }
+
+    .adminShell :global(.failed-login-text-mark-as-read) {
+        gap: 0.35rem;
+    }
+
+    .adminShell :global(.failed-login-text-mark-as-read) button {
+        padding: 0.3rem 0.6rem;
+        font-size: 0.75rem;
+    }
+
+    .adminShell :global(.failed-login-text-mark-as-read) p {
+        padding: 0.2rem 0.6rem;
+        font-size: 0.72rem;
+    }
+
+    .adminShell :global(.failed-login-ip) {
+        gap: 0.3rem;
+        align-items: flex-end;
+        text-align: right;
+        margin-left: auto;
+    }
+
+    .adminShell :global(.failed-login-ip) p:first-of-type {
+        font-size: 0.95rem;
+        font-weight: 700;
+    }
+
+    .adminShell :global(.failed-login-ip) p:last-of-type {
+        font-size: 0.75rem;
+        white-space: nowrap;
+    }
+}
+
+/* Very Small Mobile (around 320px) — Guaranteed 2 Equal Cards Per Row & Wrap Resilience */
+@media (max-width: 360px) {
+    .adminShell :global(.report-payment) {
+        grid-template-columns: 1fr;
+    }
+
+    .adminShell :global(.bank-payment-student-status-left), .adminShell :global(.bank-payment-student-status-right) {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .adminShell :global(.bank-payment-student-status-right-right), .adminShell :global(.bank-payment-student-status-btns) {
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .adminShell main {
+        padding: 1.25rem var(--space-2) 2.5rem;
+    }
+
+    .adminShell :global(.dashboard-info) {
+        --dashboard-info-gap: var(--space-2);
+        gap: var(--dashboard-info-gap);
+    }
+
+    .adminShell :global(.dashboard-info) :global(.dashboard-icon-card) {
+        flex: 1 1 calc((100% - var(--dashboard-info-gap)) / 2);
+        width: calc((100% - var(--dashboard-info-gap)) / 2);
+        max-width: calc((100% - var(--dashboard-info-gap)) / 2);
+        min-width: 0;
+        padding: 0.65rem 0.45rem;
+        gap: 0.45rem;
+    }
+
+    .adminShell :global(.dashboard-icon-card) img, .adminShell :global(.dashboard-icon-card) svg {
+        width: 2rem;
+        height: 2rem;
+        padding: 0.4rem;
+        border-radius: 0.7rem;
+    }
+
+    .adminShell :global(.dashboard-icon-card-payment) p:first-of-type {
+        font-size: 0.7rem;
+        line-height: 1.15;
+    }
+
+    .adminShell :global(.dashboard-icon-card-payment) p:last-of-type {
+        font-size: 1.02rem;
+    }
+
+    .adminShell :global(.registered-students-card) {
+        flex-wrap: wrap;
+        gap: var(--space-2);
+    }
+
+    .adminShell :global(.student-name), .adminShell :global(.student-department) {
+        gap: var(--space-2);
+    }
+
+    .adminShell :global(.student-status) p:first-of-type {
+        font-size: 1.75rem;
+    }
+
+    .adminShell :global(.student-name) p, .adminShell :global(.student-department) p:first-of-type {
+        font-size: var(--font-size-ui-base);
+    }
+
+    .adminShell :global(.academic-sessions-date), .adminShell :global(.dues-date) {
+        flex-wrap: wrap;
+        gap: var(--space-2);
+    }
+
+    .adminShell :global(.academic-sessions-date-left), .adminShell :global(.dues-left) {
+        gap: var(--space-2);
+    }
+
+    .adminShell :global(.academic-sessions-date-left) p, .adminShell :global(.dues-left) p, .adminShell :global(.dues-amount) {
+        font-size: var(--font-size-ui-base);
+    }
+
+    .adminShell :global(.make-current), .adminShell :global(.current) {
+        font-size: var(--font-size-caption);
+        padding: 0.25rem var(--space-3);
+    }
+
+    .adminShell :global(.audit-logs-container) {
+        grid-template-columns: 1fr;
+        gap: var(--space-3);
+    }
+
+    .adminShell :global(.transaction-card) {
+        padding: 0.85rem 0.65rem;
+        row-gap: 0.55rem;
+        column-gap: 0.5rem;
+    }
+
+    .adminShell :global(.transaction-card-info-name) {
+        font-size: 0.92rem;
+    }
+
+    .adminShell :global(.transaction-amount-paid) p:first-child {
+        font-size: 1.25rem;
+    }
+
+    .adminShell :global(.transaction-amount-paid) p:last-child {
+        padding: 0.12rem 0.5rem;
+        font-size: 0.65rem;
+    }
+
+    .adminShell :global(.transaction-date) {
+        font-size: 0.75rem;
+    }
+
+    .adminShell :global(.transaction-card-info-matric-no) {
+        font-size: 0.8rem;
+    }
+
+    .adminShell :global(.transfer-mode) {
+        font-size: 0.82rem;
+    }
+
+    .adminShell :global(.transfer-code) {
+        font-size: 0.75rem;
+    }
+
+    .adminShell :global(.security-card) {
+        padding: 0.85rem 0.55rem;
+        gap: 0.5rem;
+    }
+
+    .adminShell :global(.failed-login-info) {
+        gap: 0.45rem;
+    }
+
+    .adminShell :global(.failed-login-info) > div:first-child img, .adminShell :global(.failed-login-info) img {
+        width: 26px;
+    }
+
+    .adminShell :global(.failed-login-text) {
+        gap: 0.25rem;
+    }
+
+    .adminShell :global(.failed-login-text) h2 {
+        font-size: 0.92rem;
+    }
+
+    .adminShell :global(.failed-login-text-mark-as-read) {
+        gap: 0.25rem;
+    }
+
+    .adminShell :global(.failed-login-text-mark-as-read) button {
+        padding: 0.25rem 0.45rem;
+        font-size: 0.68rem;
+    }
+
+    .adminShell :global(.failed-login-text-mark-as-read) p {
+        padding: 0.16rem 0.45rem;
+        font-size: 0.65rem;
+    }
+
+    .adminShell :global(.failed-login-ip) {
+        gap: 0.2rem;
+        align-items: flex-end;
+        text-align: right;
+        margin-left: auto;
+    }
+
+    .adminShell :global(.failed-login-ip) p:first-of-type {
+        font-size: 0.85rem;
+        font-weight: 700;
+    }
+
+    .adminShell :global(.failed-login-ip) p:last-of-type {
+        font-size: 0.68rem;
+        line-height: 1.25;
+    }
+}
+
+@media (max-width: 768px) {
+    .adminShell main > :global(.report-main) {
+        padding: .25rem .5rem 0;
+    }
+    .adminShell main > :global(.bank-payments-main) {
+        padding: 0;
+    }
+}
+
+@media (max-width: 360px) {
+    .adminShell :global(header .logo img) {
+        width: 1.5rem;
+        height: 1.5rem;
+    }
+    .adminShell :global(.report-payment-card-img) {
+        width: 1rem;
+        height: 1rem;
+        padding: 0;
+        border-radius: 50%;
+    }
+    .adminShell :global(.report-payment-card-img img) {
+        display: none;
+    }
+    .adminShell :global(.report-container-header-download) {
+        min-height: 1.875rem;
+        padding: .35rem 1rem;
+        gap: 0;
+    }
+    .adminShell :global(.report-container-header-download img) {
+        display: none;
+    }
+}
+
+@media (min-width: 361px) and (max-width: 768px) {
+    .adminShell :global(header .logo img) {
+        width: 2rem;
+        height: 2rem;
+    }
+}
+
+@keyframes adminBackdropFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes adminBackdropFadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+@keyframes adminNavSlideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes adminNavSlideUp {
+    from {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+}
+
+.adminShell { min-height:100vh; display:flex; width:100%; }
+.adminShell :global(header .logo img) { width:2.5rem; height:2.5rem; object-fit:contain; }
+.adminShell :global(header .logo) { color:#fff; text-decoration:none; gap:.5rem; }
+.adminShell :global(header .logo p) { margin:0; color:#fff; white-space:nowrap; }
+.adminShell :global(header .nav-links a:not(.verify-receipt)) { color:rgba(255,255,255,.85); text-decoration:none; }
+.adminShell :global(header .nav-links a:not(.verify-receipt):hover) { color:#89cea8; }
+.adminShell :global(header .nav-links ul) { gap:.75rem; }
+
+@media (max-width: 768px) {
+    .adminShell :global(header .logo img) { width: 2rem; height: 2rem; }
+    .adminShell main > :global(.bank-payments-main) { padding: 0; }
+}
+@media (max-width: 360px) {
+    .adminShell :global(header .logo img) { width: 1.5rem; height: 1.5rem; }
+}
+
+/* ------------------------------------------------------------
+   Polish: settings cards, reconciliation, resource toolbars
+   ------------------------------------------------------------ */
+.adminShell :global(.settings-main) {
+    gap: 1.5rem;
+}
+
+.adminShell :global(.settings-grid) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+
+.adminShell :global(.settings-card) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.35rem 1.5rem;
+    background: #fff;
+    border: 1px solid #e3ebe5;
+    border-radius: 1rem;
+    box-shadow: var(--shadow-card-admin);
+}
+
+.adminShell :global(.settings-card-head) h2 {
+    font: 600 1.15rem var(--font-heading);
+    color: #14311f;
+}
+
+.adminShell :global(.settings-card-head) p {
+    margin-top: 0.2rem;
+    font-size: 0.8rem;
+    color: #6b776f;
+}
+
+.adminShell :global(.settings-card) :global(.ui-form) {
+    margin: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    gap: 0.75rem;
+}
+
+.adminShell :global(.settings-current) {
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #e3ebe5;
+    border-radius: 0.6rem;
+    background: #f4faf6;
+    font-size: 0.82rem;
+    color: #4f6157;
+    word-break: break-word;
+}
+
+.adminShell :global(.settings-current) strong {
+    color: #14311f;
+}
+
+.adminShell :global(.settings-muted) {
+    font-size: 0.8rem;
+    color: #6b776f;
+}
+
+.adminShell :global(.settings-forms) {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.adminShell :global(.settings-list) {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+}
+
+.adminShell :global(.settings-list) div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid #eef2ef;
+}
+
+.adminShell :global(.settings-list) dt {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #6b776f;
+}
+
+.adminShell :global(.settings-list) dd {
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #14311f;
+    text-align: right;
+    word-break: break-word;
+}
+
+.adminShell :global(.settings-card) :global(.two-fa-set-up) {
+    align-self: flex-start;
+    min-height: 2.6rem;
+    padding: 0.5rem 1.1rem;
+    font-size: 0.8rem;
+}
+
+/* Reconciliation */
+.adminShell :global(.reconciliation-container) {
+    gap: 1.25rem;
+    width: 100%;
+    max-width: 100%;
+    align-items: stretch;
+}
+
+.adminShell :global(.reconciliation-form) {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    width: min(58rem, 100%);
+    padding: 1.5rem 1.75rem;
+    background: #fff;
+    border: 1px solid #e3ebe5;
+    border-radius: 1rem;
+    box-shadow: var(--shadow-card-admin);
+}
+
+.adminShell :global(.reconciliation-dates) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    width: 100%;
+}
+
+.adminShell :global(.reconciliation-field) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #4f6157;
+}
+
+.adminShell :global(.reconciliation-field) input {
+    min-height: 3rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--color-primary);
+    border-radius: 0.6rem;
+    background: var(--color-primary-light-subtle);
+    font: inherit;
+    color: #111;
+}
+
+.adminShell :global(.reconciliation-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+}
+
+.adminShell :global(.reconciliation-actions) button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.9rem;
+    padding: 0.65rem 1.5rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--color-primary);
+    color: #fff;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.adminShell :global(.reconciliation-actions) p {
+    max-width: 32rem;
+    font-size: 0.78rem;
+    color: #6b776f;
+}
+
+.adminShell :global(.reconciliation-results) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.adminShell :global(.reconciliation-results) h2 {
+    font: 600 1.2rem var(--font-heading);
+}
+
+.adminShell :global(.reconciliation-container) :global(.ui-empty) {
+    width: min(58rem, 100%);
+    box-sizing: border-box;
+    background: #fff;
+    border: 1px dashed #cfded6;
+    border-radius: 1rem;
+}
+
+/* Audit and security toolbars */
+.adminShell :global(.resource-toolbar) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.adminShell :global(.resource-toolbar) :global(.ui-actions) {
+    margin: 0;
+}
+
+.adminShell :global(.ui-select) {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--color-primary);
+    border-radius: 0.5rem;
+    background: var(--color-primary-light-subtle);
+    font: inherit;
+    color: #111;
+}
+
+.adminShell :global(.session-list) {
+    display: grid;
+    gap: 0.4rem;
+}
+
+.adminShell :global(.session-row) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid #e8eee9;
+    border-radius: 0.7rem;
+    background: #fcfdfc;
+}
+
+.adminShell :global(.session-row) strong {
+    display: block;
+    font-size: 0.95rem;
+    color: #14311f;
+}
+
+.adminShell :global(.session-row) span {
+    display: block;
+    margin-top: 0.1rem;
+    font-size: 0.75rem;
+    color: #6b776f;
+}
+
+.adminShell :global(.session-row.is-current) {
+    border-color: #bfe6cf;
+    background: #f2fbf6;
+}
+
+.adminShell :global(.session-row) button {
+    min-height: 2.35rem;
+    padding: 0.3rem 1rem;
+    border: 1px solid var(--color-primary);
+    border-radius: 999px;
+    background: var(--color-primary-subtle);
+    color: var(--color-primary-dark);
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.adminShell :global(.admin-2fa) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.adminShell :global(.page-header) h1, .adminShell :global(.report-header) h1 {
+    font: 700 clamp(1.7rem, 3vw, 2.15rem) var(--font-heading);
+    letter-spacing: -0.02em;
+}
+
+@media (max-width: 900px) {
+    .adminShell :global(.settings-grid) {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .adminShell :global(.reconciliation-dates) {
+        grid-template-columns: 1fr;
+    }
+
+    .adminShell :global(.reconciliation-form) {
+        padding: 1.1rem;
+    }
+
+    .adminShell :global(.reconciliation-actions) button {
+        width: 100%;
+    }
+
+    .adminShell :global(.settings-card) {
+        padding: 1.1rem;
+    }
+}
+
+/* Dashboard stat and channel cards */
+.adminShell :global(.dashboard-stat) {
+    flex: 1 1 0;
+    min-width: 12rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 1.1rem 1.25rem;
+    background: #fff;
+    border: 1px solid #e3ebe5;
+    border-radius: 1rem;
+    box-shadow: var(--shadow-card-admin);
+}
+
+.adminShell :global(.dashboard-stat) > span {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #6b776f;
+}
+
+.adminShell :global(.dashboard-stat) > strong {
+    font-family: var(--font-heading);
+    font-size: clamp(1.35rem, 2.4vw, 1.65rem);
+    color: #14311f;
+}
+
+.adminShell :global(.dashboard-stat) > small {
+    font-size: 0.75rem;
+    color: #6b776f;
+}
+
+.adminShell :global(.dashboard-stat.is-success) > strong {
+    color: #127a45;
+}
+
+.adminShell :global(.dashboard-stat.is-danger) > strong {
+    color: #b42318;
+}
+
+.adminShell :global(.payment-methods) {
+    padding: 1.25rem 1.4rem;
+    background: #fff;
+    border: 1px solid #e3ebe5;
+    border-radius: 1rem;
+    box-shadow: var(--shadow-card-admin);
+}
+
+.adminShell :global(.channel-row) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.65rem 0;
+    border-top: 1px solid #eef2ef;
+}
+
+.adminShell :global(.channel-name) {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #14311f;
+}
+
+.adminShell :global(.channel-bar) {
+    display: block;
+    width: 9rem;
+    height: 0.35rem;
+    margin-top: 0.4rem;
+    border-radius: 999px;
+    background: #e8f0ea;
+    overflow: hidden;
+}
+
+.adminShell :global(.channel-bar) i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-primary);
+}
+
+.adminShell :global(.channel-value) {
+    text-align: right;
+}
+
+.adminShell :global(.channel-value) strong {
+    display: block;
+    font-family: var(--font-heading);
+    font-size: 1rem;
+    color: #14311f;
+}
+
+.adminShell :global(.channel-value) small {
+    font-size: 0.7rem;
+    color: #6b776f;
+}
+
+.adminShell :global(.collections) {
+    padding: 1.25rem 1.4rem;
+    background: #fff;
+    border: 1px solid #e3ebe5;
+    border-radius: 1rem;
+    box-shadow: var(--shadow-card-admin);
+}
+
+.adminShell :global(.collections) p {
+    margin-top: 0.35rem;
+    font-family: var(--font-heading);
+    font-size: clamp(1.6rem, 3vw, 2rem);
+}
+
+.adminShell :global(.collections) span {
+    font-size: 0.78rem;
+    color: #6b776f;
+}
+
+.adminShell :global(.department-breakdown) h2 {
+    margin-bottom: 0.75rem;
+}
+
+@media (max-width: 640px) {
+    .adminShell :global(.dashboard-stat) {
+        flex: 1 1 100%;
+    }
+}

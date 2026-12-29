@@ -1,0 +1,2371 @@
+/* ============================================================
+   NACOS Dues — Student Portal Layout (Fluid & Responsive)
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   1. Student Portal Base & Navigation Layout
+   ------------------------------------------------------------ */
+.studentLayout {
+    background: var(--color-bg-light);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    box-sizing: border-box;
+}
+
+.studentLayout header {
+    width: 100%;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    background: rgba(255, 255, 255, 0.5);
+    transition: background 0.25s ease;
+}
+
+.studentLayout nav {
+    display: flex;
+    padding: 0.5rem 1rem;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.studentLayout :global(.nav-logos) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    text-decoration: none;
+    color: var(--color-black);
+}
+
+.studentLayout :global(.nav-logos) :global(.logos) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.studentLayout :global(.nav-logos) :global(.logos) div {
+    display: flex;
+    align-items: center;
+}
+
+.studentLayout :global(.nav-logos) :global(.logos) img, .studentLayout :global(.nav-logos) img {
+    height: 2.5rem;
+    width: auto;
+    display: block;
+    object-fit: contain;
+}
+
+.studentLayout :global(.nav-logos) p {
+    font-family: var(--font-heading);
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--color-black);
+}
+
+.studentLayout :global(.nav-center) {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+}
+
+.studentLayout :global(.nav-center) a {
+    color: black;
+    text-decoration: none;
+    font-size: 0.8rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.studentLayout :global(.nav-center) a img, .studentLayout :global(.mobile-profile-nav) a img {
+    filter: brightness(0) saturate(100%);
+}
+
+.studentLayout :global(.nav-center) a:hover {
+    color: rgba(137, 206, 168, 1);
+}
+
+.studentLayout :global(.nav-center) a:hover img {
+    filter: var(--filter-primary, brightness(0) saturate(100%) invert(48%) sepia(20%) saturate(1301%) hue-rotate(98deg) brightness(99%) contrast(101%));
+}
+
+.studentLayout :global(.nav-center) a:global(.active), .studentLayout :global(.mobile-profile-nav) a:global(.active) {
+    color: rgba(137, 206, 168, 1);
+}
+
+.studentLayout :global(.nav-center) a:global(.active) img, .studentLayout :global(.mobile-profile-nav) a:global(.active) img {
+    filter: var(--filter-primary, brightness(0) saturate(100%) invert(48%) sepia(20%) saturate(1301%) hue-rotate(98deg) brightness(99%) contrast(101%));
+}
+
+.studentLayout :global(.nav-right) {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.studentLayout :global(.nav-right) a:first-of-type {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    color: black;
+}
+
+.studentLayout :global(.nav-right) a:global(.active) {
+    color: rgba(137, 206, 168, 1);
+}
+
+.studentLayout :global(.nav-right) a span:first-of-type {
+    font-weight: 700;
+}
+
+.studentLayout :global(.nav-right) a span:last-of-type {
+    text-decoration: none;
+    font-size: 0.8rem;
+}
+
+.studentLayout :global(.nav-links) {
+    display: flex;
+    gap: 2rem;
+}
+
+.studentLayout :global(.nav-link) {
+    font-weight: 700;
+    text-decoration: none;
+    font-size: 1.3rem;
+    transition: color 0.2s ease;
+}
+
+.studentLayout :global(.nav-links) a {
+    color: #000000;
+}
+
+.studentLayout :global(.nav-link):global(.active) {
+    color: var(--color-primary);
+}
+
+.studentLayout :global(.nav-link):hover, .studentLayout :global(.student-logout):hover {
+    color: var(--color-primary);
+}
+
+.studentLayout :global(.nav-link-icon) {
+    width: 2rem;
+    height: 2rem;
+    transition: filter 0.1s ease;
+}
+
+.studentLayout :global(.nav-link):hover :global(.nav-link-icon), .studentLayout :global(.nav-link):global(.active) :global(.nav-link-icon), .studentLayout :global(.student-logout):hover :global(.student-logout-svg) img {
+    filter: var(--filter-primary, brightness(0) saturate(100%) invert(48%) sepia(20%) saturate(1301%) hue-rotate(98deg) brightness(99%) contrast(101%));
+}
+
+.studentLayout :global(.student-logout) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: black;
+    font-size: 1.3rem;
+    text-decoration: none;
+    font-weight: 600;
+    transition: color 0.2s ease;
+}
+
+.studentLayout :global(.student-logout-svg) {
+    width: 2rem;
+    height: 2rem;
+}
+
+.studentLayout :global(.student-logout-svg) img {
+    width: 100%;
+    height: 1.5rem;
+    transition: filter 0.1s ease;
+}
+
+.studentLayout :global(.mobile-profile-edit) {
+    display: none;
+}
+
+.studentLayout :global(.student-profile-edit-svg) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+}
+
+.studentLayout :global(.student-profile-edit-svg) img {
+    width: 100%;
+    height: 100%;
+    transition: filter 0.1s ease;
+}
+
+.studentLayout main {
+    display: flex;
+    flex-direction: column;
+    gap: 3rem;
+    padding: 5rem 1rem 2rem;
+    max-width: 1200px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+/* ------------------------------------------------------------
+   2. Student Dashboard Hero & Dues Layout
+   ------------------------------------------------------------ */
+.studentLayout :global(.hero-title) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.studentLayout :global(.hero-title) h1 {
+    font-size: var(--font-size-page-title);
+    font-family: var(--font-heading);
+}
+
+.studentLayout :global(.hero-title) p {
+    font-size: 0.9rem;
+    font-weight: var(--font-weight-bold);
+    color: var(--color-primary);
+}
+
+.studentLayout :global(.hero-dues), .studentLayout :global(.payment-history-card) {
+    background-color: rgba(255, 255, 255, 1);
+    border-radius: 1rem;
+}
+
+.studentLayout :global(.hero-dues) h2, .studentLayout :global(.payment-history-card) h2 {
+    font-family: var(--font-heading);
+    color: var(--color-primary);
+}
+
+.studentLayout :global(.hero-dues-list), .studentLayout :global(.payment-history-card-info) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.studentLayout :global(.hero-dues-list-due), .studentLayout :global(.payment-history-card-info-detail) {
+    border-bottom: 0.5px solid rgb(161, 161, 166);
+    padding: 2rem 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.studentLayout :global(.hero-dues-list-due) p, .studentLayout :global(.payment-history-card-info-detail) p {
+    font-size: 0.9rem;
+}
+
+.studentLayout :global(.hero-dues-status), .studentLayout :global(.payment-history-status) {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+.studentLayout :global(.pending-date) {
+    color: black;
+}
+
+.studentLayout :global(.not-paid) {
+    background-color: rgba(250, 52, 52, 0.2);
+    padding: 0.8rem 3rem;
+    color: red;
+    font-size: 0.9rem;
+    font-weight: 700;
+    border-radius: 2rem;
+    border: 1.5px solid red;
+}
+
+.studentLayout :global(.pending), .studentLayout :global(.unverified) {
+    background-color: rgba(239, 199, 37, 0.2);
+    padding: 0.8rem 3rem;
+    color: rgba(239, 199, 37);
+    font-size: 0.9rem;
+    font-weight: 700;
+    border-radius: 2rem;
+    border: 1.5px solid rgba(239, 199, 37);
+}
+
+.studentLayout :global(.verified), .studentLayout :global(.paid) {
+    background-color: rgba(137, 206, 168, 0.5);
+    padding: 0.8rem 3rem;
+    color: rgba(31, 158, 95, 1);
+    font-size: 0.9rem;
+    font-weight: 700;
+    border-radius: 2rem;
+    border: 1.5px solid rgba(31, 158, 95, 1);
+}
+
+.studentLayout :global(.hero-dues-btn), .studentLayout :global(.payment-history-btn) {
+    background-color: var(--color-primary);
+    color: white;
+    border: none;
+    padding: 1rem;
+    border-radius: 0.5rem;
+    width: 150px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-decoration: none;
+    text-align: center;
+}
+
+.studentLayout :global(.hero-dues-btn):hover, .studentLayout :global(.payment-history-btn):hover {
+    cursor: pointer;
+}
+
+/* ------------------------------------------------------------
+   5. Receipt Page Layout
+   ------------------------------------------------------------ */
+.studentLayout :global(.back-to-dashboard) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-decoration: none;
+    color: var(--color-primary);
+    font-weight: 600;
+    font-size: 1.1rem;
+    transition: opacity 0.2s;
+}
+
+.studentLayout :global(.back-to-dashboard):hover {
+    opacity: 0.8;
+}
+
+.studentLayout :global(.history-back-btn), .studentLayout main:has(:global(.payment-header)) :global(.back-to-dashboard) {
+    display: none;
+}
+
+.studentLayout :global(.receipt-container) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 2rem 0;
+    gap: 1.5rem;
+    width: 100%;
+}
+
+.studentLayout :global(.receipt-container-card-heading) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2rem;
+    background-color: rgba(31, 158, 95, 1);
+    border-radius: 2rem 2rem 0 0;
+}
+
+.studentLayout :global(.receipt-container-card-heading-logo) {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.studentLayout :global(.receipt-container-card-heading-logo) h1 {
+    font-family: "Space grotesk";
+    color: white;
+}
+
+.studentLayout :global(.receipt-container-card-heading-logo-img-container) {
+    background: white;
+    border-radius: 50%;
+}
+
+.studentLayout :global(.receipt-container-card-main) {
+    border-radius: 0 0 2rem 2rem;
+    background: var(--color-bg-light);
+    padding: 0.5rem 2rem 2.5rem;
+}
+
+.studentLayout :global(.receipt-amount) {
+    display: flex;
+    align-items: center;
+    padding: 1.25rem 0;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.studentLayout :global(.receipt-amount) p:first-child {
+    font-family: "Space grotesk";
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--color-black);
+}
+
+.studentLayout :global(.receipt-amount-status) {
+    font-weight: 700;
+    color: var(--color-primary);
+    background: var(--color-primary-subtle);
+    padding: 0.25rem 1.5rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-primary);
+    font-size: 0.7rem;
+}
+
+.studentLayout :global(.receipt-amount) p:last-child {
+    font-size: 0.85rem;
+    font-style: italic;
+}
+
+.studentLayout :global(.receipt-details) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.studentLayout :global(.receipt-details-info) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.95rem;
+    gap: 1rem;
+}
+
+.studentLayout :global(.receipt-details-info) p:first-child {
+    color: var(--color-primary);
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.studentLayout :global(.receipt-details-info) p:last-of-type {
+    font-size: 1.2rem;
+}
+
+.studentLayout :global(.receipt-details-info-date) {
+    display: flex;
+}
+
+.studentLayout :global(.receipt-details-info-date) p:first-child {
+    color: black;
+    font-weight: normal;
+}
+
+.studentLayout :global(.payment-signatures) {
+    display: flex;
+    justify-content: space-around;
+    margin-top: 3rem;
+    padding-top: 1rem;
+    gap: 1.5rem;
+}
+
+.studentLayout :global(.payment-signatures-info) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    align-items: center;
+    text-align: center;
+}
+
+.studentLayout :global(.payment-signatures-info) label {
+    font-size: 0.85rem;
+    color: #4b5563;
+    font-weight: 500;
+}
+
+.studentLayout :global(.signature-line) {
+    width: 12rem;
+    border-bottom: 2px solid black;
+    height: 1.25rem;
+}
+
+.studentLayout :global(.receipt-actions) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6rem;
+}
+
+.studentLayout :global(.receipt-actions) :global(.dues-action) {
+    flex: 1;
+}
+
+
+/* ------------------------------------------------------------
+   Edit Profile Site
+   ------------------------------------------------------------ */
+
+.studentLayout h1 {
+    font-family: var(--font-heading);
+}
+
+.studentLayout :global(.mobile-profile-nav) {
+    display: none;
+}
+
+.studentLayout :global(.edit-profile-form) {
+    display: flex;
+    flex-direction: column;
+    gap: 3rem;
+}
+
+.studentLayout :global(.edit-profile-form-input-container) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3rem;
+}
+
+.studentLayout :global(.edit-profile-form-buttons) {
+    display: flex;
+    justify-content: space-between;
+}
+
+.studentLayout :global(.edit-profile-form-buttons) button {
+    width: 500px;
+    padding: 1rem;
+    border-radius: 0.5rem;
+    border: 1.5px solid rgba(31, 158, 95, 1);
+}
+
+.studentLayout :global(.edit-profile-form-buttons-edit-changes) {
+    background: rgba(31, 158, 95, 1);
+    color: white;
+}
+
+.studentLayout :global(.edit-profile-input) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 500px;
+}
+
+.studentLayout :global(.edit-profile-input) input {
+    border: 1px solid rgba(31, 158, 95, 1);
+    border-radius: 0.5rem;
+    background: rgba(137, 206, 168, 0.15);    
+    padding: 1rem;
+    background-image: url("/assets/icons/edit.svg");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 20px;
+}
+
+/* ------------------------------------------------------------
+   Bank Payments Page
+   ------------------------------------------------------------ */
+.studentLayout main {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.studentLayout :global(.bank-payments-container) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.studentLayout :global(.bank-payments-container) h1 {
+    font-family: var(--font-heading);
+    font-size: 2.5rem;
+}
+
+.studentLayout :global(.bank-payments-container) form {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.studentLayout :global(.bank-payments-container-top) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2rem;
+}
+
+.studentLayout :global(.bank-payments-container-input) {
+    display: flex;
+    flex-direction: column;
+    width: 500px;
+    gap: 1rem;    
+}
+
+.studentLayout :global(.bank-payments-container-input) label, .studentLayout :global(.bank-payments-container-textarea) label {
+    font-size: 0.9rem;
+}
+
+.studentLayout :global(.bank-payments-container-input) input {
+    padding: 0.8rem;
+    border: 1px solid rgba(31, 158, 95, 1);
+    border-radius: 0.5rem;
+    background: rgba(137, 206, 168, 0.15);
+}
+
+.studentLayout :global(.bank-payments-container-textarea) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.studentLayout :global(.bank-payments-container-textarea) textarea {
+    align-items: flex-start;
+    border: 1px solid rgba(31, 158, 95, 1);
+    border-radius: 0.5rem;
+    background: rgba(137, 206, 168, 0.15);
+}
+
+.studentLayout :global(.your-tickets-container) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.studentLayout :global(.tickets) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.studentLayout :global(.tickets-card) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: var(--shadow-card-admin);
+    padding: 1rem;
+    border-radius: 1rem;
+}
+
+.studentLayout :global(.ticket-card-name) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.studentLayout :global(.ticket-card-name) {
+    font-size: 0.9rem;
+}
+
+
+.studentLayout :global(.ticket-card-name-price) {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.studentLayout :global(.ticket-card-name-price) p:first-of-type {
+    font-size: 2.5rem;
+    font-family: var(--font-heading);
+    font-weight: 700;
+}
+
+
+.studentLayout :global(.ticket-approved) {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    padding: 0.5rem 2.2rem;
+    border: 1px solid var(--color-primary);
+    background: rgba(137, 206, 168, 0.5);
+    border-radius: 2rem;
+}
+
+.studentLayout :global(.ticket-student-matric-no) {
+    font-size: 0.7rem;
+    font-style: italic;
+    font-weight: 700;
+}
+
+.studentLayout :global(.ticket-id) {
+    color: var(--color-primary);
+    font-style: italic;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.studentLayout :global(.ticket-date) {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.studentLayout :global(.ticket-date) a {
+    background-color: rgba(31, 158, 95, 1);
+    color: white;
+    padding: 1rem;
+    border-radius: 0.5rem;
+    border: none;
+    font-size: 0.8rem;
+    text-decoration: none;
+    text-align: center;
+}
+
+.studentLayout :global(.ticket-pending) {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: rgba(239, 199, 37, 1);
+    padding: 0.5rem 2.2rem;
+    border: 1px solid rgba(239, 199, 37, 1);
+    background: rgba(239, 199, 37, 0.2);
+    border-radius: 2rem;
+}
+
+.studentLayout :global(.bank-payments-container) form button {
+    align-self: flex-start;
+    background-color: var(--color-primary);
+    color: white;
+    border: none;
+    padding: 0.5rem 10rem;
+    display: flex;
+    gap: 2rem;
+    align-items: center;
+    border-radius: 1rem;
+    font-size: 1rem;
+    font-weight: 600;
+    font-family: var(--font-heading);
+    cursor: pointer;
+}
+
+.studentLayout :global(.your-tickets-container) h2 {
+    font-size: 2.5rem;
+    font-family: var(--font-heading);
+}
+
+/* ------------------------------------------------------------
+   6. Student Portal Responsive Breakpoints
+   ------------------------------------------------------------ */
+
+/* Tablet (769px - 1024px) */
+@media (min-width: 769px) and (max-width: 1024px) {
+    .studentLayout > header, .studentLayout header {
+        width: 100vw !important;
+        min-width: 100vw !important;
+        max-width: 100vw !important;
+        box-sizing: border-box;
+    }
+
+    .studentLayout > header > nav, .studentLayout nav {
+        width: 100vw;
+        min-width: 100vw;
+        max-width: none;
+        padding: 2rem 2.5rem;
+        box-sizing: border-box;
+    }
+
+    .studentLayout main {
+        padding: 0 2.5rem 3rem;
+    }
+}
+
+/* Mobile (<= 768px) */
+@media (max-width: 768px) {
+    .studentLayout :global(.nav-center) {
+        display: none;
+    }
+
+    .studentLayout :global(.nav-right) {
+        gap: 0.25rem;
+    }
+
+    .studentLayout :global(.mobile-profile-edit) {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        color: black;
+    }
+
+    .studentLayout :global(.mobile-profile-edit) img {
+        filter: none;
+    }
+
+    .studentLayout :global(.mobile-profile-edit):global(.active) img, .studentLayout :global(.mobile-profile-edit):hover img {
+        filter: var(--filter-primary, brightness(0) saturate(100%) invert(48%) sepia(20%) saturate(1301%) hue-rotate(98deg) brightness(99%) contrast(101%));
+    }
+
+    .studentLayout :global(.bank-payments-container) h1, .studentLayout :global(.your-tickets-container) h2 {
+        font-size: 1.75rem;
+    }
+
+    .studentLayout :global(.bank-payments-container), .studentLayout :global(.bank-payments-container) form, .studentLayout :global(.your-tickets-container) {
+        gap: 1.25rem;
+    }
+
+    .studentLayout :global(.bank-payments-container-top) {
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .studentLayout :global(.bank-payments-container-input) {
+        width: 100%;
+        gap: 0.5rem;
+    }
+
+    .studentLayout :global(.bank-payments-container-input) input {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .studentLayout :global(.bank-payments-container) form button {
+        width: 100%;
+        min-height: 48px;
+        justify-content: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+    }
+
+    .studentLayout :global(.tickets-card) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 0.75rem;
+        padding: 1rem;
+    }
+
+    .studentLayout :global(.ticket-card-name) {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .studentLayout :global(.ticket-student-matric-no) {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .studentLayout :global(.ticket-id) {
+        grid-column: 1;
+        grid-row: 3;
+    }
+
+    .studentLayout :global(.ticket-approved), .studentLayout :global(.ticket-pending) {
+        padding: 0.35rem 0.9rem;
+    }
+
+    .studentLayout :global(.ticket-card-name) {
+        gap: 0.75rem;
+    }
+
+    .studentLayout :global(.ticket-card-name-price) {
+        justify-content: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .studentLayout :global(.ticket-card-name-price) p:first-of-type {
+        font-size: 1.75rem;
+    }
+
+    .studentLayout :global(.ticket-date) {
+        grid-column: 2;
+        grid-row: 1 / span 3;
+        align-items: flex-end;
+        gap: 0.75rem;
+        text-align: right;
+    }
+
+    .studentLayout :global(.ticket-date) a {
+        width: 100%;
+        padding: 0.65rem 0.75rem;
+    }
+
+    .studentLayout :global(.mobile-profile-nav) {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        width: 100%;
+    }
+
+    .studentLayout :global(.mobile-profile-nav) a {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex: 1;
+        min-height: 44px;
+        padding: 0.65rem 0.75rem;
+        border: 1px solid rgba(31, 158, 95, 0.25);
+        border-radius: 0.75rem;
+        background: var(--color-white);
+        color: var(--color-black);
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-decoration: none;
+        box-sizing: border-box;
+    }
+
+    .studentLayout :global(.mobile-profile-nav) a div {
+        display: flex;
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+
+    .studentLayout :global(.mobile-profile-nav) a:global(.active) {
+        border-color: var(--color-primary);
+        background: rgba(137, 206, 168, 0.15);
+        color: var(--color-primary);
+    }
+
+    .studentLayout :global(.mobile-profile-nav) img {
+        width: 100%;
+        height: 100%;
+    }
+
+    .studentLayout :global(.edit-profile-form) {
+        gap: 1.5rem;
+    }
+
+    .studentLayout :global(.edit-profile-form-input-container) {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1rem;
+    }
+
+    .studentLayout :global(.edit-profile-input), .studentLayout :global(.edit-profile-form-buttons) button {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .studentLayout :global(.edit-profile-form-buttons) {
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .studentLayout :global(.verified), .studentLayout :global(.unverified), .studentLayout :global(.receipt-container-state), .studentLayout :global(.pending-date), .studentLayout :global(.receipt-details-info):has(:global(.receipt-details-info-date)) {
+        display: none !important;
+    }
+
+    .studentLayout nav {
+        padding: 1.25rem 1rem;
+        gap: 0.75rem;
+        justify-content: space-between;
+    }
+
+    .studentLayout header :global(.nav-links) {
+        display: none;
+        position: absolute;
+        top: 0.75rem;
+        right: 0.75rem;
+        width: min(280px, calc(100vw - 1.5rem));
+        padding: 4.25rem 1rem 1rem;
+        border-radius: 1.25rem;
+        background: var(--color-primary-dark);
+        box-shadow: 0 12px 32px rgba(12, 58, 27, 0.25);
+        z-index: 1050;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .studentLayout header:global(.nav-open) :global(.nav-links) {
+        display: flex;
+    }
+
+    .studentLayout header :global(.nav-links) :global(.mobile-nav-header) {
+        position: absolute;
+        top: 0.5rem;
+        right: 0.5rem;
+        display: flex;
+        margin: 0;
+    }
+
+    .studentLayout header :global(.mobile-close-btn) {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--color-white);
+    }
+
+    .studentLayout header :global(.nav-links) :global(.nav-link) {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        width: 100%;
+        padding: 0.85rem 1rem;
+        border-radius: 0.75rem;
+        color: var(--color-white);
+        box-sizing: border-box;
+    }
+
+    .studentLayout header :global(.nav-links) :global(.nav-link):global(.active) {
+        color: var(--color-primary-light);
+        background: rgba(255, 255, 255, 0.08);
+    }
+
+    .studentLayout header :global(.nav-links) :global(.nav-link-icon) {
+        width: 1.25rem;
+        height: 1.25rem;
+        filter: brightness(0) invert(1);
+    }
+
+    .studentLayout header:global(.nav-open) :global(.mobile-menu-btn), .studentLayout header:global(.nav-closing) :global(.mobile-menu-btn) {
+        visibility: hidden;
+        opacity: 0;
+    }
+
+    .studentLayout header:global(.nav-open)::before, .studentLayout header:global(.nav-closing)::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.42);
+        z-index: 1040;
+    }
+
+    .studentLayout :global(.mobile-menu-btn) {
+        order: 3;
+        margin-left: auto;
+    }
+
+    .studentLayout :global(.nav-logos) {
+        font-size: 1.25rem;
+        gap: 0.5rem;
+    }
+
+    .studentLayout :global(.nav-logos) img, .studentLayout :global(.nav-logos) :global(.logos) img {
+        height: 28px;
+        width: auto;
+    }
+
+    .studentLayout :global(.nav-logos) p, .studentLayout :global(.student-logout) p {
+        font-size: 1.1rem;
+    }
+
+    .studentLayout :global(.student-nav) :global(.nav-links) {
+        font-size: 1rem;
+        gap: 0.85rem;
+    }
+
+    .studentLayout :global(.student-nav) :global(.nav-link) img {
+        width: 18px;
+        height: 18px;
+    }
+
+    .studentLayout main {
+        padding: 0 1rem 2.5rem;
+        gap: 2rem;
+    }
+
+    .studentLayout :global(.history-back-btn), .studentLayout main:has(:global(.payment-header)) :global(.back-to-dashboard) {
+        display: flex;
+        align-self: flex-start;
+        margin-bottom: -1rem;
+    }
+
+    .studentLayout :global(.hero-verify-btn) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        align-self: flex-start;
+        background: var(--color-primary);
+        color: var(--color-white);
+        font-family: var(--font-body);
+        font-weight: 600;
+        font-size: 1rem;
+        padding: 0.75rem 1.5rem;
+        border-radius: var(--radius-sm);
+        text-decoration: none;
+        width: fit-content;
+        text-align: center;
+        box-sizing: border-box;
+        transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .studentLayout :global(.hero-verify-btn):hover, .studentLayout :global(.hero-verify-btn):active {
+        background: var(--color-primary-dark);
+    }
+
+
+    .studentLayout :global(.hero-dues), .studentLayout :global(.payment-history-card) {
+        padding: 1.25rem 1rem;
+        gap: 1rem;
+    }
+
+    .studentLayout :global(.hero-dues) h2 {
+        font-size: 1.3rem;
+    }
+
+    .studentLayout :global(.hero-dues-list-due) {
+        padding: 1.25rem 0;
+    }
+
+    .studentLayout :global(.hero-dues-status) {
+        gap: 0.75rem;
+    }
+
+    .studentLayout :global(.hero-dues-list-due):nth-child(2) {
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+    }
+
+    .studentLayout :global(.hero-dues-list-due):nth-child(2) > div:first-child {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .studentLayout :global(.hero-dues-list-due):nth-child(2) > div:first-child p {
+        font-size: 0.78rem;
+        line-height: 1.2;
+    }
+
+    .studentLayout :global(.hero-dues-list-due):nth-child(2) :global(.hero-dues-status) {
+        width: auto;
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        gap: 0.35rem;
+    }
+
+    .studentLayout :global(.hero-dues-list-due):nth-child(2) :global(.pending) {
+        padding: 0.2rem 0.45rem;
+        border-width: 1px;
+        font-size: 0.5rem;
+        line-height: 1;
+        white-space: nowrap;
+    }
+
+    .studentLayout :global(.hero-dues-list-due):nth-child(2) :global(.hero-dues-btn) {
+        width: auto;
+        padding: 0.45rem 0.55rem;
+        font-size: 0.5rem;
+        white-space: nowrap;
+    }
+
+    .studentLayout :global(.hero-dues-list-due):not(:nth-child(2)) {
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+    }
+
+    .studentLayout :global(.hero-dues-list-due):not(:nth-child(2)) > div:first-child {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .studentLayout :global(.hero-dues-list-due):not(:nth-child(2)) > div:first-child p {
+        font-size: 0.78rem;
+        line-height: 1.2;
+    }
+
+    .studentLayout :global(.hero-dues-list-due):not(:nth-child(2)) :global(.hero-dues-status) {
+        width: auto;
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        gap: 0.35rem;
+    }
+
+    .studentLayout :global(.hero-dues-list-due):not(:nth-child(2)) :global(.not-paid), .studentLayout :global(.hero-dues-list-due):not(:nth-child(2)) :global(.paid) {
+        padding: 0.2rem 0.45rem;
+        border-width: 1px;
+        font-size: 0.5rem;
+        line-height: 1;
+        white-space: nowrap;
+    }
+
+    .studentLayout :global(.hero-dues-list-due):not(:nth-child(2)) :global(.hero-dues-btn) {
+        width: auto;
+        padding: 0.45rem 0.55rem;
+        font-size: 0.5rem;
+        white-space: nowrap;
+    }
+
+    .studentLayout :global(.payment-history-card-info-detail) {
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+    }
+
+    .studentLayout :global(.payment-history-card-info-detail) > p:first-of-type {
+        min-width: 0;
+        flex: 1;
+        font-size: 0.78rem;
+        line-height: 1.2;
+    }
+
+    .studentLayout :global(.payment-history-status) {
+        width: auto;
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        gap: 0.35rem;
+    }
+
+    .studentLayout :global(.payment-history-status) :global(.paid), .studentLayout :global(.payment-history-status) :global(.verified), .studentLayout :global(.payment-history-status) :global(.unverified) {
+        padding: 0.2rem 0.45rem;
+        border-width: 1px;
+        font-size: 0.5rem !important;
+        line-height: 1;
+        white-space: nowrap;
+    }
+
+    .studentLayout :global(.payment-history-status) :global(.payment-history-btn) {
+        width: auto;
+        padding: 0.45rem 0.55rem;
+        font-size: 0.5rem !important;
+        white-space: nowrap;
+    }
+
+    .studentLayout :global(.hero-dues-status) p, .studentLayout :global(.payment-history-status) p {
+        padding: 0.55rem 0.9rem;
+        font-size: 0.5rem;
+        text-align: center;
+        box-sizing: border-box;
+    }
+
+    .studentLayout :global(.hero-dues-btn), .studentLayout :global(.payment-history-btn) {
+        padding: 0.5rem;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .studentLayout :global(.not-paid), .studentLayout :global(.failed), .studentLayout :global(.pending) {
+        padding: 0.5rem;
+    }
+
+    /* Receipt Container - Mobile Responsiveness */
+    .studentLayout :global(.receipt-container) {
+        margin: 1.5rem 0;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .studentLayout :global(.receipt-container-card) {
+        width: 100%;
+        max-width: 32rem;
+        padding: 0;
+        overflow: hidden;
+        box-sizing: border-box;
+    }
+
+    .studentLayout :global(.receipt-container-card-heading) {
+        padding: 1rem 1.25rem;
+        gap: 0.5rem;
+    }
+
+    .studentLayout :global(.receipt-container-card-heading-logo) {
+        gap: 0.5rem;
+    }
+
+    .studentLayout :global(.receipt-container-card-heading-logo) img {
+        width: 28px;
+        height: auto;
+    }
+
+    .studentLayout :global(.receipt-container-card-heading-logo) h1 {
+        font-size: 1.25rem;
+    }
+
+    .studentLayout :global(.receipt-container-state) {
+        font-size: 0.95rem;
+    }
+
+    .studentLayout :global(.receipt-container-card-main) {
+        padding: 0.75rem 1.25rem 2rem;
+        border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+        box-sizing: border-box;
+    }
+
+    .studentLayout :global(.receipt-amount) {
+        padding: 1rem 0;
+        margin-bottom: 1rem;
+        gap: 0.5rem;
+        align-items: center;
+    }
+
+    .studentLayout :global(.receipt-amount) p:first-child {
+        font-size: 1.75rem;
+    }
+
+    .studentLayout :global(.receipt-amount-status) {
+        padding: 0.2rem 1.15rem;
+        font-size: 0.7rem;
+    }
+
+    .studentLayout :global(.receipt-amount) p:last-child {
+        font-size: 0.8rem;
+    }
+
+    .studentLayout :global(.receipt-details) {
+        gap: 1.25rem;
+    }
+
+    .studentLayout :global(.receipt-details-info) {
+        gap: 0.75rem;
+        font-size: 1rem;
+        align-items: baseline;
+    }
+
+    .studentLayout :global(.receipt-details-info) p:first-child {
+        font-size: 1rem;
+        flex-shrink: 0;
+    }
+
+    .studentLayout :global(.receipt-details-info) p:last-of-type {
+        font-size: 1rem;
+        text-align: right;
+        word-break: break-word;
+    }
+
+    .studentLayout :global(.receipt-details-info-date) {
+        justify-content: flex-end;
+    }
+
+    .studentLayout :global(.receipt-details-info-date) p:first-child {
+        font-size: 1rem;
+        text-align: right;
+    }
+
+    .studentLayout :global(.payment-signatures) {
+        display: flex;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 1rem;
+        width: 100%;
+        margin-top: 2rem;
+        padding-top: 0.75rem;
+    }
+
+    .studentLayout :global(.payment-signatures-info) {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 0.5rem;
+    }
+
+    .studentLayout :global(.payment-signatures-info) label {
+        font-size: 0.8rem;
+        white-space: nowrap;
+    }
+
+    .studentLayout :global(.signature-line) {
+        width: 100%;
+        max-width: 8.5rem;
+    }
+
+    .studentLayout :global(.receipt-actions) {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+        width: 100%;
+        max-width: 32rem;
+        box-sizing: border-box;
+    }
+
+    .studentLayout :global(.receipt-actions) button {
+        flex: 1;
+        padding: 0.85rem 1.25rem;
+        font-size: 1.05rem;
+        white-space: nowrap;
+        box-sizing: border-box;
+        text-align: center;
+    }
+
+    .studentLayout :global(.receipt-actions) :global(.dues-action) {
+        flex: 1;
+        text-align: center;
+        font-size: 1.05rem;
+        padding: 0.85rem 0.5rem;
+        white-space: nowrap;
+        box-sizing: border-box;
+    }
+}
+
+@media (max-width: 400px) {
+
+    .studentLayout :global(.payment-history-card-info-detail) p:first-of-type, .studentLayout :global(.payment-history-card-info-detail) p:last-of-type {
+        font-size: 0.75rem;
+    }
+
+
+    .studentLayout :global(.receipt-container-card-heading) {
+        padding: 0.85rem 1rem;
+    }
+
+    .studentLayout :global(.receipt-container-card-heading-logo) h1 {
+        font-size: 1.1rem;
+    }
+
+    .studentLayout :global(.receipt-container-state) {
+        font-size: 0.85rem;
+    }
+
+    .studentLayout :global(.receipt-container-card-main) {
+        padding: 0.5rem 1rem 1.75rem;
+    }
+
+    .studentLayout :global(.receipt-amount) p:first-child {
+        font-size: 1.5rem;
+    }
+
+    .studentLayout :global(.receipt-amount) p:last-child {
+        font-size: 0.75rem;
+    }
+
+    .studentLayout :global(.receipt-details) {
+        gap: 1rem;
+    }
+
+    .studentLayout :global(.receipt-details-info) {
+        gap: 0.5rem;
+    }
+
+    .studentLayout :global(.receipt-details-info) p:first-child, .studentLayout :global(.receipt-details-info) p:last-of-type, .studentLayout :global(.receipt-details-info-date) p:first-child {
+        font-size: 0.88rem;
+    }
+
+    .studentLayout :global(.payment-signatures) {
+        gap: 0.5rem;
+        margin-top: 1.5rem;
+    }
+
+    .studentLayout :global(.payment-signatures-info) label {
+        font-size: 0.72rem;
+    }
+
+    .studentLayout :global(.signature-line) {
+        max-width: 7.5rem;
+    }
+
+    .studentLayout :global(.receipt-actions) {
+        gap: 0.75rem;
+    }
+
+    .studentLayout :global(.receipt-actions) button {
+        padding: 0.75rem 0.5rem;
+        font-size: 0.95rem;
+    }
+
+    .studentLayout :global(.receipt-actions) :global(.dues-action) {
+        font-size: 0.95rem;
+        padding: 0.75rem 0.25rem;
+    }
+
+}
+
+/* Compact Mobile (<= 360px — iPhone SE) */
+@media (max-width: 360px) {
+    .studentLayout nav {
+        padding: var(--space-3) var(--space-2);
+    }
+
+    .studentLayout main {
+        padding: 0 var(--space-2) var(--space-8);
+        gap: var(--space-6);
+    }
+
+
+    .studentLayout :global(.payment-signatures) {
+        gap: var(--space-2);
+        justify-content: space-between;
+        margin-top: var(--space-4);
+    }
+
+    .studentLayout :global(.signature-line) {
+        max-width: 6.5rem;
+    }
+
+    .studentLayout :global(.payment-signatures-info) label {
+        font-size: var(--font-size-smaller);
+    }
+
+    .studentLayout :global(.receipt-actions) {
+        flex-direction: column;
+        width: 100%;
+        gap: var(--space-2);
+    }
+
+    .studentLayout :global(.receipt-actions) button, .studentLayout :global(.receipt-actions) :global(.dues-action) {
+        width: 100%;
+        box-sizing: border-box;
+        text-align: center;
+    }
+}
+
+/* ------------------------------------------------------------
+   7. Print-Only Receipt Container (Screen Hidden)
+   ------------------------------------------------------------ */
+.studentLayout :global(.print-only-receipt) {
+    display: none !important;
+}
+
+/* ------------------------------------------------------------
+   8. Print Stylesheet — High-Fidelity Official Receipt Printing
+   ------------------------------------------------------------ */
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 1cm;
+    }
+
+    .studentLayout, .studentLayout {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        min-height: auto !important;
+    }
+
+    /* Hide all layout chrome and navigation across dashboard and receipt pages */
+    .studentLayout header, .studentLayout nav, .studentLayout footer, .studentLayout :global(.hero), .studentLayout :global(.payment-history-card), .studentLayout :global(.back-to-dashboard), .studentLayout :global(.history-back-btn), .studentLayout :global(.receipt-actions), .studentLayout :global(.student-logout), .studentLayout :global(#mobile-menu-btn) {
+        display: none !important;
+    }
+
+    .studentLayout main {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    /* Display and center receipt container */
+    .studentLayout :global(.print-only-receipt) {
+        display: block !important;
+        margin: 0 auto !important;
+        padding: 0 !important;
+        width: 100% !important;
+    }
+
+    .studentLayout :global(.receipt-container) {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        margin: 0 auto !important;
+        padding: 0 !important;
+        width: 100% !important;
+    }
+
+    /* Official receipt card container */
+    .studentLayout :global(.receipt-container-card) {
+        display: flex !important;
+        flex-direction: column !important;
+        width: 100% !important;
+        max-width: 32rem !important;
+        margin: 1rem auto !important;
+        border: 1px solid #d1d5db !important;
+        border-radius: var(--radius-lg, 2rem) !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Official green header banner */
+    .studentLayout :global(.receipt-container-card-heading) {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        background: var(--color-primary, #1f9e5f) !important;
+        color: #ffffff !important;
+        border-radius: 1.85rem 1.85rem 0 0 !important;
+        padding: 1rem 2rem 1.5rem !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .studentLayout :global(.receipt-container-card-heading-logo) {
+        display: flex !important;
+        align-items: center !important;
+        gap: 0.75rem !important;
+    }
+
+    .studentLayout :global(.receipt-container-card-heading-logo) h1 {
+        font-family: var(--font-heading, "Space Grotesk"), sans-serif !important;
+        color: #ffffff !important;
+        margin: 0 !important;
+    }
+
+    .studentLayout :global(.receipt-container-state) {
+        color: var(--color-primary, #1f9e5f) !important;
+        background-color: #ffffff !important;
+        padding: 0.5rem 1rem !important;
+        border-radius: var(--radius-sm, 0.5rem) !important;
+        font-weight: 700 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Main receipt body */
+    .studentLayout :global(.receipt-container-card-main) {
+        border-radius: 0 0 1.85rem 1.85rem !important;
+        background: #f8fffb !important;
+        padding: 0.5rem 2rem 2.5rem !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Amount row */
+    .studentLayout :global(.receipt-amount) {
+        display: flex !important;
+        align-items: center !important;
+        padding: 1.25rem 0 !important;
+        margin-bottom: 1.25rem !important;
+        gap: 0.75rem !important;
+    }
+
+    .studentLayout :global(.receipt-amount) p:first-child {
+        font-family: var(--font-heading, "Space Grotesk"), sans-serif !important;
+        font-size: 2rem !important;
+        font-weight: 700 !important;
+        color: #000000 !important;
+        margin: 0 !important;
+    }
+
+    .studentLayout :global(.receipt-amount-status) {
+        font-weight: 700 !important;
+        color: var(--color-primary, #1f9e5f) !important;
+        background: rgba(31, 158, 95, 0.1) !important;
+        padding: 0.25rem 1.5rem !important;
+        border-radius: 2rem !important;
+        border: 1px solid var(--color-primary, #1f9e5f) !important;
+        font-size: 0.75rem !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Details breakdown table */
+    .studentLayout :global(.receipt-details) {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 1.75rem !important;
+    }
+
+    .studentLayout :global(.receipt-details-info) {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        gap: 1rem !important;
+    }
+
+    .studentLayout :global(.receipt-details-info) p:first-child {
+        color: var(--color-primary, #1f9e5f) !important;
+        font-size: 1.15rem !important;
+        font-weight: 700 !important;
+        margin: 0 !important;
+    }
+
+    .studentLayout :global(.receipt-details-info) p:last-of-type {
+        font-size: 1.15rem !important;
+        color: #000000 !important;
+        margin: 0 !important;
+    }
+
+    .studentLayout :global(.receipt-details-info-date) {
+        display: flex !important;
+    }
+
+    .studentLayout :global(.receipt-details-info-date) p:first-child {
+        color: #000000 !important;
+        font-weight: normal !important;
+    }
+
+    /* Signatures & QR verification */
+    .studentLayout :global(.payment-signatures) {
+        display: flex !important;
+        justify-content: space-around !important;
+        align-items: flex-end !important;
+        margin-top: 2.5rem !important;
+        padding-top: 1rem !important;
+        gap: 1.5rem !important;
+    }
+
+    .studentLayout :global(.payment-signatures) img {
+        width: 64px !important;
+        height: 64px !important;
+    }
+
+    .studentLayout :global(.payment-signatures-info) {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0.5rem !important;
+        align-items: center !important;
+        text-align: center !important;
+    }
+
+    .studentLayout :global(.signature-line) {
+        width: 10rem !important;
+        border-bottom: 2px solid #000000 !important;
+        height: 1.25rem !important;
+    }
+
+    .studentLayout :global(.payment-signatures-info) label {
+        font-size: 0.85rem !important;
+        color: #4b5563 !important;
+        font-weight: 500 !important;
+    }
+}
+.studentLayout { min-height:100vh; }
+
+/* ------------------------------------------------------------
+   Polish: dashboard, receipt, bank payments and profile cards
+   ------------------------------------------------------------ */
+.studentLayout :global(.dashboard-meta) {
+    font-size: 0.8rem !important;
+    font-weight: 500 !important;
+    color: #6b776f !important;
+}
+
+.studentLayout :global(.hero-dues), .studentLayout :global(.payment-history-card) {
+    padding: 1.5rem 1.75rem;
+    box-shadow: var(--shadow-card-admin);
+    border: 1px solid #e3ebe5;
+}
+
+.studentLayout :global(.hero-dues) h2, .studentLayout :global(.payment-history-card) h2 {
+    font-size: 1.3rem;
+}
+
+.studentLayout :global(.hero-dues-list), .studentLayout :global(.payment-history-card-info) {
+    gap: 0.1rem;
+    margin-top: 0.85rem;
+}
+
+.studentLayout :global(.hero-dues-list-due), .studentLayout :global(.payment-history-card-info-detail) {
+    padding: 1rem 0;
+}
+
+/* Receipt */
+.studentLayout :global(.receipt-container) {
+    max-width: 46rem;
+    margin: 1.5rem auto 2.5rem;
+}
+
+.studentLayout :global(.receipt-container-card) {
+    width: 100%;
+    background: #fff;
+    border-radius: 1.75rem;
+    box-shadow: 0 24px 60px rgba(15, 61, 38, 0.12);
+    overflow: hidden;
+}
+
+.studentLayout :global(.receipt-container-card-heading) {
+    padding: 1.5rem 1.75rem;
+}
+
+.studentLayout :global(.receipt-container-card-heading-logo) {
+    align-items: center;
+    gap: 0.9rem;
+}
+
+.studentLayout :global(.receipt-container-card-heading-logo) h1 {
+    font-size: 1.45rem;
+    line-height: 1.15;
+}
+
+.studentLayout :global(.receipt-subtitle) {
+    margin-top: 0.2rem;
+    font-size: 0.76rem;
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.studentLayout :global(.receipt-container-state) {
+    padding: 0.3rem 0.8rem;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.studentLayout :global(.receipt-container-card-main) {
+    padding: 1.5rem 1.75rem 1.9rem;
+}
+
+.studentLayout :global(.receipt-amount) {
+    margin-bottom: 1.25rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px dashed #cfdcd4;
+}
+
+.studentLayout :global(.receipt-amount) p:first-child {
+    font-size: 2.25rem;
+}
+
+.studentLayout :global(.receipt-details) {
+    gap: 0.85rem;
+}
+
+.studentLayout :global(.receipt-details-info) {
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid #eef2ef;
+}
+
+.studentLayout :global(.receipt-details-info) p:first-child {
+    color: #6b776f;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.studentLayout :global(.receipt-details-info) p:last-of-type {
+    color: #14311f;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-align: right;
+}
+
+.studentLayout :global(.receipt-footnote) {
+    margin-top: 1.25rem;
+    padding-top: 0.9rem;
+    border-top: 1px dashed #cfdcd4;
+    font-size: 0.78rem;
+    color: #6b776f;
+}
+
+.studentLayout :global(.receipt-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.6rem;
+}
+
+.studentLayout :global(.receipt-actions) :global(.dues-action) {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    padding: 0.5rem 1.1rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--color-primary);
+    background: var(--color-primary-subtle);
+    color: var(--color-primary-dark);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.studentLayout :global(.receipt-actions) :global(.dues-action):first-child {
+    background: var(--color-primary);
+    color: #fff;
+}
+
+/* Bank payments */
+.studentLayout :global(.bank-payments-container) form {
+    gap: 1.25rem;
+    padding: 1.5rem 1.75rem;
+    background: #fff;
+    border: 1px solid #e3ebe5;
+    border-radius: 1rem;
+    box-shadow: var(--shadow-card-admin);
+}
+
+.studentLayout :global(.bank-payments-container-top) {
+    gap: 1rem 1.5rem;
+}
+
+.studentLayout :global(.bank-payments-container-input) {
+    width: calc(50% - 0.75rem);
+    min-width: 15rem;
+    gap: 0.45rem;
+}
+
+.studentLayout :global(.bank-payments-container-input) label, .studentLayout :global(.bank-payments-container-textarea) label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #4f6157;
+}
+
+.studentLayout :global(.bank-payments-container-input) input, .studentLayout :global(.bank-payments-container-input) select, .studentLayout :global(.bank-payments-container-textarea) textarea {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid #bcd9c8;
+    border-radius: 0.6rem;
+    background: #f4faf6;
+    font: inherit;
+    color: #111;
+}
+
+.studentLayout :global(.bank-payments-container-input) input[type="file"] {
+    padding: 0.5rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.studentLayout :global(.bank-payments-container-input) input[type="file"]::file-selector-button {
+    margin-right: 0.7rem;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--color-primary);
+    border-radius: 0.5rem;
+    background: var(--color-primary-subtle);
+    color: var(--color-primary-dark);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.studentLayout :global(.bank-payments-container-textarea) textarea {
+    min-height: 6rem;
+    resize: vertical;
+}
+
+.studentLayout :global(.bank-payments-container) figure {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin: 0;
+}
+
+.studentLayout :global(.bank-payments-container) figure img {
+    max-height: 13rem;
+    width: auto;
+    border: 1px solid #dbe6df;
+    border-radius: 0.6rem;
+}
+
+.studentLayout :global(.bank-payments-container) figure figcaption {
+    font-size: 0.75rem;
+    color: #6b776f;
+}
+
+.studentLayout :global(.bank-payments-container) form button {
+    align-self: flex-start;
+    gap: 0.6rem;
+    padding: 0.75rem 2rem;
+    border-radius: 0.75rem;
+}
+
+.studentLayout :global(.ticket-session) {
+    margin-left: 0.3rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #6b776f;
+}
+
+.studentLayout :global(.ticket-rejected) {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #a52218;
+    padding: 0.5rem 2.2rem;
+    border: 1px solid #b42318;
+    background: #fdeceb;
+    border-radius: 2rem;
+}
+
+.studentLayout :global(.tickets-card) {
+    border: 1px solid #e3ebe5;
+}
+
+.studentLayout :global(.your-tickets-container) h2 {
+    font-size: 1.3rem;
+}
+
+/* Edit profile */
+.studentLayout :global(.edit-profile-form) {
+    gap: 1rem;
+    padding: 1.5rem 1.75rem;
+    background: #fff;
+    border: 1px solid #e3ebe5;
+    border-radius: 1rem;
+    box-shadow: var(--shadow-card-admin);
+}
+
+.studentLayout :global(.edit-section-title) {
+    font-size: 1.1rem;
+    color: #14311f;
+}
+
+.studentLayout :global(.edit-section-note) {
+    margin-top: -0.5rem;
+    font-size: 0.78rem;
+    color: #6b776f;
+}
+
+.studentLayout :global(.profile-requests) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1.25rem 1.5rem;
+    background: #fff;
+    border: 1px solid #e3ebe5;
+    border-radius: 1rem;
+    box-shadow: var(--shadow-card-admin);
+}
+
+.studentLayout :global(.profile-requests) h2 {
+    font-size: 1.1rem;
+    color: #14311f;
+}
+
+.studentLayout :global(.profile-request-row) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid #eef2ef;
+    text-transform: capitalize;
+}
+
+@media print {
+    .studentLayout :global(.receipt-actions) { display: none !important; }
+    .studentLayout :global(.receipt-container-card) { box-shadow: none; border: 1px solid #ccc; }
+}
+
+/* Tighter dashboard rows and compact row actions */
+.studentLayout :global(.hero-dues), .studentLayout :global(.payment-history-card) {
+    gap: 0.35rem;
+}
+
+.studentLayout :global(.due-row-actions) :global(.hero-dues-btn) {
+    width: auto;
+    min-width: 5.5rem;
+    min-height: 2.5rem;
+    padding: 0.55rem 1rem;
+    font-size: 0.75rem;
+}
+
+.studentLayout :global(.history-row-side) :global(.payment-history-btn) {
+    width: auto;
+    min-height: 2.5rem;
+    padding: 0.55rem 1rem;
+    font-size: 0.75rem;
+}
+
+/* Profile form rhythm */
+.studentLayout :global(.edit-profile-form-input-container) {
+    gap: 1rem 1.5rem;
+}
+
+.studentLayout :global(.edit-section-title) {
+    margin-top: 0.85rem;
+}
+
+.studentLayout :global(.edit-profile-form-buttons) {
+    justify-content: flex-start;
+    gap: 0.75rem;
+}
+
+.studentLayout :global(.edit-profile-form-buttons) button {
+    flex: 0 0 auto;
+    min-width: 9rem;
+    padding: 0.6rem 1.4rem;
+}
+
+.studentLayout :global(.bank-payments-container) > p {
+    font-size: 0.85rem;
+    color: #6b776f;
+}
+
+.studentLayout :global(.bank-payments-container-input) input[readonly] {
+    background: #eef2ef;
+    color: #4f6157;
+}
+
+@media (max-width: 900px) {
+    .studentLayout :global(.receipt-container-state) {
+        display: inline-flex !important;
+    }
+}
+
+/* Compact ticket rows */
+.studentLayout :global(.ticket-card-name) {
+    display: block;
+    gap: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #14311f;
+}
+
+.studentLayout :global(.ticket-id) {
+    margin-top: 0.15rem;
+    color: #6b776f;
+    font-size: 0.75rem;
+}
+
+.studentLayout :global(.ticket-approved), .studentLayout :global(.ticket-pending), .studentLayout :global(.ticket-rejected) {
+    padding: 0.35rem 1.1rem;
+    border-radius: 999px;
+    text-transform: capitalize;
+}
+
+.studentLayout header {
+    background: rgba(255, 255, 255, 0.88);
+}
+
+@media (max-width: 480px) {
+    .studentLayout :global(.receipt-container-card-heading-logo) h1 {
+        font-size: 1.1rem;
+        line-height: 1.15;
+    }
+
+    .studentLayout :global(.receipt-container-card-heading-logo) p {
+        font-size: 0.65rem;
+        white-space: nowrap;
+    }
+
+    .studentLayout :global(.receipt-container-state) {
+        padding: 0.25rem 0.55rem;
+        font-size: 0.62rem;
+    }
+}
+
+/* ------------------------------------------------------------
+   Design-reference alignment: generous cards, large pills
+   ------------------------------------------------------------ */
+.studentLayout :global(.hero-dues),
+.studentLayout :global(.payment-history-card) {
+    padding: 2.4rem 2.75rem;
+    border-radius: 1.5rem;
+    border: 1px solid #e6efe9;
+    box-shadow: 0 1px 2px rgba(20, 49, 31, 0.04), 0 8px 24px rgba(20, 49, 31, 0.04);
+}
+
+.studentLayout :global(.hero-dues) h2,
+.studentLayout :global(.payment-history-card) h2 {
+    font-size: 1.5rem;
+    letter-spacing: -0.01em;
+}
+
+.studentLayout :global(.hero-dues-list),
+.studentLayout :global(.payment-history-card-info) {
+    gap: 0;
+    margin-top: 1.1rem;
+}
+
+.studentLayout :global(.due-row),
+.studentLayout :global(.history-row) {
+    min-height: 6.4rem;
+    padding: 1.5rem 0;
+    border-bottom: 1px solid #d7ded9;
+}
+
+.studentLayout :global(.due-row-title),
+.studentLayout :global(.history-row-title) {
+    font-size: 1rem;
+    font-weight: 500;
+}
+
+.studentLayout :global(.due-row-meta),
+.studentLayout :global(.history-row-meta) {
+    margin-top: 0.55rem;
+    gap: 0.6rem;
+    font-size: 0.8rem;
+}
+
+.studentLayout :global(.due-row-side),
+.studentLayout :global(.history-row-side) {
+    gap: 1.4rem;
+}
+
+.studentLayout :global(.due-row-amount),
+.studentLayout :global(.history-row-amount) {
+    font-size: 1.1rem;
+}
+
+.studentLayout :global(.due-row) :global(.status-pill),
+.studentLayout :global(.history-row) :global(.status-pill) {
+    min-width: 9rem;
+    justify-content: center;
+    padding: 0.8rem 1.3rem;
+    border-width: 1.5px;
+    font-size: 0.9rem;
+}
+
+.studentLayout :global(.due-row) :global(.status-pill)::before,
+.studentLayout :global(.history-row) :global(.status-pill)::before {
+    display: none;
+}
+
+.studentLayout :global(.due-row-actions) :global(.hero-dues-btn),
+.studentLayout :global(.history-row-side) :global(.payment-history-btn) {
+    width: 9.5rem;
+    min-height: 3rem;
+    padding: 0.7rem 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.8rem;
+}
+
+.studentLayout :global(.student-summary article) {
+    padding: 1.25rem 1.5rem;
+    border-radius: 1.25rem;
+}
+
+.studentLayout :global(.your-tickets-container) {
+    gap: 1.25rem;
+}
+
+.studentLayout :global(.tickets-card) {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1.4rem 1.6rem;
+    border-radius: 1rem;
+    background: #fff;
+}
+
+.studentLayout :global(.ticket-card-head) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.studentLayout :global(.ticket-card-date) {
+    font-size: 0.85rem;
+    color: #4c5a52;
+}
+
+.studentLayout :global(.ticket-card-body),
+.studentLayout :global(.ticket-card-meta) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1.1rem;
+}
+
+.studentLayout :global(.ticket-card-amount) {
+    font-family: var(--font-heading);
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #14311f;
+}
+
+.studentLayout :global(.ticket-card-body) :global(.status-pill) {
+    min-width: 8.5rem;
+    justify-content: center;
+    padding: 0.55rem 1rem;
+    border-width: 1.5px;
+    font-size: 0.8rem;
+    text-transform: capitalize;
+}
+
+.studentLayout :global(.ticket-card-body) :global(.status-pill)::before {
+    display: none;
+}
+
+.studentLayout :global(.ticket-card-matric),
+.studentLayout :global(.ticket-card-code) {
+    font-size: 0.75rem;
+    font-style: italic;
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+.studentLayout :global(.ticket-card-matric) {
+    color: #3f5a4b;
+}
+
+.studentLayout :global(.ticket-card-due) {
+    font-size: 0.78rem;
+    color: #6b776f;
+}
+
+@media (max-width: 640px) {
+    .studentLayout :global(.hero-dues),
+    .studentLayout :global(.payment-history-card) {
+        padding: 1.5rem 1.25rem;
+        border-radius: 1.25rem;
+    }
+
+    .studentLayout :global(.hero-dues) h2,
+    .studentLayout :global(.payment-history-card) h2 {
+        font-size: 1.25rem;
+    }
+
+    .studentLayout :global(.due-row),
+    .studentLayout :global(.history-row) {
+        min-height: 0;
+        padding: 1.1rem 0;
+    }
+
+    .studentLayout :global(.due-row) :global(.status-pill),
+    .studentLayout :global(.history-row) :global(.status-pill) {
+        min-width: 0;
+        padding: 0.5rem 0.9rem;
+        font-size: 0.8rem;
+    }
+
+    .studentLayout :global(.due-row-actions) :global(.hero-dues-btn),
+    .studentLayout :global(.history-row-side) :global(.payment-history-btn) {
+        width: auto;
+        min-height: 2.6rem;
+    }
+
+    .studentLayout :global(.tickets-card) {
+        padding: 1.15rem 1.2rem;
+    }
+
+    .studentLayout :global(.ticket-card-amount) {
+        font-size: 1.7rem;
+    }
+}
+
+.studentLayout :global(.due-row-side),
+.studentLayout :global(.history-row-side) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+    .studentLayout :global(.due-row-side),
+    .studentLayout :global(.history-row-side) {
+        gap: 0.75rem;
+    }
+}
+
+.studentLayout :global(.tickets-card) {
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+}
+
+.studentLayout :global(.your-tickets-container) h2 {
+    font-size: 2rem;
+}
+
+.studentLayout :global(.bank-payments-container) form button {
+    min-width: 16rem;
+}
+
+@media (max-width: 640px) {
+    .studentLayout :global(.your-tickets-container) h2 {
+        font-size: 1.5rem;
+    }
+
+    .studentLayout :global(.bank-payments-container) form button {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+.studentLayout :global(.header-user) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin-right: 0.35rem;
+    line-height: 1.25;
+    text-align: right;
+}
+
+.studentLayout :global(.header-user) strong {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #14311f;
+}
+
+.studentLayout :global(.header-user) span {
+    font-size: 0.7rem;
+    color: #6b776f;
+}
+
+@media (max-width: 900px) {
+    .studentLayout :global(.header-user) {
+        display: none;
+    }
+}

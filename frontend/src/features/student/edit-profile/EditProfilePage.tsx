@@ -1,0 +1,49 @@
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { apiClient } from '../../../api/client';
+import { errorText, useData } from '../../../lib/useData';
+import styles from './EditProfile.module.css';
+
+type User = { full_name: string; email: string; phone: string | null; matric: string | null; level: string; department_id: number };
+const locked = [['matric', 'Matric Number'], ['department', 'Department'], ['level', 'Level']] as const;
+
+export function EditProfilePage() {
+  const me = useData<{ user: User }>('auth/me');
+  const departments = useData<{ departments: { id: number; name: string }[] }>('departments');
+  const requests = useData<{ requests: { id: number; type: string; payload: string; status: string; reason: string | null }[] }>('requests');
+  const [message, setMessage] = useState('');
+  const user = me.data?.user;
+  const current = { matric: user?.matric ?? '', level: user?.level ?? '', department: departments.data?.departments.find((d) => d.id === user?.department_id)?.name ?? '' };
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const v = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
+    setMessage('Saving…');
+    try {
+      await apiClient.request('students/me', { method: 'PATCH', body: { fullName: v.fullName, email: v.email, phone: v.phone, currentPassword: v.currentPassword } });
+      let asked = false;
+      for (const [key] of locked) {
+        if (!v[key] || v[key].toUpperCase() === current[key].toUpperCase()) continue;
+        if (key === 'matric' && !user?.matric) await apiClient.request('students/me/matric', { method: 'POST', body: { matricNo: v[key] } });
+        else { await apiClient.request('requests', { method: 'POST', body: { type: 'PROFILE', field: key, value: v[key] } }); asked = true; }
+      }
+      if (v.password) await apiClient.request('auth/password', { method: 'POST', body: { currentPassword: v.currentPassword, password: v.password } });
+      await Promise.all([me.reload(), requests.reload()]);
+      setMessage(asked ? 'Saved. Your other changes are waiting for super admin approval.' : 'Saved.');
+    } catch (e) { setMessage(errorText(e)); }
+  };
+  const field = (name: string, label: string, value = '', type = 'text', required = false) => <div className="edit-profile-input" key={name}><label htmlFor={`edit-${name}`}>{label}</label><input id={`edit-${name}`} name={name} type={type} defaultValue={value} required={required} /></div>;
+  return <main className={styles.page}><div className="mobile-profile-nav"><Link to="/student/dashboard"><div><img src="/assets/icons/dashboard-student-nav.svg" alt="" /></div><span>Dashboard</span></Link><Link to="/student/bank-payments"><div><img src="/assets/icons/bank-payments-student-nav.svg" alt="" /></div><span>Bank Payments</span></Link></div><h1>Edit Profile</h1>
+    <p role="status">{message || me.error || 'Matric number, department and level changes need super admin approval.'}</p>
+    {user && departments.data && <form className="edit-profile-form" onSubmit={save}>
+      <h2 className="edit-section-title">Personal details</h2><p className="edit-section-note">Your name, email and phone number update straight away. The fields below that are marked for approval are sent to a super admin.</p>
+      <div className="edit-profile-form-input-container">
+      {field('fullName', 'Full Name', user.full_name, 'text', true)}{field('matric', 'Matric Number', current.matric)}
+      <div className="edit-profile-input"><label htmlFor="edit-department">Department</label><select id="edit-department" name="department" defaultValue={current.department}>{departments.data.departments.map((d) => <option key={d.id}>{d.name}</option>)}</select></div>
+      <div className="edit-profile-input"><label htmlFor="edit-level">Level</label><select id="edit-level" name="level" defaultValue={current.level}>{['100', '200', '300', '400', 'EXT'].map((l) => <option key={l}>{l}</option>)}</select></div>
+      {field('email', 'Email', user.email, 'email', true)}{field('phone', 'Phone Number', user.phone ?? '', 'tel', true)}
+      </div>
+      <h2 className="edit-section-title">Account security</h2><p className="edit-section-note">Enter your current password to change your email, or to set a new password.</p>
+      <div className="edit-profile-form-input-container">{field('currentPassword', 'Current Password', '', 'password')}{field('password', 'New Password', '', 'password')}</div>
+      <div className="edit-profile-form-buttons"><button type="submit" className="edit-profile-form-buttons-edit-changes">Save Changes</button><button type="reset">Revert Changes</button></div></form>}
+    {!!requests.data?.requests.length && <section className="profile-requests"><h2>Your requests</h2>{requests.data.requests.map((r) => <div className="profile-request-row" key={r.id}><div><p className="cell-strong">{r.type.replaceAll('_', ' ').toLowerCase()}</p><p className="cell-sub">{r.reason || 'Waiting for review.'}</p></div><span className={`status-pill ${r.status === 'APPROVED' ? 'is-success' : r.status === 'REJECTED' ? 'is-danger' : 'is-warning'}`}>{r.status.toLowerCase()}</span></div>)}</section>}</main>;
+}

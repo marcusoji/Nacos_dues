@@ -1,0 +1,37 @@
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { apiClient } from '../../../api/client';
+import { errorText, naira } from '../../../lib/useData';
+import styles from './StudentReceipt.module.css';
+
+type Receipt = { name: string; matric: string | null; department: string; due: string; session: string; amountKobo: number; paidAt: string };
+
+export function StudentReceiptPage() {
+  const code = useSearchParams()[0].get('code') ?? '';
+  const [receipt, setReceipt] = useState<Receipt>(); const [message, setMessage] = useState('Loading…');
+  useEffect(() => {
+    apiClient.request<{ status: string; receipt: Receipt | null }>('receipts/verification', { method: 'POST', body: { code } })
+      .then((r) => { setReceipt(r.receipt ?? undefined); setMessage(r.receipt ? '' : 'No valid receipt found.'); }, (e) => setMessage(errorText(e)));
+  }, [code]);
+  const paid = receipt ? new Date(receipt.paidAt).toLocaleDateString('en-NG', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
+  const rows: [string, string][] = receipt ? [['Receipt code', code], ['Student name', receipt.name], ['Matric number', receipt.matric ?? 'Not yet added'], ['Department', receipt.department], ['Session', receipt.session], ['Due', receipt.due]] : [];
+  return <main className={styles.page}><Link to="/student/dashboard" className="back-to-dashboard"><div><img src="/assets/icons/green-back-arrow.svg" alt="" /></div><p>Back</p></Link><div className="receipt-container">
+    {receipt ? <div className="receipt-container-card">
+      <div className="receipt-container-card-heading">
+        <div className="receipt-container-card-heading-logo">
+          <div className="receipt-container-card-heading-logo-img-container"><img src="/assets/icons/nacos-logo.svg" alt="NACOS logo" /></div>
+          <div><h1>Payment Receipt</h1><p className="receipt-subtitle">NACOS · Delta State University</p></div>
+        </div>
+        <p className="receipt-container-state">Verified</p>
+      </div>
+      <div className="receipt-container-card-main">
+        <div className="receipt-amount"><p>{naira(receipt.amountKobo)}</p><span className="receipt-amount-status">Paid</span><p>{receipt.due}</p></div>
+        <div className="receipt-details">
+          {rows.map(([k, v]) => <div className="receipt-details-info" key={k}><p>{k}</p><p>{v}</p></div>)}
+          <div className="receipt-details-info"><p>Date paid</p><p>{paid}</p></div>
+        </div>
+        <p className="receipt-footnote">Anyone can confirm this receipt with code <strong>{code}</strong>. Print it or keep the link for your records.</p>
+      </div>
+    </div> : <p role="status" className="ui-note">{message}</p>}
+    <div className="receipt-actions"><button type="button" className="dues-action print-receipt-btn" disabled={!receipt} onClick={() => window.print()}>Print receipt</button><Link className="dues-action" to={`/receipt-verification?code=${encodeURIComponent(code)}`}>Verify online</Link><Link className="dues-action" to="/student/dashboard">Back to dashboard</Link></div></div></main>;
+}
