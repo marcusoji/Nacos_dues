@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
 import { ReceiptDocument } from '../../../components/print/ReceiptDocument';
 import { Contacts } from '../../../lib/SiteInfo';
@@ -12,7 +12,8 @@ type Result = { state: 'valid' | 'invalid' | 'error' | 'checking'; receipt?: Rec
 
 export function ReceiptVerificationPage() {
   const [result, setResult] = useState<Result>();
-  const initial = useSearchParams()[0].get('code') ?? '';
+  const params = useParams();
+  const initial = useSearchParams()[0].get('code') ?? params.code ?? '';
   const [verifiedCode, setVerifiedCode] = useState(initial);
   const verify = async (code: string) => {
     setVerifiedCode(code);

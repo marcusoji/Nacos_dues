@@ -18,7 +18,7 @@ const longDate = (value: string) => new Date(value).toLocaleDateString('en-NG', 
 export function ReceiptDocument({ receipt, kind = 'receipt' }: { receipt: PrintableReceipt; kind?: 'receipt' | 'verification' }) {
   const verification = kind === 'verification';
   const generated = new Date().toLocaleString('en-NG', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const verifyUrl = `${window.location.origin}/receipt-verification?code=${encodeURIComponent(receipt.code)}`;
+  const verifyUrl = `${window.location.origin}/v/${encodeURIComponent(receipt.code)}`;
   return <article className={styles.document}>
     <div className={styles.letterhead}>
       <div className={styles.brand}>
@@ -64,7 +64,7 @@ export function ReceiptDocument({ receipt, kind = 'receipt' }: { receipt: Printa
 
     <div className={styles.marks}>
       <div className={styles.qr}>
-        <QRCodeSVG value={verifyUrl} size={88} level="M" bgColor="#ffffff" fgColor="#0c3a1b" includeMargin aria-label="Scan to verify this receipt" />
+        <QRCodeSVG value={verifyUrl} size={112} level="M" bgColor="#ffffff" fgColor="#000000" includeMargin shapeRendering="crispEdges" aria-label="Scan to verify this receipt" />
         <span>Scan to verify</span>
       </div>
       <div className={styles.signature}><i /><span>Faculty President</span><small>Signature / date</small></div>

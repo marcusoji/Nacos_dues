@@ -15,7 +15,7 @@ export function StudentReceiptPage() {
       .then((r) => { setReceipt(r.receipt ?? undefined); setMessage(r.receipt ? '' : 'No valid receipt found.'); }, (e) => setMessage(errorText(e)));
   }, [code]);
   const paid = receipt ? new Date(receipt.paidAt).toLocaleDateString('en-NG', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
-  const verifyUrl = `${window.location.origin}/receipt-verification?code=${encodeURIComponent(code)}`;
+  const verifyUrl = `${window.location.origin}/v/${encodeURIComponent(code)}`;
   const rows: [string, string][] = receipt ? [['Receipt code', code], ['Student name', receipt.name], ['Matric number', receipt.matric ?? 'Not yet added'], ['Department', receipt.department], ['Session', receipt.session], ['Due', receipt.due]] : [];
   return <main className={styles.page}><div className={styles.screen}><Link to="/student/dashboard" className="back-to-dashboard"><div><img src="/assets/icons/green-back-arrow.svg" alt="" /></div><p>Back</p></Link><div className="receipt-container">
     {receipt ? <div className="receipt-container-card">
@@ -34,7 +34,7 @@ export function StudentReceiptPage() {
         </div>
         <p className="receipt-footnote">Anyone can confirm this receipt with code <strong>{code}</strong>. Print it or keep the link for your records.</p>
         <div className={styles.marks}>
-          <div className={styles.qr}><QRCodeSVG value={verifyUrl} size={76} level="M" bgColor="#ffffff" fgColor="#0c3a1b" includeMargin aria-label="Scan to verify this receipt" /><span>Scan to verify</span></div>
+          <div className={styles.qr}><QRCodeSVG value={verifyUrl} size={112} level="M" bgColor="#ffffff" fgColor="#000000" includeMargin shapeRendering="crispEdges" aria-label="Scan to verify this receipt" /><span>Scan to verify</span></div>
           <div className={styles.signature}><i /><span>Faculty President</span></div>
           <div className={styles.signature}><i /><span>Association Treasurer</span></div>
         </div>

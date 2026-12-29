@@ -2,6 +2,10 @@
 .screen { display: block; }
 @media print {
     .screen { display: block !important; }
+    .screen :global(.receipt-container-card-main) { background: #fff !important; }
+    .screen :global(.receipt-details-info) { background: #fff !important; box-shadow: none !important; }
+    .screen .qr svg { width: 30mm !important; height: 30mm !important; padding: 1mm !important; }
+    .screen .qr span { font-size: 6pt !important; }
 }
 
 .marks {
@@ -21,8 +25,8 @@
 }
 
 .qr svg {
-    width: 4.5rem;
-    height: 4.5rem;
+    width: 5.5rem;
+    height: 5.5rem;
     padding: 0.25rem;
     border: 1px solid #dbe7df;
     border-radius: 0.45rem;
@@ -54,7 +58,7 @@
 
 @media (max-width: 420px) {
     .marks { gap: 0.55rem; }
-    .qr svg { width: 3.9rem; height: 3.9rem; }
+    .qr svg { width: 4.6rem; height: 4.6rem; }
     .signature span { font-size: 0.55rem; }
 }
 
