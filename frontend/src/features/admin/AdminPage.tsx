@@ -54,8 +54,12 @@ function Table({ rows, columns, error, empty = 'Nothing to show yet.', className
   return <div className={`${styles.tableCard} ${className ?? ''}`}>
     <div ref={tableRef} className={`${styles.tableWrap} ui-table`}>
       <table><thead><tr>{columns.map(([h], i) => <th key={`${h}-${i}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{h}</th>)}</tr></thead>
-        <tbody>{rows?.length ? allRows.map((r, i) => <tr key={r.id ?? r.reference ?? i} className={i < firstVisible || i >= lastVisible ? styles.printRow : undefined}>{columns.map(([h, cell], j) => <td key={`${h}-${j}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{cell(r)}</td>)}</tr>)
-          : <tr><td colSpan={columns.length}><div className="ui-empty" role="status">
+        <tbody>{rows?.length ? allRows.map((r, i) => <tr key={r.id ?? r.reference ?? i} className={i < firstVisible || i >= lastVisible ? styles.printRow : undefined}>{columns.map(([h, cell], j) => {
+          const content = cell(r);
+          const empty = content === '' || content === null || content === undefined || content === false;
+          return <td key={`${h}-${j}`} data-label={h || undefined} data-empty={empty ? 'true' : undefined} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{content}</td>;
+        })}</tr>)
+          : <tr className={styles.emptyRow}><td colSpan={columns.length} className={styles.emptyCell}><div className="ui-empty" role="status">
             <span className="ui-empty-icon" aria-hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M9.5 13h5M9.5 16h3" /></svg></span>
             <strong>{error ? 'Could not load this list' : rows ? empty : 'Loading…'}</strong>
             {error && <span>{error}</span>}
@@ -343,11 +347,11 @@ function SummaryTable({ rows, error }: { rows: Row[]; error?: string }) {
       const expected = Number(row.expected ?? 0);
       const rate = expected ? Math.min(100, Math.round((Number(row.collected ?? 0) / expected) * 100)) : 0;
       return <tr key={String(row.department)}>
-        <td className={reportStyles.dept}>{String(row.department ?? '—')}</td>
-        <td className={reportStyles.num}>{Number(row.students ?? 0).toLocaleString('en-NG')}</td>
-        <td className={reportStyles.num}>{naira(Number(row.expected ?? 0) * 100)}</td>
-        <td className={reportStyles.num}>{naira(Number(row.collected ?? 0) * 100)}</td>
-        <td className={`${reportStyles.num} ${Number(row.outstanding ?? 0) > 0 ? reportStyles.owed : ''}`}><div className={reportStyles.cellStack}><span>{naira(Number(row.outstanding ?? 0) * 100)}</span><span className={reportStyles.rate}><span className={reportStyles.rateBar}><span style={{ width: `${rate}%` }} /></span><em>{rate}%</em></span></div></td>
+        <td data-label="Department" className={reportStyles.dept}>{String(row.department ?? '—')}</td>
+        <td data-label="Students" className={reportStyles.num}>{Number(row.students ?? 0).toLocaleString('en-NG')}</td>
+        <td data-label="Expected" className={reportStyles.num}>{naira(Number(row.expected ?? 0) * 100)}</td>
+        <td data-label="Collected" className={reportStyles.num}>{naira(Number(row.collected ?? 0) * 100)}</td>
+        <td data-label="Outstanding" className={`${reportStyles.num} ${Number(row.outstanding ?? 0) > 0 ? reportStyles.owed : ''}`}><div className={reportStyles.cellStack}><span>{naira(Number(row.outstanding ?? 0) * 100)}</span><span className={reportStyles.rate}><span className={reportStyles.rateBar}><span style={{ width: `${rate}%` }} /></span><em>{rate}%</em></span></div></td>
       </tr>;
     })}</tbody>
   </table></div>;

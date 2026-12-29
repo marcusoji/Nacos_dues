@@ -25,6 +25,25 @@
 .tableWrap { overflow:auto; background:white; }
 .printRow { display:none; }
 @media print { .printRow { display:table-row !important; } }
+@media (max-width:640px) {
+    .tableCard { overflow:visible; background:transparent; box-shadow:none; }
+    .tableWrap { max-height:none; overflow:visible; }
+    .tableWrap table { display:block; min-width:0; }
+    .tableWrap thead { display:none; }
+    .tableWrap tbody { display:grid; gap:.75rem; }
+    .tableWrap tbody tr { display:block; padding:.85rem .95rem; border:1px solid #e3ebe5; border-radius:.85rem; background:#fff; box-shadow:0 8px 22px -20px rgba(12,58,27,.55); }
+    .tableWrap tbody tr:nth-child(even) { background:#fff; }
+    .tableWrap tbody td { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; padding:.32rem 0; border:0; font-size:.82rem; text-align:right; white-space:normal; overflow-wrap:anywhere; }
+    .tableWrap tbody td::before { content:attr(data-label); flex:0 0 36%; padding-top:.08rem; color:#6b776f; font-size:.66rem; font-weight:800; letter-spacing:.04em; text-align:left; text-transform:uppercase; }
+    .tableWrap tbody td[data-empty="true"] { display:none; }
+    .tableWrap tbody td:not([data-label])::before { display:none; }
+    .tableWrap tbody td:not([data-label]) { justify-content:flex-end; padding-top:.45rem; }
+    .tableWrap tbody td .ui-actions { flex-wrap:wrap; justify-content:flex-end; }
+    .tableWrap tbody tr:hover td, .tableWrap tbody tr:nth-child(even) td { background:transparent; }
+    .tableWrap tbody tr.emptyRow { padding:0; border:0; background:transparent; box-shadow:none; }
+    .tableWrap tbody td.emptyCell { display:block; padding:0; }
+    .tableWrap tbody td.emptyCell::before { display:none; }
+}
 .pagination { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.85rem 1rem; border-top:1px solid #e4e8e5; background:#fff; color:#59645e; font-size:.8rem; }
 .paginationInfo strong, .pageCount strong { color:#14311f; }
 .paginationActions { display:flex; align-items:center; gap:.55rem; }

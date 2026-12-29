@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
 import { ReceiptDocument } from '../../../components/print/ReceiptDocument';
@@ -15,6 +16,7 @@ export function StudentReceiptPage() {
       .then((r) => { setReceipt(r.receipt ?? undefined); setMessage(r.receipt ? '' : 'No valid receipt found.'); }, (e) => setMessage(errorText(e)));
   }, [code]);
   const paid = receipt ? new Date(receipt.paidAt).toLocaleDateString('en-NG', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
+  const verifyUrl = `${window.location.origin}/receipt-verification?code=${encodeURIComponent(code)}`;
   const rows: [string, string][] = receipt ? [['Receipt code', code], ['Student name', receipt.name], ['Matric number', receipt.matric ?? 'Not yet added'], ['Department', receipt.department], ['Session', receipt.session], ['Due', receipt.due]] : [];
   return <main className={styles.page}><div className={styles.screen}><Link to="/student/dashboard" className="back-to-dashboard"><div><img src="/assets/icons/green-back-arrow.svg" alt="" /></div><p>Back</p></Link><div className="receipt-container">
     {receipt ? <div className="receipt-container-card">
@@ -32,6 +34,11 @@ export function StudentReceiptPage() {
           <div className="receipt-details-info"><p>Date paid</p><p>{paid}</p></div>
         </div>
         <p className="receipt-footnote">Anyone can confirm this receipt with code <strong>{code}</strong>. Print it or keep the link for your records.</p>
+        <div className={styles.marks}>
+          <div className={styles.qr}><QRCodeSVG value={verifyUrl} size={76} level="M" bgColor="#ffffff" fgColor="#0c3a1b" includeMargin aria-label="Scan to verify this receipt" /><span>Scan to verify</span></div>
+          <div className={styles.signature}><i /><span>Faculty President</span></div>
+          <div className={styles.signature}><i /><span>Association Treasurer</span></div>
+        </div>
       </div>
     </div> : <p role="status" className="ui-note">{message}</p>}
     <div className="receipt-actions"><button type="button" className="dues-action print-receipt-btn" disabled={!receipt} onClick={() => window.print()}>Print receipt</button><Link className="dues-action" to={`/receipt-verification?code=${encodeURIComponent(code)}`}>Verify online</Link><Link className="dues-action" to="/student/dashboard">Back to dashboard</Link></div></div></div>{receipt && <ReceiptDocument receipt={{ ...receipt, code }} />}</main>;

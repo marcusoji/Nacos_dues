@@ -624,3 +624,17 @@
         display: none !important;
     }
 }
+
+@media (max-width: 640px) {
+    .tableWrap { overflow: visible; margin: 0; }
+    .table { display: block; min-width: 0; width: 100%; }
+    .table thead { display: none; }
+    .table tbody { display: grid; gap: .6rem; }
+    .table tbody tr { display: block; padding: .7rem .8rem; border: 1px solid #e3ebe5; border-radius: .75rem; background: #fff; }
+    .table tbody tr:hover { background: #fff; }
+    .table td { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: .26rem 0; border: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+    .table td::before { content: attr(data-label); flex: 0 0 38%; color: #748178; font-size: .62rem; font-weight: 800; letter-spacing: .05em; text-align: left; text-transform: uppercase; }
+    .table td.num { text-align: right; }
+    .table td .cellStack { align-items: flex-end; }
+    .listTable table { min-width: 0 !important; }
+}

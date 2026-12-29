@@ -3,3 +3,67 @@
 @media print {
     .screen { display: none !important; }
 }
+
+.marks {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr;
+    align-items: end;
+    gap: 0.9rem;
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px dashed #cfdcd4;
+}
+
+.qr {
+    display: grid;
+    justify-items: center;
+    gap: 0.3rem;
+}
+
+.qr svg {
+    width: 4.5rem;
+    height: 4.5rem;
+    padding: 0.25rem;
+    border: 1px solid #dbe7df;
+    border-radius: 0.45rem;
+    background: #fff;
+}
+
+.qr span {
+    color: #718078;
+    font-size: 0.55rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.signature {
+    min-width: 0;
+    padding-top: 0.85rem;
+    border-top: 1px solid #14311f;
+    text-align: center;
+}
+
+.signature span {
+    display: block;
+    color: #14311f;
+    font-size: 0.61rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+@media (max-width: 420px) {
+    .marks { gap: 0.55rem; }
+    .qr svg { width: 3.9rem; height: 3.9rem; }
+    .signature span { font-size: 0.55rem; }
+}
+
+@media (max-width: 640px) {
+    .screen :global(.receipt-container-card-main) { padding: .65rem 1rem 1.15rem; }
+    .screen :global(.receipt-amount) { margin-bottom: .7rem; padding: .55rem 0 .7rem; }
+    .screen :global(.receipt-details) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+    .screen :global(.receipt-details-info) { flex-direction: column; align-items: flex-start; gap: .15rem; padding: .45rem .6rem !important; }
+    .screen :global(.receipt-details-info) p:first-child { font-size: .6rem !important; letter-spacing: .04em; }
+    .screen :global(.receipt-details-info) p:last-of-type { font-size: .76rem !important; line-height: 1.3; text-align: left; overflow-wrap: anywhere; }
+    .screen :global(.receipt-footnote) { margin: .7rem 0 0; font-size: .62rem; line-height: 1.45; }
+}

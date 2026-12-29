@@ -5,7 +5,7 @@
 @media print {
     @page {
         size: A4 portrait;
-        margin: 14mm 15mm;
+        margin: 12mm 14mm;
     }
 
     .document {
@@ -98,7 +98,7 @@
 
     .rule {
         height: 1.6mm;
-        margin: 6mm 0 9mm;
+        margin: 5mm 0 6mm;
         background: #0c3a1b;
     }
 
@@ -121,7 +121,7 @@
     .titleRow h1 {
         margin: 0;
         font-family: var(--font-heading), sans-serif;
-        font-size: 30pt;
+        font-size: 25pt;
         font-weight: 700;
         letter-spacing: -0.05em;
         line-height: 0.95;
@@ -129,16 +129,16 @@
 
     .lede {
         max-width: 120mm;
-        margin: 4mm 0 0;
+        margin: 3mm 0 0;
         color: #506157;
-        font-size: 8.5pt;
+        font-size: 8pt;
         line-height: 1.55;
     }
 
     .seal {
-        flex: 0 0 29mm;
-        width: 29mm;
-        height: 29mm;
+        flex: 0 0 24mm;
+        width: 24mm;
+        height: 24mm;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -173,8 +173,8 @@
         align-items: flex-end;
         justify-content: space-between;
         gap: 10mm;
-        margin-top: 9mm;
-        padding: 5mm;
+        margin-top: 6mm;
+        padding: 4mm;
         border-radius: 2.5mm;
         background: #f2faf5;
         border: 1px solid #dcebe1;
@@ -193,7 +193,7 @@
         display: block;
         margin-top: 1mm;
         font-family: var(--font-heading), sans-serif;
-        font-size: 24pt;
+        font-size: 20pt;
         letter-spacing: -0.05em;
         line-height: 1;
     }
@@ -210,16 +210,16 @@
     }
 
     .amountMeta strong {
-        font-size: 14pt;
+        font-size: 12pt;
         letter-spacing: -0.03em;
     }
 
     .details {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 5mm 8mm;
-        margin-top: 9mm;
-        padding-top: 5mm;
+        gap: 4mm 7mm;
+        margin-top: 6mm;
+        padding-top: 4mm;
         border-top: 1px solid #dbe7df;
     }
 
@@ -253,8 +253,8 @@
         display: flex;
         align-items: flex-start;
         gap: 4mm;
-        margin-top: 9mm;
-        padding: 4.5mm;
+        margin-top: 6mm;
+        padding: 3.5mm;
         border: 1px solid #d7e9de;
         border-radius: 2.5mm;
         background: #fbfdfb;
@@ -294,36 +294,47 @@
         word-break: break-all;
     }
 
-    .signoff {
+    .marks {
         display: grid;
-        grid-template-columns: 1fr 1fr 0.9fr;
-        gap: 10mm;
-        margin-top: 13mm;
+        grid-template-columns: 24mm 1fr 1fr;
+        align-items: end;
+        gap: 8mm;
+        margin-top: 7mm;
+        padding-top: 1mm;
         page-break-inside: avoid;
         break-inside: avoid;
     }
 
-    .signoff div {
-        position: relative;
-        padding-top: 8mm;
+    .qr {
+        display: grid;
+        justify-items: center;
+        gap: 1.2mm;
+        padding: 2mm 1.5mm 1.5mm;
+        border: 1px solid #dbe7df;
+        border-radius: 2mm;
+        background: #fff;
     }
 
-    .signoff span {
+    .qr svg {
         display: block;
-        color: #718078;
-        font-size: 5.8pt;
+        width: 20mm;
+        height: 20mm;
+    }
+
+    .qr span {
+        color: #65756a;
+        font-size: 4.8pt;
         font-weight: 800;
-        letter-spacing: 0.1em;
+        letter-spacing: 0.08em;
         text-transform: uppercase;
     }
 
-    .signoff strong {
-        display: block;
-        margin-top: 1mm;
-        font-size: 7.5pt;
+    .signature {
+        position: relative;
+        padding-top: 9mm;
     }
 
-    .signoff i {
+    .signature i {
         position: absolute;
         top: 0;
         left: 0;
@@ -332,21 +343,19 @@
         border-top: 0.8px solid #0c3a1b;
     }
 
-    .footerNote {
-        align-self: end;
-        min-height: 21mm;
-        padding: 4mm 5mm !important;
-        border: 1px solid #dbe7df;
-        border-radius: 2mm;
-        background: #f2f9f4;
-        text-align: left;
+    .signature span {
+        display: block;
+        color: #14311f;
+        font-size: 7.2pt;
+        font-weight: 800;
+        letter-spacing: 0.02em;
     }
 
-    .footerNote small {
+    .signature small {
         display: block;
-        margin-top: 1mm;
+        margin-top: 0.6mm;
         color: #718078;
-        font-size: 5.8pt;
+        font-size: 5.6pt;
     }
 
     .footer {
@@ -354,7 +363,7 @@
         align-items: flex-end;
         justify-content: space-between;
         gap: 8mm;
-        margin-top: 10mm;
+        margin-top: 7mm;
         padding-top: 3mm;
         border-top: 1px solid #dbe7df;
         color: #718078;

@@ -146,7 +146,7 @@ div:has(> header) > main :is(main, section, div) { min-width: 0; }
 .dues-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .dues-count { font-size: .75rem; font-weight: 700; color: var(--color-primary-dark); background: var(--color-primary-subtle); border-radius: 999px; padding: .2rem .6rem; }
 .student-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-.student-summary article { display: flex; align-items: center; gap: .9rem; padding: 1rem 1.15rem; border-radius: var(--radius-md); background: #fff; border: 1px solid #e3ebe5; box-shadow: var(--shadow-card-admin); }
+.student-summary article { min-width: 0; display: flex; align-items: center; gap: .9rem; padding: 1rem 1.15rem; border-radius: var(--radius-md); background: #fff; border: 1px solid #e3ebe5; box-shadow: var(--shadow-card-admin); }
 .student-summary-icon { display: grid; place-items: center; flex: 0 0 3rem; width: 3rem; height: 3rem; border-radius: 50%; background: #eef7f2; }
 .student-summary-icon.is-danger { background: #fdeeee; }
 .student-summary-icon.is-success { background: #e9f7ef; }
@@ -157,9 +157,13 @@ div:has(> header) > main :is(main, section, div) { min-width: 0; }
 .student-summary strong { display: block; margin-top: .3rem; font-family: var(--font-heading); font-size: 1.35rem; color: #14311f; }
 .student-summary small { display: block; margin-top: .15rem; font-size: .74rem; color: #6b776f; }
 @media (max-width: 640px) {
-    .student-summary { grid-template-columns: 1fr 1fr; }
+    .student-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .student-summary article:first-child { grid-column: 1 / -1; }
     .due-row, .history-row { align-items: flex-start; flex-direction: column; gap: .6rem; }
     .due-row-side, .history-row-side { width: 100%; justify-content: space-between; }
     .ui-filters > select, .ui-filters > input, .ui-filters label { flex-basis: 100%; width: 100%; }
+}
+@media (max-width: 480px) {
+    .student-summary { grid-template-columns: 1fr; }
+    .student-summary article:first-child { grid-column: auto; }
 }
