@@ -4,3 +4,107 @@
   div:has(> table) { overflow: visible !important; }
   table { width: 100%; font-size: 11px; }
 }
+
+.admin-print-head, .admin-print-foot { display: none; }
+
+@media print {
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .admin-shell > header { display: none !important; }
+  .admin-shell main { padding: 0 !important; background: #fff !important; }
+
+  .admin-printable {
+    padding: 0 !important;
+    background: #fff !important;
+    color: #10261a;
+  }
+
+  .admin-print-head {
+    display: flex !important;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10mm;
+    padding-bottom: 5mm;
+    margin-bottom: 8mm;
+    border-bottom: 1.6mm solid #0c3a1b;
+  }
+
+  .admin-print-brand { display: flex; align-items: center; gap: 3mm; }
+  .admin-print-brand img { width: 13mm; height: 13mm; object-fit: contain; display: block; }
+  .admin-print-brand div { display: flex; flex-direction: column; gap: 0.4mm; }
+  .admin-print-brand strong { font: 700 14pt/1 var(--font-heading); letter-spacing: -0.02em; color: #10261a; }
+  .admin-print-brand span { color: #1f9e5f; font-size: 7.5pt; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+
+  .admin-print-doc { display: flex; flex-direction: column; align-items: flex-end; gap: 1mm; text-align: right; }
+  .admin-print-doc span { color: #1f9e5f; font-size: 6.5pt; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+  .admin-print-doc h1 { margin: 0; font: 700 22pt/1 var(--font-heading); letter-spacing: -0.04em; color: #10261a; }
+  .admin-print-doc small { color: #718078; font-size: 6.5pt; }
+
+  .admin-printable .page-header,
+  .admin-printable .search-container,
+  .admin-printable .ui-filters,
+  .admin-printable .ui-actions,
+  .admin-printable .ui-toolbar-meta,
+  .admin-printable .filter,
+  .admin-printable .student-container-actions,
+  .admin-printable [class*="pagination"],
+  .admin-printable .ui-note,
+  .admin-printable .back-to-dashboard,
+  .admin-printable .mobile-menu-btn,
+  .admin-printable .verify-receipt {
+    display: none !important;
+  }
+
+  .admin-printable [class*="tableCard"],
+  .admin-printable [class*="tableWrap"] {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+  }
+
+  .admin-printable .ui-table { overflow: visible !important; background: #fff !important; }
+
+  .admin-printable table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: auto !important;
+    font-size: 8pt !important;
+  }
+
+  .admin-printable thead { display: table-header-group; }
+  .admin-printable th {
+    padding: 2.2mm 2mm !important;
+    background: #0c3a1b !important;
+    color: #fff !important;
+    font-size: 5.8pt !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.07em !important;
+    text-transform: uppercase !important;
+    white-space: nowrap;
+  }
+  .admin-printable td {
+    padding: 2.2mm 2mm !important;
+    border-bottom: 0.5px solid #dfe9e2 !important;
+    font-size: 7.5pt !important;
+    vertical-align: top !important;
+  }
+  .admin-printable tbody tr:nth-child(even) { background: #f7fbf8 !important; }
+  .admin-printable tbody tr { page-break-inside: avoid; break-inside: avoid; }
+
+  .admin-printable .admin-print-foot {
+    display: flex !important;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8mm;
+    margin-top: 8mm;
+    padding-top: 3mm;
+    border-top: 1px solid #dbe7df;
+    color: #718078;
+    font-size: 5.8pt;
+  }
+  .admin-print-foot p { margin: 0; }
+  .admin-print-foot span { font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+}

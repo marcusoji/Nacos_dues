@@ -3,7 +3,9 @@ import { useLocation } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { errorText, naira, useData } from '../../lib/useData';
 import { PAGE_ROLES } from '../../lib/adminAccess';
+import { ReportDocument } from '../../components/print/ReportDocument';
 import styles from './AdminPages.module.css';
+import reportStyles from './Report.module.css';
 
 type Row = Record<string, any>;
 type Me = { user: { id: number; role: string; department_id: number | null } };
@@ -37,21 +39,22 @@ const NUMERIC = /(amount|₦|expected|collected|outstanding|students|unpaid|coun
 const MONEY_KEYS = new Set(['expected', 'collected', 'outstanding']);
 
 const PAGE_SIZE = 50;
-function Table({ rows, columns, error, empty = 'Nothing to show yet.' }: { error?: string; rows?: Row[]; columns: [string, (r: Row) => ReactNode][]; empty?: string }) {
+function Table({ rows, columns, error, empty = 'Nothing to show yet.', className }: { error?: string; rows?: Row[]; columns: [string, (r: Row) => ReactNode][]; empty?: string; className?: string }) {
   const allRows = rows ?? [];
   const pageCount = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
   const [page, setPage] = useState(0);
   const firstRow = allRows[0]?.id ?? allRows[0]?.reference ?? allRows[0]?.created_at ?? '';
   const rowSignature = `${allRows.length}:${firstRow}`;
   const currentPage = Math.min(page, pageCount - 1);
-  const pageRows = allRows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const firstVisible = currentPage * PAGE_SIZE;
+  const lastVisible = (currentPage + 1) * PAGE_SIZE;
   const tableRef = useRef<HTMLDivElement>(null);
   useEffect(() => { setPage(0); }, [rowSignature]);
   useEffect(() => { tableRef.current?.scrollTo({ top: 0 }); }, [currentPage]);
-  return <div className={styles.tableCard}>
+  return <div className={`${styles.tableCard} ${className ?? ''}`}>
     <div ref={tableRef} className={`${styles.tableWrap} ui-table`}>
       <table><thead><tr>{columns.map(([h], i) => <th key={`${h}-${i}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{h}</th>)}</tr></thead>
-        <tbody>{rows?.length ? pageRows.map((r, i) => <tr key={r.id ?? r.reference ?? i}>{columns.map(([h, cell], j) => <td key={`${h}-${j}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{cell(r)}</td>)}</tr>)
+        <tbody>{rows?.length ? allRows.map((r, i) => <tr key={r.id ?? r.reference ?? i} className={i < firstVisible || i >= lastVisible ? styles.printRow : undefined}>{columns.map(([h, cell], j) => <td key={`${h}-${j}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{cell(r)}</td>)}</tr>)
           : <tr><td colSpan={columns.length}><div className="ui-empty" role="status">
             <span className="ui-empty-icon" aria-hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M9.5 13h5M9.5 16h3" /></svg></span>
             <strong>{error ? 'Could not load this list' : rows ? empty : 'Loading…'}</strong>
@@ -98,7 +101,6 @@ const Header = ({ title, text }: { title: string; text: string }) => <div classN
 const Search = ({ value, set, label }: { value: string; set: (v: string) => void; label: string }) => <div className="search-container"><img src="/assets/icons/search.svg" alt="" /><input className="search" type="text" placeholder="Search" aria-label={label} value={value} onChange={(e) => set(e.target.value)} /></div>;
 const useSessions = () => useData<{ sessions: Row[] }>('academic-sessions');
 const SessionSelect = ({ value, set }: { value: string; set: (v: string) => void }) => { const s = useSessions(); return <select id="report-session" value={value} onChange={(e) => set(e.target.value)}><option value="">All sessions</option>{s.data?.sessions.map((x) => <option key={x.id}>{x.label}</option>)}</select>; };
-const SUMMARY = cols(['Department', 'department'], ['Students', 'students'], ['Expected (₦)', 'expected'], ['Collected (₦)', 'collected'], ['Outstanding (₦)', 'outstanding']);
 const TRANSACTIONS = cols(['Date', 'created_at'], ['Student', 'full_name'], ['Matric', 'matric'], ['Due', 'due'], ['Method', 'method'], ['Amount (₦)', 'due_naira'], ['Status', 'status']);
 
 type FilterOption = string | [string, string];
@@ -260,18 +262,95 @@ function BankPayments() {
 }
 function Report() {
   const [f, setF] = useState({ session: '', level: '', department: '', due: '' });
-  const departments = useData<{ departments: Row[] }>('departments'); const dues = useData<{ dues: Row[] }>('dues');
+  const departments = useData<{ departments: Row[] }>('departments');
+  const dues = useData<{ dues: Row[] }>('dues');
   const query = String(new URLSearchParams(f));
-  const summary = `reports/summary?${query}`; const students = `reports/students?${query}`;
-  const select = (key: keyof typeof f, label: string, options: [string, string][]) => <label>{label}<select value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })}><option value="">All</option>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>;
-  return <main className="report-main"><div className="report-header"><div><h1>Report</h1><p>Paid/unpaid status and exportable transaction records.</p></div><label className="sr-only" htmlFor="report-session">Academic session</label><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /></div>
-    <div className="ui-filters">{select('level', 'Level', ['100', '200', '300', '400', 'EXT'].map((l) => [l, l]))}{select('department', 'Department', departments.data?.departments.map((d) => [String(d.id), d.name] as [string, string]) ?? [])}{select('due', 'Due', [...new Set(dues.data?.dues.map((d) => d.name as string))].map((n) => [n, n]))}<button type="button" className="ui-btn" onClick={() => setF({ session: '', level: '', department: '', due: '' })}>Clear filters</button></div>
-    <div className="report-table"><h2>Student Information</h2><Exports path={summary} /><SummaryTable path={summary} /></div><div className="report-container"><div className="report-container-header"><h2>Student List</h2></div><StudentList path={students} /></div></main>;
+  const summaryPath = `reports/summary?${query}`;
+  const studentsPath = `reports/students?${query}`;
+  const summary = useData<{ rows: Row[] }>(summaryPath);
+  const students = useData<{ rows: Row[] }>(studentsPath);
+  const rows = summary.data?.rows ?? [];
+  const sum = (key: string) => rows.reduce((total, row) => total + Number(row[key] ?? 0), 0);
+  const expected = sum('expected');
+  const collected = sum('collected');
+  const outstanding = sum('outstanding');
+  const collectionRate = expected ? Math.min(100, Math.round((collected / expected) * 100)) : 0;
+  const departmentLabel = f.department ? departments.data?.departments.find((d) => String(d.id) === f.department)?.name ?? 'Selected department' : 'All departments';
+  const sessionLabel = f.session || 'All sessions';
+  const levelLabel = f.level ? `Level ${f.level}` : 'All levels';
+  const dueLabel = f.due || 'All dues';
+  const select = (key: keyof typeof f, label: string, options: [string, string][]) => <label className={reportStyles.field}><span>{label}</span><select value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })}><option value="">All</option>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>;
+  return <main className="report-main">
+    <div className={`report-screen ${reportStyles.screen}`}>
+      <div className={reportStyles.hero}>
+        <div>
+          <p className={reportStyles.eyebrow}>Financial reporting</p>
+          <h1>Dues report</h1>
+          <p className={reportStyles.heroText}>A clean, exportable view of paid and unpaid dues across students, departments, and the selected academic session.</p>
+        </div>
+        <label className={reportStyles.sessionBox}><span>Academic session</span><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /></label>
+      </div>
+
+      <section className={reportStyles.filters} aria-label="Report filters">
+        <div className={reportStyles.filterTop}><div><h2>Report scope</h2><p>Narrow the report before exporting or printing.</p></div><button type="button" className={reportStyles.reset} onClick={() => setF({ session: '', level: '', department: '', due: '' })}>Reset filters</button></div>
+        <div className={reportStyles.filterGrid}>
+          {select('level', 'Level', ['100', '200', '300', '400', 'EXT'].map((l) => [l, l]))}
+          {select('department', 'Department', departments.data?.departments.map((d) => [String(d.id), d.name] as [string, string]) ?? [])}
+          {select('due', 'Due', [...new Set(dues.data?.dues.map((d) => d.name as string))].map((n) => [n, n]))}
+        </div>
+      </section>
+
+      <section className={reportStyles.metrics} aria-label="Report totals">
+        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.students}</span><div className={reportStyles.metricCopy}><span>Students</span><strong>{sum('students').toLocaleString('en-NG')}</strong><small>{rows.length} departments in scope</small></div></article>
+        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.payment}</span><div className={reportStyles.metricCopy}><span>Expected dues</span><strong>{wholeNaira(expected * 100)}</strong><small>Full obligation value</small></div></article>
+        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.paid}</span><div className={reportStyles.metricCopy}><span>Collected</span><strong>{wholeNaira(collected * 100)}</strong><small>{collectionRate}% collection rate</small></div></article>
+        <article className={`${reportStyles.metric} ${reportStyles.metricDanger}`}><span className={reportStyles.metricIcon}>{DASH_ICONS.pending}</span><div className={reportStyles.metricCopy}><span>Outstanding</span><strong>{wholeNaira(outstanding * 100)}</strong><small>{students.data?.rows.filter((r) => Number(r.unpaid_dues ?? 0) > 0).length ?? 0} students owing</small></div></article>
+      </section>
+
+      <section className={reportStyles.grid}>
+        <div className={reportStyles.panel}>
+          <div className={reportStyles.panelHead}><div><p className={reportStyles.panelKicker}>Department breakdown</p><h2>Student information</h2><p>Expected versus collected dues by department.</p></div><div className={reportStyles.exports}><Exports path={summaryPath} /></div></div>
+          <SummaryTable rows={rows} error={summary.error} />
+        </div>
+        <aside className={reportStyles.health}>
+          <p className={reportStyles.healthKicker}>Collection health</p>
+          <strong className={reportStyles.healthValue}>{collectionRate}%</strong>
+          <p className={reportStyles.healthSub}>of expected dues collected</p>
+          <div className={reportStyles.healthBar}><span style={{ width: `${collectionRate}%` }} /></div>
+          <dl className={reportStyles.healthStats}>
+            <div><dt>Expected</dt><dd>{wholeNaira(expected * 100)}</dd></div>
+            <div><dt>Collected</dt><dd>{wholeNaira(collected * 100)}</dd></div>
+            <div><dt>Outstanding</dt><dd>{wholeNaira(outstanding * 100)}</dd></div>
+          </dl>
+          <p className={reportStyles.healthNote}>{outstanding > 0 ? `${students.data?.rows.filter((r) => Number(r.unpaid_dues ?? 0) > 0).length ?? 0} students still have an unpaid balance. Export the register to follow up.` : 'Every student in this scope has cleared their dues.'}</p>
+        </aside>
+      </section>
+
+      <section className={reportStyles.panel}>
+        <div className={reportStyles.panelHead}><div><p className={reportStyles.panelKicker}>Student register</p><h2>Student list</h2><p>Every student in the selected scope with their unpaid balance.</p></div><div className={reportStyles.exports}><Exports path={studentsPath} /></div></div>
+        <Table className={reportStyles.listTable} error={students.error} rows={students.data?.rows} empty="No students match these filters." columns={cols(['Name', 'full_name'], ['Matric Number', 'matric'], ['Department', 'department'], ['Level', 'level'], ['Unpaid dues', 'unpaid_dues'])} />
+      </section>
+    </div>
+    <ReportDocument summary={rows} students={students.data?.rows ?? []} filters={[['Session', sessionLabel], ['Level', levelLabel], ['Department', departmentLabel], ['Due', dueLabel]]} session={sessionLabel} />
+  </main>;
 }
-function SummaryTable({ path }: { path: string }) { const d = useData<{ rows: Row[] }>(path); return <Table error={d.error} rows={d.data?.rows} columns={SUMMARY} empty={d.error || 'No records match these filters.'} />; }
-function StudentList({ path }: { path: string }) {
-  const d = useData<{ rows: Row[] }>(path);
-  return d.error ? <p role="status" className="ui-note">{d.error}</p> : <><Exports path={path} /><Table error={d.error} rows={d.data?.rows} empty="No students match these filters." columns={cols(['Name', 'full_name'], ['Matric Number', 'matric'], ['Department', 'department'], ['Level', 'level'], ['Unpaid dues', 'unpaid_dues'])} /></>;
+function SummaryTable({ rows, error }: { rows: Row[]; error?: string }) {
+  if (error) return <p role="status" className="ui-note">{error}</p>;
+  if (!rows.length) return <div className={reportStyles.empty} role="status">No records match these filters.</div>;
+  return <div className={reportStyles.tableWrap}><table className={reportStyles.table}>
+    <thead><tr><th>Department</th><th className={reportStyles.num}>Students</th><th className={reportStyles.num}>Expected</th><th className={reportStyles.num}>Collected</th><th className={reportStyles.num}>Outstanding</th></tr></thead>
+    <tbody>{rows.map((row) => {
+      const expected = Number(row.expected ?? 0);
+      const rate = expected ? Math.min(100, Math.round((Number(row.collected ?? 0) / expected) * 100)) : 0;
+      return <tr key={String(row.department)}>
+        <td className={reportStyles.dept}>{String(row.department ?? '—')}</td>
+        <td className={reportStyles.num}>{Number(row.students ?? 0).toLocaleString('en-NG')}</td>
+        <td className={reportStyles.num}>{naira(Number(row.expected ?? 0) * 100)}</td>
+        <td className={reportStyles.num}>{naira(Number(row.collected ?? 0) * 100)}</td>
+        <td className={`${reportStyles.num} ${Number(row.outstanding ?? 0) > 0 ? reportStyles.owed : ''}`}><div className={reportStyles.cellStack}><span>{naira(Number(row.outstanding ?? 0) * 100)}</span><span className={reportStyles.rate}><span className={reportStyles.rateBar}><span style={{ width: `${rate}%` }} /></span><em>{rate}%</em></span></div></td>
+      </tr>;
+    })}</tbody>
+  </table></div>;
 }
 function DueForm({ sessions, accounts, run }: { sessions: Row[]; accounts: Row[]; run: (w: () => Promise<unknown>) => void }) {
   const departments = useData<{ departments: Row[] }>('departments');

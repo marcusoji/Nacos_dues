@@ -1,0 +1,374 @@
+.document {
+    display: none;
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 14mm 15mm;
+    }
+
+    .document {
+        display: block !important;
+        width: 100%;
+        color: #10261a;
+        background: #fff;
+        font-family: var(--font-body), sans-serif;
+        font-size: 9pt;
+        line-height: 1.4;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .letterhead {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 15mm;
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 3mm;
+    }
+
+    .brand img {
+        display: block;
+        width: 13mm;
+        height: 13mm;
+        object-fit: contain;
+    }
+
+    .brand div {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3mm;
+    }
+
+    .brand strong {
+        font-family: var(--font-heading), sans-serif;
+        font-size: 14pt;
+        letter-spacing: -0.02em;
+        line-height: 1;
+    }
+
+    .brand span {
+        color: #1f9e5f;
+        font-size: 8pt;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    .brand small {
+        color: #65756a;
+        font-size: 6.5pt;
+    }
+
+    .docType {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 1mm;
+        text-align: right;
+    }
+
+    .docType span {
+        color: #1f9e5f;
+        font-size: 6.5pt;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+    }
+
+    .docType strong {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 10pt;
+        letter-spacing: -0.03em;
+        line-height: 1;
+    }
+
+    .docType small {
+        color: #65756a;
+        font-size: 6.5pt;
+    }
+
+    .rule {
+        height: 1.6mm;
+        margin: 6mm 0 9mm;
+        background: #0c3a1b;
+    }
+
+    .titleRow {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14mm;
+    }
+
+    .kicker {
+        margin: 0 0 1.5mm;
+        color: #1f9e5f;
+        font-size: 6.5pt;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+    }
+
+    .titleRow h1 {
+        margin: 0;
+        font-family: var(--font-heading), sans-serif;
+        font-size: 30pt;
+        font-weight: 700;
+        letter-spacing: -0.05em;
+        line-height: 0.95;
+    }
+
+    .lede {
+        max-width: 120mm;
+        margin: 4mm 0 0;
+        color: #506157;
+        font-size: 8.5pt;
+        line-height: 1.55;
+    }
+
+    .seal {
+        flex: 0 0 29mm;
+        width: 29mm;
+        height: 29mm;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5mm;
+        border: 1.5px solid #1f9e5f;
+        border-radius: 50%;
+        color: #1f9e5f;
+        transform: rotate(-7deg);
+    }
+
+    .seal span {
+        font-size: 12pt;
+        font-weight: 900;
+        line-height: 1;
+    }
+
+    .seal strong {
+        font-family: var(--font-heading), sans-serif;
+        font-size: 6.5pt;
+        letter-spacing: 0.06em;
+    }
+
+    .seal small {
+        font-size: 4.5pt;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+    }
+
+    .amountPanel {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 10mm;
+        margin-top: 9mm;
+        padding: 5mm;
+        border-radius: 2.5mm;
+        background: #f2faf5;
+        border: 1px solid #dcebe1;
+    }
+
+    .amountPanel span {
+        display: block;
+        color: #66766c;
+        font-size: 5.8pt;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+
+    .amountPanel strong {
+        display: block;
+        margin-top: 1mm;
+        font-family: var(--font-heading), sans-serif;
+        font-size: 24pt;
+        letter-spacing: -0.05em;
+        line-height: 1;
+    }
+
+    .amountPanel small {
+        display: block;
+        margin-top: 1.5mm;
+        color: #65756a;
+        font-size: 7pt;
+    }
+
+    .amountMeta {
+        text-align: right;
+    }
+
+    .amountMeta strong {
+        font-size: 14pt;
+        letter-spacing: -0.03em;
+    }
+
+    .details {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5mm 8mm;
+        margin-top: 9mm;
+        padding-top: 5mm;
+        border-top: 1px solid #dbe7df;
+    }
+
+    .details div {
+        min-width: 0;
+    }
+
+    .details span {
+        display: block;
+        color: #718078;
+        font-size: 5.8pt;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+
+    .details strong {
+        display: block;
+        margin-top: 1.2mm;
+        font-size: 9pt;
+        line-height: 1.3;
+    }
+
+    .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 8pt !important;
+        letter-spacing: -0.02em;
+    }
+
+    .verification {
+        display: flex;
+        align-items: flex-start;
+        gap: 4mm;
+        margin-top: 9mm;
+        padding: 4.5mm;
+        border: 1px solid #d7e9de;
+        border-radius: 2.5mm;
+        background: #fbfdfb;
+    }
+
+    .check {
+        display: grid;
+        place-items: center;
+        flex: 0 0 9mm;
+        width: 9mm;
+        height: 9mm;
+        border-radius: 50%;
+        background: #e9f7ef;
+        color: #1f9e5f;
+        font-size: 11pt;
+        font-weight: 800;
+    }
+
+    .verification strong {
+        display: block;
+        font-size: 8.5pt;
+    }
+
+    .verification p {
+        margin: 1mm 0 0;
+        color: #5f6f65;
+        font-size: 7.5pt;
+        line-height: 1.45;
+    }
+
+    .verification span {
+        display: block;
+        margin-top: 2mm;
+        color: #1f7a4c;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 6.5pt;
+        word-break: break-all;
+    }
+
+    .signoff {
+        display: grid;
+        grid-template-columns: 1fr 1fr 0.9fr;
+        gap: 10mm;
+        margin-top: 13mm;
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .signoff div {
+        position: relative;
+        padding-top: 8mm;
+    }
+
+    .signoff span {
+        display: block;
+        color: #718078;
+        font-size: 5.8pt;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+
+    .signoff strong {
+        display: block;
+        margin-top: 1mm;
+        font-size: 7.5pt;
+    }
+
+    .signoff i {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 0;
+        border-top: 0.8px solid #0c3a1b;
+    }
+
+    .footerNote {
+        align-self: end;
+        min-height: 21mm;
+        padding: 4mm 5mm !important;
+        border: 1px solid #dbe7df;
+        border-radius: 2mm;
+        background: #f2f9f4;
+        text-align: left;
+    }
+
+    .footerNote small {
+        display: block;
+        margin-top: 1mm;
+        color: #718078;
+        font-size: 5.8pt;
+    }
+
+    .footer {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 8mm;
+        margin-top: 10mm;
+        padding-top: 3mm;
+        border-top: 1px solid #dbe7df;
+        color: #718078;
+        font-size: 5.8pt;
+    }
+
+    .footer p {
+        max-width: 125mm;
+        margin: 0;
+    }
+
+    .footer span {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+}

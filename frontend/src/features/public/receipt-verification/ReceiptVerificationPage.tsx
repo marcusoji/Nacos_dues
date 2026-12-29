@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
+import { ReceiptDocument } from '../../../components/print/ReceiptDocument';
 import { Contacts } from '../../../lib/SiteInfo';
 import { currentYear } from '../../../lib/currentYear';
 import { errorText, naira } from '../../../lib/useData';
@@ -12,7 +13,9 @@ type Result = { state: 'valid' | 'invalid' | 'error' | 'checking'; receipt?: Rec
 export function ReceiptVerificationPage() {
   const [result, setResult] = useState<Result>();
   const initial = useSearchParams()[0].get('code') ?? '';
+  const [verifiedCode, setVerifiedCode] = useState(initial);
   const verify = async (code: string) => {
+    setVerifiedCode(code);
     setResult({ state: 'checking', message: 'Checking this code with the NACOS records…' });
     try {
       const r = await apiClient.request<{ status: string; receipt?: Receipt }>('receipts/verification', { method: 'POST', body: { code } });
@@ -24,6 +27,7 @@ export function ReceiptVerificationPage() {
   useEffect(() => { if (initial) void verify(initial); }, [initial]); // code typed on the landing page
   const r = result?.receipt;
   return <div className={styles.shell}>
+    <div className={styles.screen}>
     <header className={styles.header}><nav aria-label="Brand"><Link to="/" className={styles.logo}>
       <img src="/assets/logos/NACOS-logo.svg" alt="NACOS Logo" /><img src="/assets/logos/DELSU-logo.svg" alt="DELSU Logo" /><span>NACOS DUES</span>
     </Link></nav></header>
@@ -43,11 +47,14 @@ export function ReceiptVerificationPage() {
             <div><dt>Due</dt><dd>{r.due}<span>{r.session}</span></dd></div>
             <div><dt>Amount paid</dt><dd>{naira(r.amountKobo)}<span>{new Date(r.paidAt).toLocaleDateString('en-NG', { day: '2-digit', month: 'long', year: 'numeric' })}</span></dd></div>
           </dl>}
+          {r && <div className={styles.resultActions}><button type="button" onClick={() => window.print()}>Print certificate</button></div>}
         </div>
       </div>}
       <p className={styles.share}>Or share a receipt link like /receipt-verification?code=NCS-2026-000123</p>
       <Link to="/" className={styles.back}>{fromAdmin ? 'Return to admin' : 'Return home'}</Link>
     </main>
     <footer className={styles.footer}><p>© {currentYear()} NACOS · Delta State University.<Contacts /></p></footer>
+    </div>
+    {r && <ReceiptDocument kind="verification" receipt={{ ...r, code: verifiedCode }} />}
   </div>;
 }

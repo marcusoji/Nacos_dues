@@ -1,0 +1,505 @@
+.document {
+    display: none;
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 12mm 13mm 14mm;
+    }
+
+    :global(.admin-shell) > header {
+        display: none !important;
+    }
+
+    :global(.admin-shell) main {
+        padding: 0 !important;
+        background: #fff !important;
+    }
+
+    .document {
+        display: block !important;
+        width: 100%;
+        color: #10261a;
+        background: #fff;
+        font-family: var(--font-body), sans-serif;
+        font-size: 9pt;
+        line-height: 1.35;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .letterhead {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 18mm;
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 3mm;
+    }
+
+    .brand img {
+        display: block;
+        width: 13mm;
+        height: 13mm;
+        object-fit: contain;
+    }
+
+    .brand div {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3mm;
+    }
+
+    .brand strong {
+        font-family: var(--font-heading), sans-serif;
+        font-size: 14pt;
+        letter-spacing: -0.02em;
+        line-height: 1;
+    }
+
+    .brand span {
+        font-size: 8pt;
+        font-weight: 700;
+        color: #1f9e5f;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    .brand small {
+        font-size: 6.5pt;
+        color: #65756a;
+    }
+
+    .docType {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 1mm;
+        text-align: right;
+    }
+
+    .docType span {
+        font-size: 6.5pt;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #1f9e5f;
+    }
+
+    .docType strong {
+        font-family: var(--font-heading), sans-serif;
+        font-size: 13pt;
+        line-height: 1;
+    }
+
+    .docType small {
+        font-size: 6.5pt;
+        color: #65756a;
+    }
+
+    .rule {
+        height: 1.6mm;
+        margin: 5mm 0 7mm;
+        background: #0c3a1b;
+    }
+
+    .titleRow {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12mm;
+        margin-bottom: 7mm;
+    }
+
+    .kicker {
+        margin: 0 0 1.5mm;
+        color: #1f9e5f;
+        font-size: 6.5pt;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+    }
+
+    .titleRow h1 {
+        margin: 0;
+        font-family: var(--font-heading), sans-serif;
+        font-size: 27pt;
+        font-weight: 700;
+        letter-spacing: -0.04em;
+        line-height: 0.98;
+    }
+
+    .lede {
+        max-width: 125mm;
+        margin: 3mm 0 0;
+        color: #506157;
+        font-size: 8.5pt;
+        line-height: 1.55;
+    }
+
+    .stamp {
+        flex: 0 0 25mm;
+        width: 25mm;
+        height: 25mm;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5mm;
+        border: 1.5px solid #1f9e5f;
+        border-radius: 50%;
+        color: #1f9e5f;
+        transform: rotate(-7deg);
+    }
+
+    .stamp span,
+    .stamp small {
+        font-size: 4.5pt;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+    }
+
+    .stamp strong {
+        font-family: var(--font-heading), sans-serif;
+        font-size: 7.5pt;
+        letter-spacing: 0.02em;
+    }
+
+    .meta {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4mm;
+        padding: 4mm 0;
+        border-top: 1px solid #dbe7df;
+        border-bottom: 1px solid #dbe7df;
+    }
+
+    .meta div {
+        min-width: 0;
+    }
+
+    .meta span {
+        display: block;
+        color: #718078;
+        font-size: 5.5pt;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+
+    .meta strong {
+        display: block;
+        margin-top: 1mm;
+        font-size: 8pt;
+        line-height: 1.25;
+    }
+
+    .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 7.5pt !important;
+        letter-spacing: -0.02em;
+    }
+
+    .metrics {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 2.5mm;
+        margin-top: 6mm;
+    }
+
+    .metrics > div {
+        padding: 4mm;
+        border: 1px solid #e0e9e3;
+        border-radius: 2mm;
+        background: #f7fbf8;
+    }
+
+    .metrics span {
+        display: block;
+        color: #66766c;
+        font-size: 5.7pt;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+    .metrics strong {
+        display: block;
+        margin: 1.5mm 0 1mm;
+        font-family: var(--font-heading), sans-serif;
+        font-size: 14pt;
+        letter-spacing: -0.04em;
+        line-height: 1;
+    }
+
+    .metrics small {
+        display: block;
+        color: #718078;
+        font-size: 6pt;
+    }
+
+    .metricAlert {
+        background: #fff7f5 !important;
+        border-color: #f2d8d4 !important;
+    }
+
+    .metricAlert strong {
+        color: #b42318;
+    }
+
+    .health {
+        margin-top: 4mm;
+        padding: 4mm;
+        border: 1px solid #dfeae2;
+        border-radius: 2mm;
+    }
+
+    .healthHead {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4mm;
+    }
+
+    .healthHead span {
+        font-size: 6.5pt;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #66766c;
+    }
+
+    .healthHead strong {
+        font-family: var(--font-heading), sans-serif;
+        font-size: 13pt;
+        color: #1f9e5f;
+    }
+
+    .progress {
+        height: 1.8mm;
+        margin: 2.5mm 0;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #e8f1eb;
+    }
+
+    .progress span {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: #1f9e5f;
+    }
+
+    .health p {
+        margin: 0;
+        color: #65756a;
+        font-size: 7pt;
+    }
+
+    .section {
+        margin-top: 7mm;
+    }
+
+    .sectionHead {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 5mm;
+        margin-bottom: 3mm;
+        border-bottom: 1.5px solid #0c3a1b;
+        padding-bottom: 2.5mm;
+        page-break-after: avoid;
+        break-after: avoid;
+    }
+
+    .sectionHead h2 {
+        margin: 0;
+        font-family: var(--font-heading), sans-serif;
+        font-size: 13pt;
+        letter-spacing: -0.02em;
+    }
+
+    .sectionHead > span {
+        color: #718078;
+        font-size: 6.5pt;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 7.4pt;
+    }
+
+    .table thead {
+        display: table-header-group;
+    }
+
+    .tableTitle th {
+        padding: 0 2mm 2.5mm;
+        border-bottom: 1.5px solid #0c3a1b;
+        background: #fff !important;
+        color: #0c3a1b !important;
+    }
+
+    .tableTitleInner {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 5mm;
+    }
+
+    .tableTitleInner h2 {
+        margin: 0;
+        font-family: var(--font-heading), sans-serif;
+        font-size: 13pt;
+        letter-spacing: -0.02em;
+        text-transform: none;
+    }
+
+    .tableTitleInner > span {
+        color: #718078;
+        font-size: 6.5pt;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .table th {
+        padding: 2.2mm 2mm;
+        background: #0c3a1b;
+        color: #fff;
+        font-size: 5.8pt;
+        font-weight: 800;
+        letter-spacing: 0.07em;
+        text-align: left;
+        text-transform: uppercase;
+    }
+
+    .table td {
+        padding: 2.2mm 2mm;
+        border-bottom: 0.5px solid #dfe9e2;
+        vertical-align: top;
+    }
+
+    .table tbody tr:nth-child(even) {
+        background: #f7fbf8;
+    }
+
+    .table tbody tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .table tfoot td {
+        padding: 2.6mm 2mm;
+        border-top: 1.5px solid #0c3a1b;
+        border-bottom: 0;
+        font-weight: 800;
+        background: #eef7f2;
+    }
+
+    .num {
+        text-align: right !important;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .strong {
+        font-weight: 700;
+    }
+
+    .owed {
+        color: #b42318;
+    }
+
+    .clear {
+        color: #1f7a4c;
+        font-weight: 700;
+    }
+
+    .studentTable {
+        font-size: 7pt;
+    }
+
+    .colStudent { width: 29%; }
+    .colMatric { width: 19%; }
+    .colDepartment { width: 24%; }
+    .colLevel { width: 9%; }
+    .colDues { width: 19%; }
+
+    .empty {
+        padding: 8mm 2mm !important;
+        color: #718078;
+        text-align: center;
+    }
+
+    .signoff {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12mm;
+        margin-top: 12mm;
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .signoff div {
+        position: relative;
+        padding-top: 8mm;
+    }
+
+    .signoff span {
+        display: block;
+        color: #718078;
+        font-size: 5.8pt;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+
+    .signoff strong {
+        display: block;
+        margin-top: 1mm;
+        font-size: 7.5pt;
+    }
+
+    .signoff i {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 0;
+        border-top: 0.8px solid #0c3a1b;
+    }
+
+    .footer {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 8mm;
+        margin-top: 8mm;
+        padding-top: 3mm;
+        border-top: 1px solid #dbe7df;
+        color: #718078;
+        font-size: 5.8pt;
+    }
+
+    .footer p {
+        max-width: 125mm;
+        margin: 0;
+    }
+
+    .footer span {
+        font-weight: 700;
+        text-align: right;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+    }
+}

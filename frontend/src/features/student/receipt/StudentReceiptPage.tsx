@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
+import { ReceiptDocument } from '../../../components/print/ReceiptDocument';
 import { errorText, naira } from '../../../lib/useData';
 import styles from './StudentReceipt.module.css';
 
@@ -15,7 +16,7 @@ export function StudentReceiptPage() {
   }, [code]);
   const paid = receipt ? new Date(receipt.paidAt).toLocaleDateString('en-NG', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
   const rows: [string, string][] = receipt ? [['Receipt code', code], ['Student name', receipt.name], ['Matric number', receipt.matric ?? 'Not yet added'], ['Department', receipt.department], ['Session', receipt.session], ['Due', receipt.due]] : [];
-  return <main className={styles.page}><Link to="/student/dashboard" className="back-to-dashboard"><div><img src="/assets/icons/green-back-arrow.svg" alt="" /></div><p>Back</p></Link><div className="receipt-container">
+  return <main className={styles.page}><div className={styles.screen}><Link to="/student/dashboard" className="back-to-dashboard"><div><img src="/assets/icons/green-back-arrow.svg" alt="" /></div><p>Back</p></Link><div className="receipt-container">
     {receipt ? <div className="receipt-container-card">
       <div className="receipt-container-card-heading">
         <div className="receipt-container-card-heading-logo">
@@ -33,5 +34,5 @@ export function StudentReceiptPage() {
         <p className="receipt-footnote">Anyone can confirm this receipt with code <strong>{code}</strong>. Print it or keep the link for your records.</p>
       </div>
     </div> : <p role="status" className="ui-note">{message}</p>}
-    <div className="receipt-actions"><button type="button" className="dues-action print-receipt-btn" disabled={!receipt} onClick={() => window.print()}>Print receipt</button><Link className="dues-action" to={`/receipt-verification?code=${encodeURIComponent(code)}`}>Verify online</Link><Link className="dues-action" to="/student/dashboard">Back to dashboard</Link></div></div></main>;
+    <div className="receipt-actions"><button type="button" className="dues-action print-receipt-btn" disabled={!receipt} onClick={() => window.print()}>Print receipt</button><Link className="dues-action" to={`/receipt-verification?code=${encodeURIComponent(code)}`}>Verify online</Link><Link className="dues-action" to="/student/dashboard">Back to dashboard</Link></div></div></div>{receipt && <ReceiptDocument receipt={{ ...receipt, code }} />}</main>;
 }
