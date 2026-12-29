@@ -132,10 +132,6 @@ const SessionSelect = ({ value, set }: { value: string; set: (v: string) => void
 const TRANSACTIONS: [string, (r: Row) => ReactNode][] = [...cols(['Date', 'created_at'], ['Student', 'full_name'], ['Matric', 'matric']), ['Due', (r) => <><span>{r.due}</span>{!!r.legacy && <span className="cell-sub">Legacy receipt · {r.legacy_session}</span>}</>], ...cols(['Method', 'method'], ['Amount (₦)', 'due_naira'], ['Status', 'status'])];
 
 type FilterOption = string | [string, string];
-function Filter({ value, set, label, options }: { value: string; set: (v: string) => void; label: string; options: FilterOption[] }) {
-  const [open, setOpen] = useState(false);
-  return <><button type="button" className="filter" aria-expanded={open} onClick={() => setOpen(!open)}><div><img src="/assets/icons/filter.svg" alt="" /></div><span>Filter</span></button>{open && <select aria-label={label} value={value} onChange={(e) => set(e.target.value)}><option value="">All</option>{options.map((o) => { const [v, text] = typeof o === 'string' ? [o, o] : o; return <option key={v} value={v}>{text}</option>; })}</select>}</>;
-}
 function DepartmentMulti({ value, set, options }: { value: string; set: (v: string) => void; options: FilterOption[] }) {
   const selected = value ? value.split(',').filter(Boolean) : [];
   const choices = options.map((option) => typeof option === 'string' ? [option, option] as [string, string] : option);
@@ -309,10 +305,11 @@ function Students() {
   return <section className="students-main"><Header title="Students" text={d.error || (graduated ? 'Past-400 records. These students are not part of the normal student list.' : canSeeGraduated ? 'Registered students. Graduated records are kept separately.' : 'Registered students.')} /><div className="students-print-meta"><span>Academic session</span><strong>{session || 'All sessions'}</strong>{!session && currentSession && <><span>Current</span><strong>{currentSession}</strong></>}<span>Department</span><strong>{departmentLabel}</strong></div><div className="students-container"><div className="student-container-actions"><Search value={q} set={setQ} label="Search students" /><button type="button" className="filter" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}><div><img src="/assets/icons/filter.svg" alt="" /></div><span>Filter</span></button></div>{showFilters && <div className={`${reportStyles.filters} student-filter-panel`}><div className={reportStyles.filterGrid}><label className={reportStyles.field}><span>Level</span><select value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{levelChoices.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label><DepartmentMulti value={department} set={setDepartment} options={departments.data?.departments.map((x) => [String(x.id), x.name] as [string, string]) ?? []} /><label className={reportStyles.field}><span>Academic session</span><select aria-label="Academic session" value={session} onChange={(e) => setSession(e.target.value)}><option value="">All sessions</option>{sessions.data?.sessions.map((x) => <option key={x.id} value={x.label}>{x.label}</option>)}</select></label></div></div>}<Exports path={path} />{note}<Table error={d.error} rows={d.data?.rows} empty={graduated ? 'No graduated students match.' : undefined} columns={columns} /></div></section>;
 }
 function Transactions() {
-  const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState('');
+  const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState(''); const [showFilters, setShowFilters] = useState(false);
   const [f, setF] = useState({ session: '', department: '', due: '', from: '2000-01-01', to: '2999-12-31' }); const departments = useData<{ departments: Row[] }>('departments');
   const path = `reports/transactions?q=${encodeURIComponent(q)}&${new URLSearchParams(f)}`;
   const d = useData<{ rows: Row[] }>(path); const { run, note } = useAction(d.reload);
+  const visibleRows = d.data?.rows.filter((r) => !status || r.status === status) ?? [];
   const confirm = useConfirm();
   const check = async (r: Row) => {
     const ok = await confirm({
@@ -333,7 +330,26 @@ function Transactions() {
     });
     if (letter !== null) run(() => api(`payments/${r.reference}/refunded`, { letter }));
   };
-  return <section className="transaction-main"><Header title="Transactions" text={d.error || 'All payments in your scope.'} /><div className="transaction-section"><div className="student-container-actions"><div className="search-container"><input className="search" type="text" placeholder="Search" aria-label="Search transactions" value={q} onChange={(e) => setQ(e.target.value)} /></div><Filter value={status} set={setStatus} label="Status" options={['PENDING', 'SUCCESSFUL', 'FAILED', 'DUPLICATE']} /></div><p className="ui-filters"><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /><select aria-label="Department" value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })}><option value="">All departments</option>{departments.data?.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select><input aria-label="Due name" placeholder="Due" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} />{(['from', 'to'] as const).map((k) => <label key={k}>{k === 'from' ? 'From' : 'To'} <input type="date" onChange={(e) => setF({ ...f, [k]: e.target.value || (k === 'from' ? '2000-01-01' : '2999-12-31') })} /></label>)}</p><Exports path={path} /><p className="ui-toolbar-meta">Showing <strong>{d.data?.rows.length ?? 0}</strong> payments</p>{note}<div className="transaction-container"><Table error={d.error} rows={d.data?.rows.filter((r) => !status || r.status === status)} columns={[...TRANSACTIONS, ['', (r) => r.status === 'PENDING' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void check(r)}>Check pending</button>], ['Refund', (r) => r.status === 'DUPLICATE' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void refund(r)}>Mark refunded</button>]]} /></div></div></section>;
+  return <section className="transaction-main">
+    <Header title="Transactions" text={d.error || 'All payments in your scope.'} />
+    <div className="transaction-section">
+      <div className="student-container-actions">
+        <div className="search-container"><input className="search" type="text" placeholder="Search" aria-label="Search transactions" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <button type="button" className="filter" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}><div><img src="/assets/icons/filter.svg" alt="" /></div><span>Filter</span></button>
+      </div>
+      {showFilters && <div className="ui-filters transaction-filter-panel">
+        <label><span>Status</span><select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option>{['PENDING', 'SUCCESSFUL', 'FAILED', 'DUPLICATE'].map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+        <label><span>Academic session</span><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /></label>
+        <label><span>Department</span><select aria-label="Department" value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })}><option value="">All departments</option>{departments.data?.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+        <label><span>Due</span><input aria-label="Due name" placeholder="Due" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /></label>
+        {(['from', 'to'] as const).map((k) => <label key={k}><span>{k === 'from' ? 'From' : 'To'}</span><input type="date" value={f[k] === (k === 'from' ? '2000-01-01' : '2999-12-31') ? '' : f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value || (k === 'from' ? '2000-01-01' : '2999-12-31') })} /></label>)}
+      </div>}
+      <Exports path={path} />
+      <p className="ui-toolbar-meta">Showing <strong>{visibleRows.length}</strong> payments</p>
+      {note}
+      <div className="transaction-container"><Table error={d.error} rows={visibleRows} columns={[...TRANSACTIONS, ['', (r) => r.status === 'PENDING' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void check(r)}>Check pending</button>], ['Refund', (r) => r.status === 'DUPLICATE' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void refund(r)}>Mark refunded</button>]]} /></div>
+    </div>
+  </section>;
 }
 function BankPayments() {
   const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState('PENDING');
