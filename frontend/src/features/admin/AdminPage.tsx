@@ -4,6 +4,7 @@ import { apiClient } from '../../api/client';
 import { errorText, naira, useData } from '../../lib/useData';
 import { PAGE_ROLES } from '../../lib/adminAccess';
 import { ReportDocument } from '../../components/print/ReportDocument';
+import { AdminVerifyReceiptPage } from './verify-receipt/AdminVerifyReceiptPage';
 import styles from './AdminPages.module.css';
 import reportStyles from './Report.module.css';
 
@@ -281,61 +282,48 @@ function Report() {
   const collected = sum('collected');
   const online = sum('online');
   const offline = sum('offline');
-  const outstanding = sum('outstanding');
-  const collectionRate = expected ? Math.min(100, Math.round((collected / expected) * 100)) : 0;
   const departmentLabel = f.department ? departments.data?.departments.find((d) => String(d.id) === f.department)?.name ?? 'Selected department' : 'All departments';
   const sessionLabel = f.session || 'All sessions';
   const levelLabel = f.level ? `Level ${f.level}` : 'All levels';
   const dueLabel = f.due || 'All dues';
-  const select = (key: keyof typeof f, label: string, options: [string, string][]) => <label className={reportStyles.field}><span>{label}</span><select value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })}><option value="">All</option>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>;
+  const select = (key: keyof typeof f, label: string, options: [string, string][]) => <label className={reportStyles.field} key={key}><span>{label}</span><select value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })}><option value="">All</option>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>;
+  const summaryCsv = `/api/v1/${summaryPath}${summaryPath.includes('?') ? '&' : '?'}format=csv`;
   return <main className="report-main">
     <div className={`report-screen ${reportStyles.screen}`}>
       <div className={reportStyles.hero}>
-        <div>
-          <p className={reportStyles.eyebrow}>Financial reporting</p>
-          <h1>Report</h1>
-          <p className={reportStyles.heroText}>Paid/unpaid status and exportable transaction records.</p>
-        </div>
+        <div><h1>Report</h1><p className={reportStyles.heroText}>Paid/unpaid status and exportable transaction records.</p></div>
         <label className={reportStyles.sessionBox}><span>Academic session</span><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /></label>
       </div>
 
       <section className={reportStyles.filters} aria-label="Report filters">
-        <div className={reportStyles.filterTop}><div><h2>Report scope</h2><p>Narrow the report before exporting or printing.</p></div><button type="button" className={reportStyles.reset} onClick={() => setF({ session: '', level: '', department: '', due: '' })}>Reset filters</button></div>
         <div className={reportStyles.filterGrid}>
           {select('level', 'Level', ['100', '200', '300', '400', 'EXT'].map((l) => [l, l]))}
           {select('department', 'Department', departments.data?.departments.map((d) => [String(d.id), d.name] as [string, string]) ?? [])}
           {select('due', 'Due', [...new Set(dues.data?.dues.map((d) => d.name as string))].map((n) => [n, n]))}
         </div>
+        <button type="button" className={reportStyles.reset} onClick={() => setF({ session: '', level: '', department: '', due: '' })}>Reset filters</button>
       </section>
 
       <section className={reportStyles.metrics} aria-label="Report totals">
-        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.payment}</span><div className={reportStyles.metricCopy}><span>Expected payment</span><strong>{wholeNaira(expected * 100)}</strong><small>Full obligation value</small></div></article>
-        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.paid}</span><div className={reportStyles.metricCopy}><span>Total payment</span><strong>{wholeNaira(collected * 100)}</strong><small>{collectionRate}% collection rate</small></div></article>
-        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.online}</span><div className={reportStyles.metricCopy}><span>Online payment</span><strong>{wholeNaira(online * 100)}</strong><small>Paid through Paystack</small></div></article>
-        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.offline}</span><div className={reportStyles.metricCopy}><span>Offline payment</span><strong>{wholeNaira(offline * 100)}</strong><small>Approved bank tellers</small></div></article>
-      </section>
-
-      <section className={reportStyles.grid}>
-        <div className={reportStyles.panel}>
-          <div className={reportStyles.panelHead}><div><p className={reportStyles.panelKicker}>Department breakdown</p><h2>Student information</h2><p>Expected versus collected dues by department.</p></div><div className={reportStyles.exports}><Exports path={summaryPath} /></div></div>
-          <SummaryTable rows={rows} error={summary.error} />
-        </div>
-        <aside className={reportStyles.health}>
-          <p className={reportStyles.healthKicker}>Collection health</p>
-          <strong className={reportStyles.healthValue}>{collectionRate}%</strong>
-          <p className={reportStyles.healthSub}>of expected dues collected</p>
-          <div className={reportStyles.healthBar}><span style={{ width: `${collectionRate}%` }} /></div>
-          <dl className={reportStyles.healthStats}>
-            <div><dt>Expected</dt><dd>{wholeNaira(expected * 100)}</dd></div>
-            <div><dt>Collected</dt><dd>{wholeNaira(collected * 100)}</dd></div>
-            <div><dt>Outstanding</dt><dd>{wholeNaira(outstanding * 100)}</dd></div>
-          </dl>
-          <p className={reportStyles.healthNote}>{outstanding > 0 ? `${students.data?.rows.filter((r) => Number(r.unpaid_dues ?? 0) > 0).length ?? 0} students still have an unpaid balance. Export the register to follow up.` : 'Every student in this scope has cleared their dues.'}</p>
-        </aside>
+        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.payment}</span><div className={reportStyles.metricCopy}><span>Expected payment</span><strong>{wholeNaira(expected * 100)}</strong></div></article>
+        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.paid}</span><div className={reportStyles.metricCopy}><span>Total payment</span><strong>{wholeNaira(collected * 100)}</strong></div></article>
+        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.online}</span><div className={reportStyles.metricCopy}><span>Online payment</span><strong>{wholeNaira(online * 100)}</strong></div></article>
+        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.offline}</span><div className={reportStyles.metricCopy}><span>Offline payment</span><strong>{wholeNaira(offline * 100)}</strong></div></article>
       </section>
 
       <section className={reportStyles.panel}>
-        <div className={reportStyles.panelHead}><div><p className={reportStyles.panelKicker}>Student register</p><h2>Student list</h2><p>Every student in the selected scope with their paid or unpaid status.</p></div><div className={reportStyles.exports}><Exports path={studentsPath} /></div></div>
+        <div className={reportStyles.panelHead}>
+          <div><h2>Student information</h2><p>Expected versus collected dues by department.</p></div>
+          <a className={reportStyles.textLink} href={summaryCsv}>Summary CSV</a>
+        </div>
+        <SummaryTable rows={rows} error={summary.error} />
+      </section>
+
+      <section className={reportStyles.panel}>
+        <div className={reportStyles.panelHead}>
+          <div><h2>Student list</h2><p>Every student in the selected scope with their paid or unpaid status.</p></div>
+          <div className={reportStyles.exports}><Exports path={studentsPath} /></div>
+        </div>
         <StudentRegister rows={students.data?.rows} error={students.error} />
       </section>
     </div>
@@ -357,17 +345,13 @@ function SummaryTable({ rows, error }: { rows: Row[]; error?: string }) {
         <td data-label="Collected" className={reportStyles.num}>{money('collected')}</td>
         <td data-label="Outstanding" className={`${reportStyles.num} ${total('outstanding') > 0 ? reportStyles.owed : ''}`}>{money('outstanding')}</td>
       </tr>
-      {rows.map((row) => {
-        const expected = Number(row.expected ?? 0);
-        const rate = expected ? Math.min(100, Math.round((Number(row.collected ?? 0) / expected) * 100)) : 0;
-        return <tr key={String(row.department)}>
-          <td data-label="Department" className={reportStyles.dept}>{String(row.department ?? '—')}</td>
-          <td data-label="Students" className={reportStyles.num}>{Number(row.students ?? 0).toLocaleString('en-NG')}</td>
-          <td data-label="Expected" className={reportStyles.num}>{naira(Number(row.expected ?? 0) * 100)}</td>
-          <td data-label="Collected" className={reportStyles.num}>{naira(Number(row.collected ?? 0) * 100)}</td>
-          <td data-label="Outstanding" className={`${reportStyles.num} ${Number(row.outstanding ?? 0) > 0 ? reportStyles.owed : ''}`}><div className={reportStyles.cellStack}><span>{naira(Number(row.outstanding ?? 0) * 100)}</span><span className={reportStyles.rate}><span className={reportStyles.rateBar}><span style={{ width: `${rate}%` }} /></span><em>{rate}%</em></span></div></td>
-        </tr>;
-      })}
+      {rows.map((row) => <tr key={String(row.department)}>
+        <td data-label="Department" className={reportStyles.dept}>{String(row.department ?? '—')}</td>
+        <td data-label="Students" className={reportStyles.num}>{Number(row.students ?? 0).toLocaleString('en-NG')}</td>
+        <td data-label="Expected" className={reportStyles.num}>{naira(Number(row.expected ?? 0) * 100)}</td>
+        <td data-label="Collected" className={reportStyles.num}>{naira(Number(row.collected ?? 0) * 100)}</td>
+        <td data-label="Outstanding" className={`${reportStyles.num} ${Number(row.outstanding ?? 0) > 0 ? reportStyles.owed : ''}`}>{naira(Number(row.outstanding ?? 0) * 100)}</td>
+      </tr>)}
     </tbody>
   </table></div>;
 }
@@ -387,7 +371,7 @@ function StudentRegister({ rows, error }: { rows?: Row[]; error?: string }) {
         const owing = Number(student.unpaid_dues ?? 0);
         return <article className={reportStyles.studentCard} key={String(student.id ?? student.matric)}>
           <div className={reportStyles.studentIdentity}><strong>{String(student.full_name ?? '—')}</strong><span>{student.matric ? String(student.matric) : 'Matric not added'}</span></div>
-          <div className={reportStyles.studentCourse}><span>{String(student.department ?? '—')}</span><small>{owing ? `Level ${student.level ?? '—'} · ${owing} ${owing === 1 ? 'due unpaid' : 'dues unpaid'}` : `Level ${student.level ?? '—'} · all dues cleared`}</small></div>
+          <div className={reportStyles.studentCourse}><span>{String(student.department ?? '—')}</span></div>
           <span className={`status-pill ${owing ? 'is-danger' : 'is-success'}`}>{owing ? 'Not paid' : 'Paid'}</span>
         </article>;
       })}
@@ -398,6 +382,7 @@ function StudentRegister({ rows, error }: { rows?: Row[]; error?: string }) {
     </div>}
   </>;
 }
+
 function DueForm({ sessions, accounts, run }: { sessions: Row[]; accounts: Row[]; run: (w: () => Promise<unknown>) => void }) {
   const departments = useData<{ departments: Row[] }>('departments');
   return <form className="ui-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const account = accounts.find((a) => a.id === Number(f.get('accountId')));
@@ -606,6 +591,6 @@ export function AdminPage() {
   if (auth.error) return <section className={styles.page}><div className={styles.pageHeader}><h1>Access unavailable</h1><p>{auth.error}</p></div></section>;
   if (!me) return <section className={styles.page}><div className={styles.pageHeader}><h1>Checking access</h1><p>Please wait while your administrator permissions load.</p></div></section>;
   if (PAGE_ROLES[name] && !PAGE_ROLES[name].includes(me.role)) return <section className={styles.page}><div className={styles.pageHeader}><h1>Not available</h1><p>Your role does not have access to this page.</p></div></section>;
-  const pages: Record<string, ReactNode> = { dashboard: <Dashboard />, report: <Report />, students: <Students />, transactions: <Transactions />, 'bank-payments': <BankPayments />, 'dues-and-sessions': <DuesAndSessions />, reconciliation: <Reconciliation />, administrators: <Administrators />, settings: <Settings />, 'audit-logs': <Resource name="audit-logs" />, security: <Resource name="security" /> };
+  const pages: Record<string, ReactNode> = { dashboard: <Dashboard />, report: <Report />, students: <Students />, transactions: <Transactions />, 'bank-payments': <BankPayments />, 'dues-and-sessions': <DuesAndSessions />, reconciliation: <Reconciliation />, administrators: <Administrators />, settings: <Settings />, 'audit-logs': <Resource name="audit-logs" />, security: <Resource name="security" />, 'verify-receipt': <AdminVerifyReceiptPage /> };
   return <>{pages[name] ?? <p>Page not found.</p>}</>;
 }

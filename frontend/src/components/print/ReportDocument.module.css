@@ -5,7 +5,7 @@
 @media print {
     @page {
         size: A4 portrait;
-        margin: 12mm 13mm 14mm;
+        margin: 11mm 12mm 13mm;
     }
 
     :global(.admin-shell) > header {
@@ -23,8 +23,8 @@
         color: #10261a;
         background: #fff;
         font-family: var(--font-body), sans-serif;
-        font-size: 9pt;
-        line-height: 1.35;
+        font-size: 8.7pt;
+        line-height: 1.4;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
     }
@@ -33,7 +33,19 @@
         display: flex;
         align-items: flex-start;
         justify-content: space-between;
-        gap: 18mm;
+        gap: 16mm;
+        /* Neutralise the app-wide header sizing so the document keeps the full page width. */
+        width: auto !important;
+        min-width: 0 !important;
+        height: auto !important;
+        position: static !important;
+        top: auto !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+        z-index: auto !important;
     }
 
     .brand {
@@ -44,35 +56,35 @@
 
     .brand img {
         display: block;
-        width: 13mm;
-        height: 13mm;
+        width: 12.5mm;
+        height: 12.5mm;
         object-fit: contain;
     }
 
     .brand div {
         display: flex;
         flex-direction: column;
-        gap: 0.3mm;
+        gap: 0.35mm;
     }
 
     .brand strong {
         font-family: var(--font-heading), sans-serif;
-        font-size: 14pt;
-        letter-spacing: -0.02em;
-        line-height: 1;
+        font-size: 15pt;
+        letter-spacing: -0.03em;
+        line-height: 0.95;
     }
 
     .brand span {
-        font-size: 8pt;
-        font-weight: 700;
         color: #1f9e5f;
-        letter-spacing: 0.04em;
+        font-size: 7.5pt;
+        font-weight: 800;
+        letter-spacing: 0.05em;
         text-transform: uppercase;
     }
 
     .brand small {
-        font-size: 6.5pt;
         color: #65756a;
+        font-size: 6.2pt;
     }
 
     .docType {
@@ -84,27 +96,28 @@
     }
 
     .docType span {
-        font-size: 6.5pt;
-        font-weight: 800;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
         color: #1f9e5f;
+        font-size: 6.2pt;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
     }
 
     .docType strong {
         font-family: var(--font-heading), sans-serif;
         font-size: 13pt;
+        letter-spacing: -0.03em;
         line-height: 1;
     }
 
     .docType small {
-        font-size: 6.5pt;
         color: #65756a;
+        font-size: 6.2pt;
     }
 
     .rule {
-        height: 1.6mm;
-        margin: 5mm 0 7mm;
+        height: 1.5mm;
+        margin: 4.5mm 0 6mm;
         background: #0c3a1b;
     }
 
@@ -113,39 +126,40 @@
         align-items: flex-start;
         justify-content: space-between;
         gap: 12mm;
-        margin-bottom: 7mm;
+        page-break-inside: avoid;
+        break-inside: avoid;
     }
 
     .kicker {
         margin: 0 0 1.5mm;
         color: #1f9e5f;
-        font-size: 6.5pt;
+        font-size: 6.2pt;
         font-weight: 800;
-        letter-spacing: 0.12em;
+        letter-spacing: 0.14em;
         text-transform: uppercase;
     }
 
     .titleRow h1 {
         margin: 0;
         font-family: var(--font-heading), sans-serif;
-        font-size: 27pt;
+        font-size: 26pt;
         font-weight: 700;
-        letter-spacing: -0.04em;
-        line-height: 0.98;
+        letter-spacing: -0.05em;
+        line-height: 0.96;
     }
 
     .lede {
-        max-width: 125mm;
-        margin: 3mm 0 0;
+        max-width: 124mm;
+        margin: 2.8mm 0 0;
         color: #506157;
-        font-size: 8.5pt;
+        font-size: 8pt;
         line-height: 1.55;
     }
 
     .stamp {
-        flex: 0 0 25mm;
-        width: 25mm;
-        height: 25mm;
+        flex: 0 0 24mm;
+        width: 24mm;
+        height: 24mm;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -159,7 +173,7 @@
 
     .stamp span,
     .stamp small {
-        font-size: 4.5pt;
+        font-size: 4.4pt;
         font-weight: 800;
         letter-spacing: 0.14em;
     }
@@ -172,11 +186,14 @@
 
     .meta {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 4mm;
-        padding: 4mm 0;
+        margin-top: 5.5mm;
+        padding: 3.5mm 0;
         border-top: 1px solid #dbe7df;
         border-bottom: 1px solid #dbe7df;
+        page-break-inside: avoid;
+        break-inside: avoid;
     }
 
     .meta div {
@@ -186,7 +203,7 @@
     .meta span {
         display: block;
         color: #718078;
-        font-size: 5.5pt;
+        font-size: 5.4pt;
         font-weight: 800;
         letter-spacing: 0.1em;
         text-transform: uppercase;
@@ -195,26 +212,30 @@
     .meta strong {
         display: block;
         margin-top: 1mm;
-        font-size: 8pt;
+        font-size: 7.7pt;
         line-height: 1.25;
+        overflow-wrap: anywhere;
     }
 
     .mono {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 7.5pt !important;
+        font-size: 7.2pt !important;
         letter-spacing: -0.02em;
     }
 
     .metrics {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 2.5mm;
-        margin-top: 6mm;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 2.3mm;
+        margin-top: 5.5mm;
+        page-break-inside: avoid;
+        break-inside: avoid;
     }
 
     .metrics > div {
-        padding: 4mm;
-        border: 1px solid #e0e9e3;
+        min-height: 20mm;
+        padding: 3.4mm;
+        border: 1px solid #dfe9e2;
         border-radius: 2mm;
         background: #f7fbf8;
     }
@@ -222,7 +243,7 @@
     .metrics span {
         display: block;
         color: #66766c;
-        font-size: 5.7pt;
+        font-size: 5.5pt;
         font-weight: 800;
         letter-spacing: 0.08em;
         text-transform: uppercase;
@@ -230,9 +251,9 @@
 
     .metrics strong {
         display: block;
-        margin: 1.5mm 0 1mm;
+        margin: 1.6mm 0 1mm;
         font-family: var(--font-heading), sans-serif;
-        font-size: 14pt;
+        font-size: 13.5pt;
         letter-spacing: -0.04em;
         line-height: 1;
     }
@@ -240,69 +261,68 @@
     .metrics small {
         display: block;
         color: #718078;
-        font-size: 6pt;
-    }
-
-    .metricAlert {
-        background: #fff7f5 !important;
-        border-color: #f2d8d4 !important;
-    }
-
-    .metricAlert strong {
-        color: #b42318;
+        font-size: 5.8pt;
     }
 
     .health {
-        margin-top: 4mm;
+        margin-top: 3.5mm;
         padding: 4mm;
-        border: 1px solid #dfeae2;
         border-radius: 2mm;
+        background: #0c3a1b;
+        color: #fff;
+        page-break-inside: avoid;
+        break-inside: avoid;
     }
 
-    .healthHead {
+    .healthTop {
         display: flex;
-        align-items: center;
+        align-items: baseline;
         justify-content: space-between;
         gap: 4mm;
     }
 
-    .healthHead span {
-        font-size: 6.5pt;
+    .healthTop span {
+        color: #a6d8ba;
+        font-size: 6pt;
         font-weight: 800;
-        letter-spacing: 0.1em;
+        letter-spacing: 0.12em;
         text-transform: uppercase;
-        color: #66766c;
     }
 
-    .healthHead strong {
+    .healthTop strong {
         font-family: var(--font-heading), sans-serif;
-        font-size: 13pt;
-        color: #1f9e5f;
+        font-size: 16pt;
+        letter-spacing: -0.04em;
+        line-height: 1;
     }
 
     .progress {
-        height: 1.8mm;
-        margin: 2.5mm 0;
+        height: 1.4mm;
+        margin: 2.2mm 0;
         overflow: hidden;
         border-radius: 999px;
-        background: #e8f1eb;
+        background: rgba(255, 255, 255, 0.18);
     }
 
     .progress span {
         display: block;
         height: 100%;
         border-radius: inherit;
-        background: #1f9e5f;
+        background: #8fd6ad;
     }
 
     .health p {
         margin: 0;
-        color: #65756a;
-        font-size: 7pt;
+        color: rgba(255, 255, 255, 0.72);
+        font-size: 6.6pt;
+    }
+
+    .health b {
+        color: #fff;
     }
 
     .section {
-        margin-top: 7mm;
+        margin-top: 6mm;
     }
 
     .sectionHead {
@@ -310,9 +330,9 @@
         align-items: flex-end;
         justify-content: space-between;
         gap: 5mm;
-        margin-bottom: 3mm;
-        border-bottom: 1.5px solid #0c3a1b;
-        padding-bottom: 2.5mm;
+        margin-bottom: 2.5mm;
+        padding-bottom: 2mm;
+        border-bottom: 1.4px solid #0c3a1b;
         page-break-after: avoid;
         break-after: avoid;
     }
@@ -320,13 +340,13 @@
     .sectionHead h2 {
         margin: 0;
         font-family: var(--font-heading), sans-serif;
-        font-size: 13pt;
-        letter-spacing: -0.02em;
+        font-size: 12.5pt;
+        letter-spacing: -0.025em;
     }
 
     .sectionHead > span {
         color: #718078;
-        font-size: 6.5pt;
+        font-size: 6.2pt;
         font-weight: 700;
         white-space: nowrap;
     }
@@ -335,7 +355,7 @@
         width: 100%;
         border-collapse: collapse;
         table-layout: fixed;
-        font-size: 7.4pt;
+        font-size: 7.1pt;
     }
 
     .table thead {
@@ -343,8 +363,8 @@
     }
 
     .tableTitle th {
-        padding: 0 2mm 2.5mm;
-        border-bottom: 1.5px solid #0c3a1b;
+        padding: 0 2mm 2.2mm;
+        border-bottom: 1.4px solid #0c3a1b;
         background: #fff !important;
         color: #0c3a1b !important;
     }
@@ -359,23 +379,23 @@
     .tableTitleInner h2 {
         margin: 0;
         font-family: var(--font-heading), sans-serif;
-        font-size: 13pt;
-        letter-spacing: -0.02em;
+        font-size: 12.5pt;
+        letter-spacing: -0.025em;
         text-transform: none;
     }
 
     .tableTitleInner > span {
         color: #718078;
-        font-size: 6.5pt;
+        font-size: 6.2pt;
         font-weight: 700;
         white-space: nowrap;
     }
 
     .table th {
-        padding: 2.2mm 2mm;
+        padding: 2.1mm 2mm;
         background: #0c3a1b;
         color: #fff;
-        font-size: 5.8pt;
+        font-size: 5.6pt;
         font-weight: 800;
         letter-spacing: 0.07em;
         text-align: left;
@@ -383,7 +403,7 @@
     }
 
     .table td {
-        padding: 2.2mm 2mm;
+        padding: 2mm;
         border-bottom: 0.5px solid #dfe9e2;
         vertical-align: top;
     }
@@ -397,12 +417,11 @@
         break-inside: avoid;
     }
 
-    .table tfoot td {
-        padding: 2.6mm 2mm;
-        border-top: 1.5px solid #0c3a1b;
-        border-bottom: 0;
-        font-weight: 800;
+    .allRow td {
+        border-bottom: 1px solid #bcd9c7;
         background: #eef7f2;
+        color: #0c3a1b;
+        font-weight: 800;
     }
 
     .num {
@@ -425,51 +444,53 @@
     }
 
     .studentTable {
-        font-size: 7pt;
+        font-size: 6.9pt;
     }
 
-    .colStudent { width: 29%; }
+    .colStudent { width: 31%; }
     .colMatric { width: 19%; }
-    .colDepartment { width: 24%; }
+    .colDepartment { width: 23%; }
     .colLevel { width: 9%; }
-    .colDues { width: 19%; }
+    .colStatus { width: 18%; }
 
     .empty {
-        padding: 8mm 2mm !important;
+        padding: 7mm 2mm !important;
         color: #718078;
         text-align: center;
     }
 
     .signoff {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 12mm;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22mm;
         margin-top: 12mm;
+        padding-top: 2mm;
         page-break-inside: avoid;
         break-inside: avoid;
     }
 
-    .signoff div {
+    .signature {
         position: relative;
         padding-top: 8mm;
     }
 
-    .signoff span {
+    .signature span {
         display: block;
-        color: #718078;
-        font-size: 5.8pt;
+        color: #14311f;
+        font-size: 7pt;
         font-weight: 800;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
+        letter-spacing: 0.02em;
     }
 
-    .signoff strong {
+    .signature strong {
         display: block;
-        margin-top: 1mm;
-        font-size: 7.5pt;
+        margin-top: 0.7mm;
+        color: #718078;
+        font-size: 5.6pt;
+        font-weight: 600;
     }
 
-    .signoff i {
+    .signature i {
         position: absolute;
         top: 0;
         left: 0;
@@ -483,11 +504,13 @@
         align-items: flex-end;
         justify-content: space-between;
         gap: 8mm;
-        margin-top: 8mm;
+        margin-top: 7mm;
         padding-top: 3mm;
         border-top: 1px solid #dbe7df;
         color: #718078;
-        font-size: 5.8pt;
+        font-size: 5.7pt;
+        page-break-inside: avoid;
+        break-inside: avoid;
     }
 
     .footer p {

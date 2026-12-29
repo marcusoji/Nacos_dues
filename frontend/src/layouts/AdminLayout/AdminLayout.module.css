@@ -13,7 +13,7 @@
 }
 
 @media (min-width: 769px) {
-    .adminShell header {
+    .adminShell > header {
         background: var(--color-primary-dark);
         color: var(--color-white);
         width: var(--sidebar-width);
@@ -28,11 +28,11 @@
         scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
     }
 
-    .adminShell header::-webkit-scrollbar {
+    .adminShell > header::-webkit-scrollbar {
         width: 4px;
     }
 
-    .adminShell header::-webkit-scrollbar-thumb {
+    .adminShell > header::-webkit-scrollbar-thumb {
         background: rgba(255, 255, 255, 0.2);
         border-radius: 4px;
     }
@@ -47,15 +47,15 @@
         box-sizing: border-box;
     }
 
-    .adminShell header :global(.nav-brand) {
+    .adminShell > header :global(.nav-brand) {
         width: 100%;
     }
 
-    .adminShell header :global(.mobile-verify-receipt), .adminShell :global(.mobile-verify-receipt) {
+    .adminShell > header :global(.mobile-verify-receipt), .adminShell :global(.mobile-verify-receipt) {
         display: none !important;
     }
 
-    .adminShell header :global(.desktop-verify-receipt) {
+    .adminShell > header :global(.desktop-verify-receipt) {
         display: block;
         width: 100%;
         margin: 0;
@@ -70,7 +70,7 @@
         box-sizing: border-box;
     }
 
-    .adminShell header :global(.nav-links) {
+    .adminShell > header :global(.nav-links) {
         min-height: 0;
         flex: 1;
         overflow-y: auto;
@@ -86,7 +86,7 @@
         display: none;
     }
 
-    .adminShell header :global(.desktop-admin-log-out) {
+    .adminShell > header :global(.desktop-admin-log-out) {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -99,18 +99,18 @@
         text-decoration: none;
     }
 
-    .adminShell header :global(.desktop-admin-log-out) :global(.admin-info) {
+    .adminShell > header :global(.desktop-admin-log-out) :global(.admin-info) {
         min-width: 0;
     }
 
-    .adminShell header :global(.desktop-admin-log-out) :global(.admin-info) p {
+    .adminShell > header :global(.desktop-admin-log-out) :global(.admin-info) p {
         max-width: 155px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
 
-    .adminShell header :global(.logo) {
+    .adminShell > header :global(.logo) {
         display: flex;
         align-items: center;
         font-family: var(--font-heading);
@@ -118,7 +118,7 @@
         font-weight: 600;
     }
 
-    .adminShell header :global(.nav-links) ul {
+    .adminShell > header :global(.nav-links) ul {
         display: flex;
         flex-direction: column;
         gap: 0.75rem;
@@ -126,12 +126,12 @@
         padding: 0;
     }
 
-    .adminShell header :global(.nav-links) ul li {
+    .adminShell > header :global(.nav-links) ul li {
         text-decoration: none;
         list-style: none;
     }
 
-    .adminShell header :global(.nav-links) ul li a {
+    .adminShell > header :global(.nav-links) ul li a {
         display: flex;
         gap: 1rem;
         align-items: center;
@@ -1351,7 +1351,7 @@
         flex-direction: row;
     }
 
-    .adminShell header {
+    .adminShell > header {
         width: 240px;
         min-width: 240px;
         flex-shrink: 0;
@@ -1366,17 +1366,17 @@
         gap: 0.6rem;
     }
 
-    .adminShell header :global(.nav-links) ul li a {
+    .adminShell > header :global(.nav-links) ul li a {
         font-size: 0.82rem;
         gap: 0.55rem;
         padding: 0.2rem 0;
     }
 
-    .adminShell header :global(.logo) {
+    .adminShell > header :global(.logo) {
         font-size: 1.25rem;
     }
 
-    .adminShell header :global(.logo) img {
+    .adminShell > header :global(.logo) img {
         height: 24px;
         width: auto;
     }
@@ -1693,7 +1693,7 @@
         order: 2;
     }
 
-    .adminShell header :global(.desktop-admin-log-out) {
+    .adminShell > header :global(.desktop-admin-log-out) {
         display: none;
     }
 
@@ -1701,16 +1701,16 @@
         display: list-item;
     }
 
-    .adminShell header :global(.desktop-verify-receipt) {
+    .adminShell > header :global(.desktop-verify-receipt) {
         display: none !important;
     }
 
-    .adminShell header :global(.mobile-verify-receipt) {
+    .adminShell > header :global(.mobile-verify-receipt) {
         display: block;
     }
 
     /* Top Bar: Light background rgba(248, 255, 251, 1), containing ONLY Logo and Hamburger */
-    .adminShell header {
+    .adminShell > header {
         position: sticky;
         top: 0;
         width: 100%;
@@ -1724,7 +1724,7 @@
         overflow: visible;
     }
 
-    .adminShell header nav {
+    .adminShell > header nav {
         display: flex;
         flex-direction: row;
         align-items: center;
@@ -1737,14 +1737,14 @@
         box-sizing: border-box;
     }
 
-    .adminShell header :global(.nav-brand) {
+    .adminShell > header :global(.nav-brand) {
         display: flex;
         align-items: center;
         justify-content: space-between;
         width: 100%;
     }
 
-    .adminShell header :global(.logo) {
+    .adminShell > header :global(.logo) {
         display: flex;
         align-items: center;
         gap: 0.5rem;
@@ -1755,12 +1755,12 @@
         color: rgba(12, 58, 27, 1);
     }
 
-    .adminShell header :global(.logo) p {
+    .adminShell > header :global(.logo) p {
         color: rgba(12, 58, 27, 1);
         margin: 0;
     }
 
-    .adminShell header :global(.logo) img {
+    .adminShell > header :global(.logo) img {
         height: 24px;
         width: auto;
     }
@@ -1801,14 +1801,14 @@
     }
 
     /* Hide outside hamburger button when mobile overlay is open or closing */
-    .adminShell header:global(.nav-open) :global(.nav-brand) :global(.mobile-menu-btn), .adminShell header:global(.nav-closing) :global(.nav-brand) :global(.mobile-menu-btn) {
+    .adminShell > header:global(.nav-open) :global(.nav-brand) :global(.mobile-menu-btn), .adminShell > header:global(.nav-closing) :global(.nav-brand) :global(.mobile-menu-btn) {
         visibility: hidden;
         opacity: 0;
         pointer-events: none;
     }
 
     /* Backdrop overlay when mobile menu is open */
-    .adminShell header:global(.nav-open)::before {
+    .adminShell > header:global(.nav-open)::before {
         content: "";
         position: fixed;
         inset: 0;
@@ -1820,7 +1820,7 @@
     }
 
     /* Backdrop overlay when mobile menu is closing */
-    .adminShell header:global(.nav-closing)::before {
+    .adminShell > header:global(.nav-closing)::before {
         content: "";
         position: fixed;
         inset: 0;
@@ -1832,7 +1832,7 @@
     }
 
     /* Mobile Navigation Overlay — Full Screen */
-    .adminShell header :global(.nav-links) {
+    .adminShell > header :global(.nav-links) {
         display: none;
         position: fixed;
         inset: 0;
@@ -1862,14 +1862,14 @@
     }
 
     /* Opening and closing animations matching landing page mobile navigation */
-    .adminShell header:global(.nav-open) :global(.nav-links) {
+    .adminShell > header:global(.nav-open) :global(.nav-links) {
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         animation: adminNavSlideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    .adminShell header:global(.nav-closing) :global(.nav-links) {
+    .adminShell > header:global(.nav-closing) :global(.nav-links) {
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -1877,7 +1877,7 @@
     }
 
     /* Mobile Close (X) Header inside Overlay */
-    .adminShell header :global(.mobile-nav-header) {
+    .adminShell > header :global(.mobile-nav-header) {
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -1887,7 +1887,7 @@
         flex-shrink: 0;
     }
 
-    .adminShell header :global(.mobile-nav-logo-link) {
+    .adminShell > header :global(.mobile-nav-logo-link) {
         display: flex;
         align-items: center;
         gap: 0.6rem;
@@ -1895,18 +1895,18 @@
         text-decoration: none;
     }
 
-    .adminShell header :global(.mobile-nav-logo-link) :global(.logos) {
+    .adminShell > header :global(.mobile-nav-logo-link) :global(.logos) {
         display: flex;
         align-items: center;
         gap: 0.35rem;
     }
 
-    .adminShell header :global(.mobile-nav-logo-link) :global(.logos) img {
+    .adminShell > header :global(.mobile-nav-logo-link) :global(.logos) img {
         width: 30px;
         height: 30px;
     }
 
-    .adminShell header :global(.mobile-nav-logo-link) p {
+    .adminShell > header :global(.mobile-nav-logo-link) p {
         margin: 0;
         font-family: var(--font-heading);
         font-size: 1.1rem;
@@ -1914,7 +1914,7 @@
         color: var(--color-white);
     }
 
-    .adminShell header :global(.mobile-close-btn) {
+    .adminShell > header :global(.mobile-close-btn) {
         display: flex;
         align-items: center;
         justify-content: center;
@@ -1929,23 +1929,23 @@
         transition: background 0.2s ease, transform 0.15s ease, color 0.2s ease;
     }
 
-    .adminShell header :global(.mobile-close-btn):hover {
+    .adminShell > header :global(.mobile-close-btn):hover {
         background: rgba(255, 255, 255, 0.12);
         color: var(--color-primary-light);
     }
 
-    .adminShell header :global(.mobile-close-btn):active {
+    .adminShell > header :global(.mobile-close-btn):active {
         background: rgba(255, 255, 255, 0.2);
         transform: scale(0.92);
     }
 
-    .adminShell header :global(.mobile-close-btn) svg {
+    .adminShell > header :global(.mobile-close-btn) svg {
         display: block;
         color: inherit;
         stroke: currentColor;
     }
 
-    .adminShell header :global(.nav-links) ul {
+    .adminShell > header :global(.nav-links) ul {
         display: flex;
         flex-direction: column;
         justify-content: center;
@@ -1957,12 +1957,12 @@
         width: 100%;
     }
 
-    .adminShell header :global(.nav-links) ul li {
+    .adminShell > header :global(.nav-links) ul li {
         width: 100%;
         list-style: none;
     }
 
-    .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link) {
+    .adminShell > header :global(.nav-links) ul li a:global(.dashboard-nav-link) {
         display: flex;
         align-items: center;
         gap: 0.85rem;
@@ -1978,14 +1978,14 @@
         white-space: nowrap;
     }
 
-    .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link) p {
+    .adminShell > header :global(.nav-links) ul li a:global(.dashboard-nav-link) p {
         color: inherit;
         margin: 0;
         font-size: inherit;
         font-weight: inherit;
     }
 
-    .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link) img {
+    .adminShell > header :global(.nav-links) ul li a:global(.dashboard-nav-link) img {
         width: 18px;
         height: 18px;
         flex-shrink: 0;
@@ -1993,21 +1993,21 @@
     }
 
     /* Hover and active states: rgba(137, 206, 168, 1), no background */
-    .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link):hover, .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link):global(.active) {
+    .adminShell > header :global(.nav-links) ul li a:global(.dashboard-nav-link):hover, .adminShell > header :global(.nav-links) ul li a:global(.dashboard-nav-link):global(.active) {
         color: rgba(137, 206, 168, 1);
         background: transparent;
     }
 
-    .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link):hover p, .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link):global(.active) p {
+    .adminShell > header :global(.nav-links) ul li a:global(.dashboard-nav-link):hover p, .adminShell > header :global(.nav-links) ul li a:global(.dashboard-nav-link):global(.active) p {
         color: rgba(137, 206, 168, 1);
     }
 
-    .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link):hover img, .adminShell header :global(.nav-links) ul li a:global(.dashboard-nav-link):global(.active) img {
+    .adminShell > header :global(.nav-links) ul li a:global(.dashboard-nav-link):hover img, .adminShell > header :global(.nav-links) ul li a:global(.dashboard-nav-link):global(.active) img {
         filter: var(--filter-primary-light);
     }
 
     /* Verify A Receipt Button */
-    .adminShell header :global(.verify-receipt) {
+    .adminShell > header :global(.verify-receipt) {
         display: block;
         margin-top: 0.75rem;
         padding: 0.7rem 1rem;
@@ -2025,12 +2025,12 @@
         transition: background 0.2s ease, transform 0.15s ease;
     }
 
-    .adminShell header :global(.verify-receipt):hover {
+    .adminShell > header :global(.verify-receipt):hover {
         background: rgba(248, 255, 251, 1);
         transform: scale(0.99);
     }
 
-    .adminShell header :global(.mobile-admin-footer) {
+    .adminShell > header :global(.mobile-admin-footer) {
         display: flex;
         align-items: center;
         gap: 0.75rem;
@@ -2040,7 +2040,7 @@
         border-top: 1px solid rgba(255, 255, 255, 0.12);
     }
 
-    .adminShell header :global(.mobile-admin-account) {
+    .adminShell > header :global(.mobile-admin-account) {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -2051,25 +2051,25 @@
         text-decoration: none;
     }
 
-    .adminShell header :global(.mobile-admin-account) img {
+    .adminShell > header :global(.mobile-admin-account) img {
         width: 22px;
         height: 22px;
         flex-shrink: 0;
         filter: var(--filter-primary-light);
     }
 
-    .adminShell header :global(.mobile-admin-info) {
+    .adminShell > header :global(.mobile-admin-info) {
         display: flex;
         flex-direction: column;
         min-width: 0;
     }
 
-    .adminShell header :global(.mobile-admin-info) p {
+    .adminShell > header :global(.mobile-admin-info) p {
         margin: 0;
         line-height: 1.25;
     }
 
-    .adminShell header :global(.mobile-admin-info) p:first-child {
+    .adminShell > header :global(.mobile-admin-info) p:first-child {
         max-width: 150px;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -2078,12 +2078,12 @@
         font-weight: 600;
     }
 
-    .adminShell header :global(.mobile-admin-info) p:last-child {
+    .adminShell > header :global(.mobile-admin-info) p:last-child {
         color: var(--color-primary-light);
         font-size: 0.72rem;
     }
 
-    .adminShell header :global(.mobile-admin-footer) :global(.mobile-verify-receipt) {
+    .adminShell > header :global(.mobile-admin-footer) :global(.mobile-verify-receipt) {
         width: auto;
         margin: 0;
         padding: 0.65rem 0.75rem;
@@ -2092,20 +2092,20 @@
     }
 
     /* Scrollbar for mobile navigation overlay */
-    .adminShell header :global(.nav-links)::-webkit-scrollbar {
+    .adminShell > header :global(.nav-links)::-webkit-scrollbar {
         width: 4px;
     }
 
-    .adminShell header :global(.nav-links)::-webkit-scrollbar-track {
+    .adminShell > header :global(.nav-links)::-webkit-scrollbar-track {
         background: transparent;
     }
 
-    .adminShell header :global(.nav-links)::-webkit-scrollbar-thumb {
+    .adminShell > header :global(.nav-links)::-webkit-scrollbar-thumb {
         background: rgba(137, 206, 168, 0.35);
         border-radius: 4px;
     }
 
-    .adminShell header :global(.nav-links)::-webkit-scrollbar-thumb:hover {
+    .adminShell > header :global(.nav-links)::-webkit-scrollbar-thumb:hover {
         background: rgba(137, 206, 168, 0.6);
     }
 
