@@ -1,11 +1,7 @@
 .placeholder { }
 .screen { display: block; }
 @media print {
-    .screen { display: block !important; }
-    .screen :global(.receipt-container-card-main) { background: #fff !important; }
-    .screen :global(.receipt-details-info) { background: #fff !important; box-shadow: none !important; }
-    .screen .qr svg { width: 30mm !important; height: 30mm !important; padding: 1mm !important; }
-    .screen .qr span { font-size: 6pt !important; }
+    .screen { display: none !important; }
 }
 
 .marks {

@@ -317,8 +317,8 @@
 
     .qr svg {
         display: block;
-        width: 20mm;
-        height: 20mm;
+        width: 24mm;
+        height: 24mm;
     }
 
     .qr span {

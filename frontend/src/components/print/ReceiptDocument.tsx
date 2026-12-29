@@ -58,7 +58,7 @@ export function ReceiptDocument({ receipt, kind = 'receipt' }: { receipt: Printa
       <div>
         <strong>{verification ? 'This receipt is valid.' : 'Keep this receipt safe.'}</strong>
         <p>{verification ? 'The details above match the official NACOS Dues record at the time this certificate was generated.' : 'Anyone can confirm this receipt by entering the receipt code at the NACOS verification page.'}</p>
-        <span>Verify at /receipt-verification?code={receipt.code}</span>
+        <span>Verify at /v/{receipt.code}</span>
       </div>
     </div>
 

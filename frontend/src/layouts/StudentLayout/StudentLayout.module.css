@@ -1525,7 +1525,7 @@
         margin: 0 auto !important;
         padding: 0 !important;
         width: 100% !important;
-        max-width: 46rem !important;
+        max-width: 100% !important;
     }
 
     .studentLayout :global(.receipt-container) {
