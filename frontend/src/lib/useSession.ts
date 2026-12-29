@@ -47,6 +47,9 @@ export function useSession() {
     if (!cache.data && !cache.promise) void load().catch(() => {});
     return () => { active = false; listeners.delete(sync); };
   }, []);
+  useEffect(() => {
+    if (!state.data && !state.error && !cache.promise) void load().catch(() => {});
+  }, [state.data, state.error]);
   const reload = useCallback(() => load(true).catch(() => {}), []);
   return { ...state, reload };
 }
