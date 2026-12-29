@@ -204,7 +204,10 @@ manage.get('/reports/transactions', requireRole(...DETAIL), async (c) => {
 });
 manage.get('/reports/summary', staff, async (c) => {
   const { results } = await c.env.DB.prepare(`SELECT d.name department,COUNT(DISTINCT u.id) students,COALESCE(SUM(x.amount_kobo),0)/100.0 expected,
-    COALESCE(SUM(p.due_kobo),0)/100.0 collected,COALESCE(SUM(CASE WHEN p.id IS NULL THEN x.amount_kobo ELSE 0 END),0)/100.0 outstanding
+    COALESCE(SUM(p.due_kobo),0)/100.0 collected,
+    COALESCE(SUM(CASE WHEN p.method='PAYSTACK' THEN p.due_kobo ELSE 0 END),0)/100.0 online,
+    COALESCE(SUM(CASE WHEN p.method='TELLER' THEN p.due_kobo ELSE 0 END),0)/100.0 offline,
+    COALESCE(SUM(CASE WHEN p.id IS NULL THEN x.amount_kobo ELSE 0 END),0)/100.0 outstanding
     FROM obligations o JOIN users u ON u.id=o.user_id JOIN departments d ON d.id=u.department_id JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id
     LEFT JOIN payments p ON p.obligation_id=o.id AND p.status='SUCCESSFUL'
     WHERE (?1 IS NULL OR u.department_id=?1) AND (?2='' OR s.label=?2) AND (?3='' OR u.level=?3) AND (?4='' OR u.department_id=?4) AND (?5='' OR x.name=?5) GROUP BY d.id ORDER BY d.name`)

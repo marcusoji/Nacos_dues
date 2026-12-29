@@ -124,7 +124,7 @@ auth.post('/students/me/matric', requireRole('STUDENT'), async (c) => {
   const { matricNo } = z.object({ matricNo: z.string().trim().toUpperCase().min(5) }).parse(await c.req.json());
   await throttle(c, 'MATRIC_ADD', String(c.get('user').id), 5);
   const r = await c.env.DB.prepare('UPDATE users SET matric=? WHERE id=? AND matric IS NULL').bind(matricNo, c.get('user').id).run();
-  if (!r.meta.changes) fail(422, 'Changing a matric number needs super admin approval');
+  if (!r.meta.changes) fail(422, 'Changing a matric number needs admin approval');
   return c.body(null, 204);
 });
 

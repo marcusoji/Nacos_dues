@@ -47,6 +47,6 @@ export function StudentReceiptPage() {
           <div className={styles.signature}><i /><span>Association Treasurer</span></div>
         </div>
       </div>
-    </div> : <p role="status" className="ui-note">{message}</p>}
+    </div> : <p role="status" className={`ui-note ${message === 'Loading…' ? 'ui-note-info' : 'ui-note-error'}`}>{message}</p>}
     <div className="receipt-actions"><button type="button" className="dues-action print-receipt-btn" disabled={!receipt} onClick={() => window.print()}>Print receipt</button><Link className="dues-action" to={`/receipt-verification?code=${encodeURIComponent(code)}`}>Verify online</Link><Link className="dues-action" to="/student/dashboard">Back to dashboard</Link></div></div></div></main>;
 }

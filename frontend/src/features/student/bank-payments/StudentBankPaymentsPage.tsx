@@ -13,22 +13,22 @@ export function StudentBankPaymentsPage() {
   const dues = useData<{ dues: Due[] }>('students/me/dues');
   const tellers = useData<{ requests: Teller[] }>('teller-requests');
   const me = useData<{ user: { full_name: string; matric: string | null } }>('auth/me'); const [dueId, setDueId] = useState('');
-  const [photo, setPhoto] = useState<Blob>(); const [preview, setPreview] = useState(''); const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<Blob>(); const [preview, setPreview] = useState(''); const [message, setMessage] = useState(''); const [tone, setTone] = useState<'info' | 'success' | 'error'>('info'); const [busy, setBusy] = useState(false);
   const pick = async (file?: File) => {
-    setPhoto(undefined); setPreview(''); setMessage('');
+    setPhoto(undefined); setPreview(''); setMessage(''); setTone('info');
     if (!file) return;
     try { const small = await compressPhoto(file); setPhoto(small); setPreview(URL.createObjectURL(small)); }
-    catch (e) { setMessage(errorText(e)); }
+    catch (e) { setMessage(errorText(e)); setTone('error'); }
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget, v = Object.fromEntries(new FormData(form)) as Record<string, string>;
-    if (!photo) return setMessage('Add a photo of your teller.');
+    if (!photo) { setMessage('Add a photo of your teller.'); setTone('error'); return; }
     setBusy(true);
     try {
       await apiClient.request('teller-requests', { method: 'POST', body: { obligationId: Number(v.obligationId), bank: v.bank, tellerNumber: v.tellerNumber, paidOn: v.paidOn, amountKobo: Math.round(Number(v.amount) * 100), photoBase64: await toBase64(photo), notes: v.notes } });
-      form.reset(); setPhoto(undefined); setPreview(''); setMessage('Teller sent for review.'); await tellers.reload();
-    } catch (e) { setMessage(errorText(e)); }
+      form.reset(); setPhoto(undefined); setPreview(''); setMessage('Teller sent for review. It is waiting for admin approval.'); setTone('success'); await tellers.reload();
+    } catch (e) { setMessage(errorText(e)); setTone('error'); }
     setBusy(false);
   };
   return <main className={styles.page}><div className="mobile-profile-nav" aria-label="Student navigation"><Link to="/student/dashboard"><div><img src="/assets/icons/dashboard-student-nav.svg" alt=""/></div><span>Dashboard</span></Link><Link to="/student/bank-payments" className="active" aria-current="page"><div><img src="/assets/icons/bank-payments-student-nav.svg" alt=""/></div><span>Bank Payments</span></Link></div><section className="bank-payments-container"><h1>Bank Payment</h1><p>For dues you already paid at the bank with a teller.</p><form onSubmit={submit}><div className="bank-payments-container-top">
@@ -37,7 +37,7 @@ export function StudentBankPaymentsPage() {
     <div className="bank-payments-container-input"><label htmlFor="photo">Photo of Teller</label><input id="photo" type="file" accept="image/*" required onChange={(e) => void pick(e.target.files?.[0])} /></div></div>
     <div className="bank-payments-container-textarea"><label htmlFor="ticket-notes">Notes (Optional)</label><textarea name="notes" id="ticket-notes" rows={5} maxLength={500} /></div>
     {preview && <figure><img src={preview} alt="Teller preview" style={{ maxWidth: '100%' }} /><figcaption>Check that the teller number, amount and date are readable before sending.</figcaption></figure>}
-    <button type="submit" disabled={busy}><img src="/assets/icons/ticket.svg" alt="" /><span>{busy ? 'Sending…' : 'Create Ticket'}</span></button>{message || dues.error ? <p role="status" className="ui-note">{message || dues.error}</p> : null}</form></section>
+    <button type="submit" disabled={busy}><img src="/assets/icons/ticket.svg" alt="" /><span>{busy ? 'Sending…' : 'Create Ticket'}</span></button>{message || dues.error ? <p role="status" className={`ui-note ui-note-${dues.error ? 'error' : tone}`}>{message || dues.error}</p> : null}</form></section>
     <section className="your-tickets-container"><div className="dues-card-head"><h2>Your Tickets</h2><span className="dues-count">{tellers.data?.requests.length ?? 0} submitted</span></div>{tellers.data?.requests.length ? tellers.data.requests.map((t) => {
       const tone = t.status === 'APPROVED' ? 'is-success' : t.status === 'REJECTED' ? 'is-danger' : 'is-warning';
       return <div className="tickets-card" key={t.id}>

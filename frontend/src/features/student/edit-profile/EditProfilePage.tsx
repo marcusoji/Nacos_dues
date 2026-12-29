@@ -12,12 +12,13 @@ export function EditProfilePage() {
   const departments = useData<{ departments: { id: number; name: string }[] }>('departments');
   const requests = useData<{ requests: { id: number; type: string; payload: string; status: string; reason: string | null }[] }>('requests');
   const [message, setMessage] = useState('');
+  const [tone, setTone] = useState<'info' | 'success' | 'error'>('info');
   const user = me.data?.user;
   const current = { matric: user?.matric ?? '', level: user?.level ?? '', department: departments.data?.departments.find((d) => d.id === user?.department_id)?.name ?? '' };
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const v = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
-    setMessage('Saving…');
+    setMessage('Saving…'); setTone('info');
     try {
       await apiClient.request('students/me', { method: 'PATCH', body: { fullName: v.fullName, email: v.email, phone: v.phone, currentPassword: v.currentPassword } });
       let asked = false;
@@ -28,14 +29,14 @@ export function EditProfilePage() {
       }
       if (v.password) await apiClient.request('auth/password', { method: 'POST', body: { currentPassword: v.currentPassword, password: v.password } });
       await Promise.all([me.reload(), requests.reload()]);
-      setMessage(asked ? 'Saved. Your other changes are waiting for super admin approval.' : 'Saved.');
-    } catch (e) { setMessage(errorText(e)); }
+      setMessage(asked ? 'Saved. Some changes are waiting for admin approval.' : 'Saved.'); setTone('success');
+    } catch (e) { setMessage(errorText(e)); setTone('error'); }
   };
   const field = (name: string, label: string, value = '', type = 'text', required = false) => <div className="edit-profile-input" key={name}><label htmlFor={`edit-${name}`}>{label}</label><input id={`edit-${name}`} name={name} type={type} defaultValue={value} required={required} /></div>;
   return <main className={styles.page}><div className="mobile-profile-nav"><Link to="/student/dashboard"><div><img src="/assets/icons/dashboard-student-nav.svg" alt="" /></div><span>Dashboard</span></Link><Link to="/student/bank-payments"><div><img src="/assets/icons/bank-payments-student-nav.svg" alt="" /></div><span>Bank Payments</span></Link></div><h1>Edit Profile</h1>
-    <p role="status">{message || me.error || 'Matric number, department and level changes need super admin approval.'}</p>
+    <p role="status" className={`ui-note ui-note-${me.error ? 'error' : tone}`}>{message || me.error || 'Matric number, department and level changes need admin approval.'}</p>
     {user && departments.data && <form className="edit-profile-form" onSubmit={save}>
-      <h2 className="edit-section-title">Personal details</h2><p className="edit-section-note">Your name, email and phone number update straight away. The fields below that are marked for approval are sent to a super admin.</p>
+      <h2 className="edit-section-title">Personal details</h2><p className="edit-section-note">Your name, email and phone number update straight away. The fields below that are marked for approval are sent to an admin.</p>
       <div className="edit-profile-form-input-container">
       {field('fullName', 'Full Name', user.full_name, 'text', true)}{field('matric', 'Matric Number', current.matric)}
       <div className="edit-profile-input"><label htmlFor="edit-department">Department</label><select id="edit-department" name="department" defaultValue={current.department}>{departments.data.departments.map((d) => <option key={d.id}>{d.name}</option>)}</select></div>
@@ -45,5 +46,5 @@ export function EditProfilePage() {
       <h2 className="edit-section-title">Account security</h2><p className="edit-section-note">Enter your current password to change your email, or to set a new password.</p>
       <div className="edit-profile-form-input-container">{field('currentPassword', 'Current Password', '', 'password')}{field('password', 'New Password', '', 'password')}</div>
       <div className="edit-profile-form-buttons"><button type="submit" className="edit-profile-form-buttons-edit-changes">Save Changes</button><button type="reset">Revert Changes</button></div></form>}
-    {!!requests.data?.requests.length && <section className="profile-requests"><h2>Your requests</h2>{requests.data.requests.map((r) => <div className="profile-request-row" key={r.id}><div><p className="cell-strong">{r.type.replaceAll('_', ' ').toLowerCase()}</p><p className="cell-sub">{r.reason || 'Waiting for review.'}</p></div><span className={`status-pill ${r.status === 'APPROVED' ? 'is-success' : r.status === 'REJECTED' ? 'is-danger' : 'is-warning'}`}>{r.status.toLowerCase()}</span></div>)}</section>}</main>;
+    {!!requests.data?.requests.length && <section className="profile-requests"><h2>Your requests</h2>{requests.data.requests.map((r) => <div className="profile-request-row" key={r.id}><div><p className="cell-strong">{r.type.replaceAll('_', ' ').toLowerCase()}</p><p className="cell-sub">{r.reason || 'Waiting for admin approval.'}</p></div><span className={`status-pill ${r.status === 'APPROVED' ? 'is-success' : r.status === 'REJECTED' ? 'is-danger' : 'is-warning'}`}>{r.status.toLowerCase()}</span></div>)}</section>}</main>;
 }

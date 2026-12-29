@@ -18,6 +18,8 @@ export function ReportDocument({ summary, students, filters, session }: {
   const total = (key: string) => summary.reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
   const expected = total('expected');
   const collected = total('collected');
+  const online = total('online');
+  const offline = total('offline');
   const outstanding = total('outstanding');
   const collectionRate = expected ? Math.min(100, Math.round((collected / expected) * 100)) : 0;
   const now = new Date();
@@ -48,10 +50,10 @@ export function ReportDocument({ summary, students, filters, session }: {
     </div>
 
     <div className={styles.metrics}>
-      <div><span>Students in scope</span><strong>{number(total('students'))}</strong><small>Across {summary.length} departments</small></div>
-      <div><span>Expected dues</span><strong>{money(expected)}</strong><small>Full obligation value</small></div>
-      <div><span>Collected</span><strong>{money(collected)}</strong><small>{collectionRate}% of expected</small></div>
-      <div className={styles.metricAlert}><span>Outstanding</span><strong>{money(outstanding)}</strong><small>Balance still owed</small></div>
+      <div><span>Expected payment</span><strong>{money(expected)}</strong><small>Full obligation value</small></div>
+      <div><span>Total payment</span><strong>{money(collected)}</strong><small>{collectionRate}% of expected</small></div>
+      <div><span>Online payment</span><strong>{money(online)}</strong><small>Paid through Paystack</small></div>
+      <div><span>Offline payment</span><strong>{money(offline)}</strong><small>Approved bank tellers</small></div>
     </div>
 
     <div className={styles.health}>
