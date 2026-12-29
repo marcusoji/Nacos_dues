@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
-import { ReceiptDocument } from '../../../components/print/ReceiptDocument';
 import { errorText, naira } from '../../../lib/useData';
 import styles from './StudentReceipt.module.css';
 
@@ -41,5 +40,5 @@ export function StudentReceiptPage() {
         </div>
       </div>
     </div> : <p role="status" className="ui-note">{message}</p>}
-    <div className="receipt-actions"><button type="button" className="dues-action print-receipt-btn" disabled={!receipt} onClick={() => window.print()}>Print receipt</button><Link className="dues-action" to={`/receipt-verification?code=${encodeURIComponent(code)}`}>Verify online</Link><Link className="dues-action" to="/student/dashboard">Back to dashboard</Link></div></div></div>{receipt && <ReceiptDocument receipt={{ ...receipt, code }} />}</main>;
+    <div className="receipt-actions"><button type="button" className="dues-action print-receipt-btn" disabled={!receipt} onClick={() => window.print()}>Print receipt</button><Link className="dues-action" to={`/receipt-verification?code=${encodeURIComponent(code)}`}>Verify online</Link><Link className="dues-action" to="/student/dashboard">Back to dashboard</Link></div></div></div></main>;
 }

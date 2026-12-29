@@ -1,7 +1,9 @@
 .placeholder { }
 .screen { display: block; }
 @media print {
-    .screen { display: none !important; }
+    .screen { display: block !important; }
+    .screen .qr svg { width: 30mm !important; height: 30mm !important; padding: 1mm !important; }
+    .screen .qr span { font-size: 6pt !important; }
 }
 
 .marks {
