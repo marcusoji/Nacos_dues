@@ -1,7 +1,7 @@
 .placeholder { }
 .screen { display: block; }
 @media print {
-    .screen { display: none !important; }
+    .screen { display: block !important; }
 }
 
 .marks {
