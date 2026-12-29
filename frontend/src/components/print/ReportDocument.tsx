@@ -21,6 +21,7 @@ export function ReportDocument({ summary, students, filters, session }: {
   const now = new Date();
   const generated = now.toLocaleString('en-NG', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   return <article className={styles.document}>
+    <img className="print-watermark" src="/assets/logos/NACOS-logo.svg" alt="" aria-hidden />
     <header className={styles.letterhead}>
       <div className={styles.brand}>
         <img src="/assets/logos/NACOS-logo.svg" alt="" />

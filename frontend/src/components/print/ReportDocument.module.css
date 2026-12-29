@@ -19,6 +19,7 @@
 
     .document {
         display: block !important;
+        position: relative;
         width: 100%;
         color: #10261a;
         background: #fff;
@@ -27,6 +28,15 @@
         line-height: 1.4;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
+    }
+
+    .document > :not(:global(.print-watermark)) {
+        position: relative;
+        z-index: 1;
+    }
+
+    .document > :global(.print-watermark) {
+        z-index: 0;
     }
 
     .letterhead {
