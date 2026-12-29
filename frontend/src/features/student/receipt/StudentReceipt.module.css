@@ -1,7 +1,10 @@
 .placeholder { }
 .screen { display: block; }
+.printStamp { display: none !important; }
+
 @media print {
     .screen { display: block !important; }
+    .screen .printStamp { display: flex !important; }
     .screen .qr svg { width: 30mm !important; height: 30mm !important; padding: 1mm !important; }
     .screen .qr span { font-size: 6pt !important; }
     .screen :global(.receipt-actions) { display: none !important; }
