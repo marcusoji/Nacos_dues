@@ -569,14 +569,27 @@ function DuesAndSessions() {
   const allDues = dues.data?.dues ?? [];
   const visibleDues = showAll || !current ? allDues : allDues.filter((d) => d.session_id === current.id);
   const otherSessions = current ? allDues.filter((d) => d.session_id !== current.id).length : 0;
+  const editSession = async (r: Row) => {
+    const faculty = me?.role === 'FACULTY_PRESIDENT';
+    const label = await confirm({
+      title: faculty ? 'Change the current session label?' : 'Request a session label change?',
+      message: faculty
+        ? <>As faculty president, this takes effect immediately and changes the label on every due, receipt and report that uses <strong>{r.label}</strong>.</>
+        : <>This sends the new label to the faculty president for approval. Once approved, it changes the label on every due, receipt and report that uses <strong>{r.label}</strong>.</>,
+      tone: 'edit',
+      confirmLabel: faculty ? 'Save label' : 'Send for approval',
+      input: { label: 'Session label', initial: r.label, required: true, placeholder: '2026/2027' },
+    });
+    if (label !== null) run(() => api(`academic-sessions/${r.id}/edits`, { label: label.trim() }));
+  };
   return <section className="dues-and-session-main"><Header title="Dues and Session" text="Configure what students owe, and which academic session is active." />{note}<div className="dues-and-session-container">
     <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Academic Sessions</h2><p>Only one session is &quot;current&quot; at a time. The current label can only change with faculty president approval.</p></div><div className="dues-and-session-card-info">{sessions.error && <p role="status" className="ui-note">{sessions.error}</p>}<div className="session-list">{sessions.data?.sessions.map((r) => {
       const pending = sessionEdits.data?.edits.find((e) => e.session_id === r.id);
       return <div className="academic-sessions-date" key={r.id}>
       <div className="academic-sessions-date-left"><div><img src={`/assets/icons/date-${r.is_current ? 'active' : 'inactive'}-icon.svg`} alt="" /></div><div className="session-copy"><p>{r.label}</p><span className="session-note">{r.is_current ? 'Current session' : r.promoted_at ? `Promoted ${fmtDate(r.promoted_at)}` : 'Not started yet'}</span></div></div>
       <div className="session-actions">
-        {r.is_current ? <span className="current">Current</span> : !r.promoted_at && is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <button type="button" className="make-current" onClick={() => void (async () => { const ok = await confirm({ title: `Make ${r.label} current?`, message: 'Students move up a level and this cannot be undone. Only do this when the new session has officially started.', tone: 'danger', confirmLabel: 'Make current' }); if (ok !== null) run(() => api(`academic-sessions/${r.id}/current`, { confirm: true })); })()}>Make Current</button>}
-        {!!r.is_current && me?.role === 'SUPER_ADMIN' && !pending && <button type="button" className="edit-session" onClick={() => void (async () => { const label = await confirm({ title: 'Request a session label change?', message: <>This sends the new label to the faculty president for approval. Once approved, it changes the label on every due, receipt and report that uses <strong>{r.label}</strong>.</>, tone: 'edit', confirmLabel: 'Send for approval', input: { label: 'Session label', initial: r.label, required: true, placeholder: '2026/2027' } }); if (label !== null) run(() => api(`academic-sessions/${r.id}/edits`, { label: label.trim() })); })()}>Edit</button>}
+        {r.is_current ? <span className="current">Current</span> : !r.promoted_at && is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <button type="button" className="make-current" onClick={() => void (async () => { const ok = await confirm({ title: `Make ${r.label} current?`, message: 'Students move up a level and this cannot be undone. Current-session dues and reports stay empty until you add dues for this session. Only do this when the new session has officially started.', tone: 'danger', confirmLabel: 'Make current' }); if (ok !== null) run(() => api(`academic-sessions/${r.id}/current`, { confirm: true })); })()}>Make Current</button>}
+        {!!r.is_current && is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && !pending && <button type="button" className="edit-session" onClick={() => void editSession(r)}>Edit</button>}
         {pending && <div className="session-pending"><Status value="PENDING_FACULTY" /><span className="session-pending-copy">{pending.previous_label} → {pending.proposed_label}</span>{me?.role === 'FACULTY_PRESIDENT' && <Decide path={`session-edits/${pending.id}/decision`} run={run} message="This updates the current academic session label everywhere it is used." />}</div>}
       </div>
     </div>;

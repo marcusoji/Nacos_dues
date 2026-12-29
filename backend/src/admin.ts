@@ -16,7 +16,7 @@ admin.post('/academic-sessions', requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT')
   const { label } = z.object({ label: z.string().regex(/^\d{4}\/\d{4}$/) }).parse(await c.req.json());
   return c.json(await c.env.DB.prepare('INSERT INTO academic_sessions(label) VALUES(?) RETURNING *').bind(label).first(), 201);
 });
-admin.post('/academic-sessions/:id/edits', requireRole('SUPER_ADMIN'), async (c) => {
+admin.post('/academic-sessions/:id/edits', requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT'), async (c) => {
   const sid = id.parse(c.req.param('id'));
   const { label } = z.object({ label: z.string().regex(/^\d{4}\/\d{4}$/) }).parse(await c.req.json());
   const db = c.env.DB, u = c.get('user');
@@ -26,8 +26,17 @@ admin.post('/academic-sessions/:id/edits', requireRole('SUPER_ADMIN'), async (c)
   if (label === session!.label) deny('Enter a different label', 422);
   if (await db.prepare('SELECT id FROM academic_sessions WHERE label=? AND id<>?').bind(label, sid).first()) deny('Another session already uses that label', 409);
   if (await db.prepare("SELECT id FROM session_edits WHERE session_id=? AND status='PENDING_FACULTY'").bind(sid).first()) deny('An edit is already waiting for approval', 409);
-  const row = await db.prepare('INSERT INTO session_edits(session_id,previous_label,proposed_label,proposed_by) VALUES(?,?,?,?) RETURNING *').bind(sid, session!.label, label, u.id).first();
-  await log(db, u, 'SESSION_EDIT_PROPOSED', String(sid), { from: session!.label, to: label }).run();
+  const status = u.role === 'FACULTY_PRESIDENT' ? 'APPROVED' : 'PENDING_FACULTY';
+  const row = await db.prepare('INSERT INTO session_edits(session_id,previous_label,proposed_label,status,proposed_by,decided_by,decided_at) VALUES(?,?,?,?,?,?,CASE WHEN ?=? THEN CURRENT_TIMESTAMP END) RETURNING *')
+    .bind(sid, session!.label, label, status, u.id, status === 'APPROVED' ? u.id : null, status, 'APPROVED').first();
+  if (status === 'APPROVED') {
+    await db.batch([
+      db.prepare('UPDATE academic_sessions SET label=? WHERE id=? AND is_current=1').bind(label, sid),
+      db.prepare('INSERT INTO approvals(entity,entity_id,admin_id,decision) VALUES(?,?,?,?)').bind('session_edits', row!.id, u.id, 'APPROVED'),
+      db.prepare(SYNC), log(db, u, 'SESSION_EDIT_APPROVED', String(sid), { from: session!.label, to: label })]);
+  } else {
+    await log(db, u, 'SESSION_EDIT_PROPOSED', String(sid), { from: session!.label, to: label }).run();
+  }
   return c.json(row, 201);
 });
 admin.post('/session-edits/:id/decision', requireRole('FACULTY_PRESIDENT'), async (c) => {

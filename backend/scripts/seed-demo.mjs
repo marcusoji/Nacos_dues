@@ -51,6 +51,7 @@ out.push('DELETE FROM payments;');
 out.push('DELETE FROM obligations;');
 out.push('DELETE FROM requests;');
 out.push('DELETE FROM due_edits;');
+out.push('DELETE FROM session_edits;');
 out.push('DELETE FROM approvals;');
 out.push('DELETE FROM due_departments;');
 out.push('DELETE FROM due_levels;');
