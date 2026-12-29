@@ -211,7 +211,7 @@ manage.get('/reports/summary', staff, async (c) => {
     COALESCE(SUM(CASE WHEN p.method='TELLER' THEN p.due_kobo ELSE 0 END),0)/100.0 offline,
     COALESCE(SUM(CASE WHEN p.id IS NULL AND x.legacy=0 THEN x.amount_kobo ELSE 0 END),0)/100.0 outstanding
     FROM obligations o JOIN users u ON u.id=o.user_id JOIN departments d ON d.id=u.department_id JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id
-    LEFT JOIN payments p ON p.obligation_id=o.id AND p.status='SUCCESSFUL' AND p.legacy=0
+    LEFT JOIN payments p ON p.obligation_id=o.id AND p.status='SUCCESSFUL'
     WHERE (?1 IS NULL OR u.department_id=?1) AND (?2='' OR s.label=?2) AND (?3='' OR u.level=?3) AND (?4='' OR instr(','||?4||',', ','||u.department_id||',')>0) AND (?5='' OR x.name=?5) GROUP BY d.id ORDER BY d.name`)
     .bind(c.get('user').department_id, c.req.query('session') ?? '', c.req.query('level') ?? '', c.req.query('department') ?? '', c.req.query('due') ?? '').all();
   return send(c, 'summary', results);

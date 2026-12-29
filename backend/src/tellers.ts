@@ -50,7 +50,7 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
   }
 });
 
-// A receipt for a session that predates the system. The receipt keeps the older label and the money stays out of current-session collections.
+// A receipt for a session that predates the system. The money is recorded in the current session, but the receipt keeps the older label.
 tellers.post('/teller-requests/legacy', requireRole('STUDENT'), async (c) => {
   const b = z.object({ session: z.string().trim().regex(/^\d{4}\/\d{4}$/).refine((v) => { const [a, b] = v.split('/').map(Number); return b === a + 1; }, 'Use a session like 2024/2025'), due: z.string().trim().min(3).max(120), bank: z.string().trim().toUpperCase().min(2), tellerNumber: z.string().trim().toUpperCase().min(3),
     paidOn: z.string().date(), amountKobo: z.number().int().positive(), photoBase64: z.string().max(42000), notes: z.string().max(500).optional() }).parse(await c.req.json());
