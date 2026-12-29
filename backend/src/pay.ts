@@ -4,7 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import { requireRole, throttle, type App } from './auth';
 import { grossUp } from './fees';
 import { paystack } from './paystack';
-import { SYNC } from './sql';
+import { GRADUATE_TO_EXT, SYNC } from './sql';
 
 export const pay = new Hono<App>();
 const deny = (message: string, status: 401 | 403 | 404 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
@@ -24,7 +24,7 @@ pay.get('/students/me/dues', requireRole('STUDENT'), async (c) => {
 });
 pay.post('/students/me/extension', requireRole('STUDENT'), async (c) => {
   const db = c.env.DB;
-  const r = await db.prepare("UPDATE users SET level='EXT', level_session_id=(SELECT id FROM academic_sessions WHERE is_current=1) WHERE id=? AND level='400' AND level_session_id<>(SELECT id FROM academic_sessions WHERE is_current=1)").bind(c.get('user').id).run();
+  const r = await db.prepare(GRADUATE_TO_EXT).bind(c.get('user').id).run();
   if (!r.meta.changes) deny('This is only for 400 level students after a new session starts');
   await db.prepare(SYNC).run();
   return c.body(null, 204);
@@ -35,7 +35,7 @@ pay.post('/payments', requireRole('STUDENT'), async (c) => {
   const u = c.get('user'), db = c.env.DB;
   if (u.level !== '100' && !u.matric) deny('Add your matric number before paying');
   await throttle(c, 'CHECKOUT', String(u.id), 15); // stops floods of pending payments
-  const o = await db.prepare(`SELECT o.id,o.requested,d.amount_kobo,d.maintenance_override_kobo m,d.account_id,s.label,a.subaccount_code,d.legacy FROM obligations o
+  const o = await db.prepare(`SELECT o.id,o.requested,d.amount_kobo,d.maintenance_override_kobo m,d.account_id,s.label,s.is_current,a.subaccount_code,d.legacy FROM obligations o
     JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id JOIN payout_accounts a ON a.id=d.account_id
     WHERE o.id=? AND o.user_id=? AND a.status='ACTIVE' AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')`).bind(Number(obligationId), u.id).first<Record<string, any>>();
   if (!o) return deny('This due is not available to pay', 404);
@@ -45,6 +45,10 @@ pay.post('/payments', requireRole('STUDENT'), async (c) => {
     const older = await db.prepare(`SELECT 1 FROM obligations x JOIN dues d ON d.id=x.due_id JOIN academic_sessions s ON s.id=d.session_id
       WHERE x.user_id=? AND x.requested=0 AND s.label<? AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=x.id AND p.status='SUCCESSFUL')`).bind(u.id, o.label).first();
     if (older) deny('Pay your older dues first', 409);
+  }
+  if (o.is_current) {
+    const promoted = await db.prepare(GRADUATE_TO_EXT).bind(u.id).run();
+    if (promoted.meta.changes) await db.prepare(SYNC).run();
   }
   const { results } = await db.prepare('SELECT key,value FROM settings').all<{ key: string; value: string }>();
   const set = Object.fromEntries(results.map((r) => [r.key, Number(r.value)]));

@@ -6,6 +6,9 @@ JOIN dues d ON d.session_id=s.id AND d.status='ACTIVE'
 WHERE u.role='STUDENT' AND u.active=1
 AND (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) OR EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND x.department_id=u.department_id))
 AND (NOT EXISTS(SELECT 1 FROM due_levels l WHERE l.due_id=d.id) OR EXISTS(SELECT 1 FROM due_levels l WHERE l.due_id=d.id AND l.level=u.level))`;
+// A graduate who asks for a current-session due becomes an extension student. ?1 student.
+export const GRADUATE_TO_EXT = `UPDATE users SET level='EXT', level_session_id=(SELECT id FROM academic_sessions WHERE is_current=1)
+  WHERE id=? AND level='400' AND level_session_id<>(SELECT id FROM academic_sessions WHERE is_current=1)`;
 // Earlier-session dues a student can still ask to pay. ?1 department, ?2 student.
 export const OLD_DUES = `SELECT d.id,d.name,d.amount_kobo,s.label session FROM dues d JOIN academic_sessions s ON s.id=d.session_id
   WHERE d.status='ACTIVE' AND s.label<(SELECT label FROM academic_sessions WHERE is_current=1)

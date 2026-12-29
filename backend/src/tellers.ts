@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { requireRole, throttle, type App } from './auth';
-import { APPROVE_TELLER, OLD_DUES } from './sql';
+import { APPROVE_TELLER, GRADUATE_TO_EXT, OLD_DUES, SYNC } from './sql';
 
 export const tellers = new Hono<App>();
 const deny = (message: string, status: 404 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
@@ -24,9 +24,9 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
     await db.prepare('INSERT OR IGNORE INTO obligations(user_id,due_id,level,requested) SELECT id,?,level,1 FROM users WHERE id=?').bind(b.dueId, u.id).run();
     obligationId = (await db.prepare('SELECT id FROM obligations WHERE user_id=? AND due_id=?').bind(u.id, b.dueId).first<{ id: number }>())!.id;
   }
-  const o = await db.prepare(`SELECT d.amount_kobo FROM obligations o JOIN dues d ON d.id=o.due_id WHERE o.id=? AND o.user_id=?
+  const o = await db.prepare(`SELECT d.amount_kobo,s.is_current,d.legacy FROM obligations o JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id WHERE o.id=? AND o.user_id=?
     AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')
-    AND NOT EXISTS(SELECT 1 FROM teller_requests t WHERE t.obligation_id=o.id AND t.status='PENDING')`).bind(obligationId!, u.id).first<{ amount_kobo: number }>();
+    AND NOT EXISTS(SELECT 1 FROM teller_requests t WHERE t.obligation_id=o.id AND t.status='PENDING')`).bind(obligationId!, u.id).first<{ amount_kobo: number; is_current: number; legacy: number }>();
   if (!o) return deny('This due cannot take a teller now', 409);
   const priorLegacy = await db.prepare('SELECT legacy_session,legacy_due FROM teller_requests WHERE obligation_id=? AND legacy=1 ORDER BY id DESC LIMIT 1').bind(obligationId!).first<{ legacy_session: string; legacy_due: string }>();
   if (b.amountKobo < o.amount_kobo) deny('The teller amount is less than the due');
@@ -38,6 +38,10 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
   try {
     const row = await db.prepare('INSERT INTO teller_requests(obligation_id,bank,teller_number,paid_on,amount_kobo,photo_key,notes,legacy,legacy_session,legacy_due) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id,status')
       .bind(obligationId!, b.bank, b.tellerNumber, b.paidOn, b.amountKobo, key, b.notes || null, priorLegacy ? 1 : 0, priorLegacy?.legacy_session ?? null, priorLegacy?.legacy_due ?? null).first();
+    if (o.is_current && !o.legacy) {
+      const promoted = await db.prepare(GRADUATE_TO_EXT).bind(u.id).run();
+      if (promoted.meta.changes) await db.prepare(SYNC).run();
+    }
     return c.json(row, 201);
   } catch (e) {
     await c.env.TELLERS.delete(key);
@@ -46,7 +50,7 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
   }
 });
 
-// A receipt for a session that predates the system. The money is recorded in the current session, but the receipt keeps the older label.
+// A receipt for a session that predates the system. The receipt keeps the older label and the money stays out of current-session collections.
 tellers.post('/teller-requests/legacy', requireRole('STUDENT'), async (c) => {
   const b = z.object({ session: z.string().trim().regex(/^\d{4}\/\d{4}$/).refine((v) => { const [a, b] = v.split('/').map(Number); return b === a + 1; }, 'Use a session like 2024/2025'), due: z.string().trim().min(3).max(120), bank: z.string().trim().toUpperCase().min(2), tellerNumber: z.string().trim().toUpperCase().min(3),
     paidOn: z.string().date(), amountKobo: z.number().int().positive(), photoBase64: z.string().max(42000), notes: z.string().max(500).optional() }).parse(await c.req.json());

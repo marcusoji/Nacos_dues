@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fee, grossUp } from '../src/fees';
 import { nextStatus } from '../src/approvals';
 import { base32, codeAt, matchStep } from '../src/totp';
-import { APPROVE_TELLER, MAKE_CURRENT, SYNC } from '../src/sql';
+import { APPROVE_TELLER, GRADUATE_TO_EXT, MAKE_CURRENT, SYNC } from '../src/sql';
 
 const rate = { bps: 150, flat: 10000, waiveBelow: 250000, cap: 200000 };
 assert.equal(grossUp(310000, rate), 324874);
@@ -98,3 +98,21 @@ const list = readFileSync('src/tellers.ts', 'utf8').split('const LIST = `')[1].s
 assert.equal(db.prepare(list).all('TREASURER', 99, 2).length, 0);
 assert.ok(db.prepare(list).all('TREASURER', 99, 1).length);
 console.log('SCOPE TEST PASSED');
+
+// Legacy receipts are not part of current-session collections.
+const summaryQuery = query('summary');
+const collected = () => Number((db.prepare(summaryQuery).all(null, '', '', '', '') as any[]).reduce((n, r) => n + Number(r.collected), 0));
+const beforeLegacy = collected();
+db.exec("INSERT INTO dues(id,name,amount_kobo,session_id,account_id,status,proposed_by,legacy) VALUES(3,'Legacy receipt',250000,2,1,'INACTIVE',1,1)");
+db.exec("INSERT INTO obligations(user_id,due_id,level,requested) VALUES(1,3,'400',1)");
+const legacyOb = (db.prepare('SELECT id FROM obligations WHERE user_id=1 AND due_id=3').get() as any).id;
+db.exec(`INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,status,legacy,legacy_session) VALUES('legacy1',${legacyOb},'TELLER',1,250000,0,0,'SUCCESSFUL',1,'2024/2025')`);
+assert.equal(collected(), beforeLegacy);
+console.log('LEGACY COLLECTION TEST PASSED');
+
+// Only a 400 student from an earlier session becomes EXT.
+assert.equal((db.prepare(GRADUATE_TO_EXT).run(1) as any).changes, 0);
+assert.equal((db.prepare(GRADUATE_TO_EXT).run(2) as any).changes, 1);
+assert.equal(level(2), 'EXT');
+assert.equal((db.prepare(GRADUATE_TO_EXT).run(2) as any).changes, 0);
+console.log('GRADUATE EXTENSION TEST PASSED');
