@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { requireRole, throttle, type App } from './auth';
-import { APPROVE_TELLER } from './sql';
+import { APPROVE_TELLER, OLD_DUES } from './sql';
 
 export const tellers = new Hono<App>();
 const deny = (message: string, status: 404 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
@@ -11,14 +11,22 @@ const officer = requireRole('TREASURER', 'FIN_SECRETARY');
 const imageType = (b: Buffer) => b.subarray(0, 3).toString('hex') === 'ffd8ff' ? 'image/jpeg' : b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' ? 'image/webp' : null;
 
 tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
-  const b = z.object({ obligationId: z.number().int(), bank: z.string().trim().toUpperCase().min(2), tellerNumber: z.string().trim().toUpperCase().min(3),
-    paidOn: z.string().date(), amountKobo: z.number().int().positive(), photoBase64: z.string().max(42000), notes: z.string().max(500).optional() }).parse(await c.req.json());
+  const b = z.object({ obligationId: z.number().int().positive().optional(), dueId: z.number().int().positive().optional(), bank: z.string().trim().toUpperCase().min(2), tellerNumber: z.string().trim().toUpperCase().min(3),
+    paidOn: z.string().date(), amountKobo: z.number().int().positive(), photoBase64: z.string().max(42000), notes: z.string().max(500).optional() })
+    .refine((v) => !!v.obligationId !== !!v.dueId, { message: 'Choose one due to pay' }).parse(await c.req.json());
   const u = c.get('user'), db = c.env.DB;
   if (u.level !== '100' && !u.matric) deny('Add your matric number first');
   await throttle(c, 'TELLER_UPLOAD', String(u.id), 10);
+  let obligationId = b.obligationId;
+  if (b.dueId) {
+    // An earlier-session due has no obligation until the student asks to pay it.
+    if (!(await db.prepare(`${OLD_DUES} AND d.id=?3`).bind(u.department_id, u.id, b.dueId).first())) deny('That earlier-session due is not available to you', 409);
+    await db.prepare('INSERT OR IGNORE INTO obligations(user_id,due_id,level,requested) SELECT id,?,level,1 FROM users WHERE id=?').bind(b.dueId, u.id).run();
+    obligationId = (await db.prepare('SELECT id FROM obligations WHERE user_id=? AND due_id=?').bind(u.id, b.dueId).first<{ id: number }>())!.id;
+  }
   const o = await db.prepare(`SELECT d.amount_kobo FROM obligations o JOIN dues d ON d.id=o.due_id WHERE o.id=? AND o.user_id=?
     AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')
-    AND NOT EXISTS(SELECT 1 FROM teller_requests t WHERE t.obligation_id=o.id AND t.status='PENDING')`).bind(b.obligationId, u.id).first<{ amount_kobo: number }>();
+    AND NOT EXISTS(SELECT 1 FROM teller_requests t WHERE t.obligation_id=o.id AND t.status='PENDING')`).bind(obligationId!, u.id).first<{ amount_kobo: number }>();
   if (!o) return deny('This due cannot take a teller now', 409);
   if (b.amountKobo < o.amount_kobo) deny('The teller amount is less than the due');
   const photo = Buffer.from(b.photoBase64, 'base64');
@@ -28,7 +36,7 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
   await c.env.TELLERS.put(key, photo, { httpMetadata: { contentType: type! } });
   try {
     const row = await db.prepare('INSERT INTO teller_requests(obligation_id,bank,teller_number,paid_on,amount_kobo,photo_key,notes) VALUES(?,?,?,?,?,?,?) RETURNING id,status')
-      .bind(b.obligationId, b.bank, b.tellerNumber, b.paidOn, b.amountKobo, key, b.notes || null).first();
+      .bind(obligationId!, b.bank, b.tellerNumber, b.paidOn, b.amountKobo, key, b.notes || null).first();
     return c.json(row, 201);
   } catch (e) {
     await c.env.TELLERS.delete(key);

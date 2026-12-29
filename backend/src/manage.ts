@@ -95,7 +95,7 @@ manage.post('/admins/:id/reset-two-factor', adminEditors, async (c) => {
 const staff = requireRole(...STAFF);
 manage.get('/dues', staff, async (c) => {
   const d = c.get('user').department_id;
-  const dues = await c.env.DB.prepare("SELECT dues.*,(SELECT reason FROM approvals WHERE entity='dues' AND entity_id=dues.id ORDER BY id DESC LIMIT 1) reason FROM dues WHERE ?1 IS NULL OR department_id IS NULL OR department_id=?1 ORDER BY id DESC").bind(d).all();
+  const dues = await c.env.DB.prepare("SELECT dues.*,s.label session_label,(SELECT reason FROM approvals WHERE entity='dues' AND entity_id=dues.id ORDER BY id DESC LIMIT 1) reason FROM dues JOIN academic_sessions s ON s.id=dues.session_id WHERE ?1 IS NULL OR department_id IS NULL OR department_id=?1 ORDER BY dues.id DESC").bind(d).all();
   const edits = await c.env.DB.prepare("SELECT e.*,d.department_id FROM due_edits e JOIN dues d ON d.id=e.due_id WHERE e.status LIKE 'PENDING%' AND (?1 IS NULL OR d.department_id=?1)").bind(d).all();
   return c.json({ dues: dues.results, pendingEdits: edits.results });
 });

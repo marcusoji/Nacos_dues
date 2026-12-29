@@ -3,15 +3,10 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { requireRole, throttle, type App } from './auth';
 import { checkPassword } from './security';
-import { SYNC } from './sql';
+import { OLD_DUES, SYNC } from './sql';
 
 export const requests = new Hono<App>();
 const deny = (message: string, status: 403 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
-const OLD_DUES = `SELECT d.id,d.name,d.amount_kobo,s.label session FROM dues d JOIN academic_sessions s ON s.id=d.session_id
-  WHERE d.status='ACTIVE' AND s.label<(SELECT label FROM academic_sessions WHERE is_current=1)
-  AND (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) OR EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND x.department_id=?1))
-  AND NOT EXISTS(SELECT 1 FROM obligations o WHERE o.due_id=d.id AND o.user_id=?2)`;
-
 requests.patch('/students/me', requireRole('STUDENT'), async (c) => {
   const b = z.object({ fullName: z.string().trim().min(2), email: z.string().trim().toLowerCase().email(), phone: z.string().trim().min(7), currentPassword: z.string().max(128).optional() }).parse(await c.req.json());
   // A new email controls password reset, so a signed-in browser alone is not enough to change it.

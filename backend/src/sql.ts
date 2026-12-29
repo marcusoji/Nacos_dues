@@ -6,6 +6,11 @@ JOIN dues d ON d.session_id=s.id AND d.status='ACTIVE'
 WHERE u.role='STUDENT' AND u.active=1
 AND (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) OR EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND x.department_id=u.department_id))
 AND (NOT EXISTS(SELECT 1 FROM due_levels l WHERE l.due_id=d.id) OR EXISTS(SELECT 1 FROM due_levels l WHERE l.due_id=d.id AND l.level=u.level))`;
+// Earlier-session dues a student can still ask to pay. ?1 department, ?2 student.
+export const OLD_DUES = `SELECT d.id,d.name,d.amount_kobo,s.label session FROM dues d JOIN academic_sessions s ON s.id=d.session_id
+  WHERE d.status='ACTIVE' AND s.label<(SELECT label FROM academic_sessions WHERE is_current=1)
+  AND (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) OR EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND x.department_id=?1))
+  AND NOT EXISTS(SELECT 1 FROM obligations o WHERE o.due_id=d.id AND o.user_id=?2)`;
 // ?1 = session being made current. Run in this order inside one batch.
 export const MAKE_CURRENT = [
   `UPDATE users SET level=CASE level WHEN '100' THEN '200' WHEN '200' THEN '300' WHEN '300' THEN '400' ELSE level END, level_session_id=?1

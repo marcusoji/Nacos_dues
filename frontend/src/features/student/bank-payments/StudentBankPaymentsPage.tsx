@@ -12,8 +12,10 @@ const fmtDay = (value: string) => { const d = new Date(`${value}T00:00:00`); ret
 
 export function StudentBankPaymentsPage() {
   const dues = useData<{ dues: Due[] }>('students/me/dues');
+  const old = useData<{ dues: { id: number; name: string; session: string; amount_kobo: number }[] }>('dues/old');
   const tellers = useData<{ requests: Teller[] }>('teller-requests');
   const me = useSession(); const [dueId, setDueId] = useState('');
+  const selected = dueId.startsWith('due:') ? old.data?.dues.find((d) => `due:${d.id}` === dueId) : dues.data?.dues.find((d) => `obligation:${d.obligationId}` === dueId);
   const [photo, setPhoto] = useState<Blob>(); const [preview, setPreview] = useState(''); const [message, setMessage] = useState(''); const [tone, setTone] = useState<'info' | 'success' | 'error'>('info'); const [busy, setBusy] = useState(false);
   const pick = async (file?: File) => {
     setPhoto(undefined); setPreview(''); setMessage(''); setTone('info');
@@ -27,13 +29,15 @@ export function StudentBankPaymentsPage() {
     if (!photo) { setMessage('Add a photo of your teller.'); setTone('error'); return; }
     setBusy(true);
     try {
-      await apiClient.request('teller-requests', { method: 'POST', body: { obligationId: Number(v.obligationId), bank: v.bank, tellerNumber: v.tellerNumber, paidOn: v.paidOn, amountKobo: Math.round(Number(v.amount) * 100), photoBase64: await toBase64(photo), notes: v.notes } });
-      form.reset(); setPhoto(undefined); setPreview(''); setMessage('Teller sent for review. It is waiting for admin approval.'); setTone('success'); await tellers.reload();
+      const [kind, id] = v.obligationId.split(':');
+      const target = kind === 'due' ? { dueId: Number(id) } : { obligationId: Number(id) };
+      await apiClient.request('teller-requests', { method: 'POST', body: { ...target, bank: v.bank, tellerNumber: v.tellerNumber, paidOn: v.paidOn, amountKobo: Math.round(Number(v.amount) * 100), photoBase64: await toBase64(photo), notes: v.notes } });
+      form.reset(); setDueId(''); setPhoto(undefined); setPreview(''); setMessage('Teller sent for review. It is waiting for admin approval.'); setTone('success'); await Promise.all([tellers.reload(), dues.reload(), old.reload()]);
     } catch (e) { setMessage(errorText(e)); setTone('error'); }
     setBusy(false);
   };
   return <main className={styles.page}><div className="mobile-profile-nav" aria-label="Student navigation"><Link to="/student/dashboard"><div><img src="/assets/icons/dashboard-student-nav.svg" alt=""/></div><span>Dashboard</span></Link><Link to="/student/bank-payments" className="active" aria-current="page"><div><img src="/assets/icons/bank-payments-student-nav.svg" alt=""/></div><span>Bank Payments</span></Link></div><section className="bank-payments-container"><h1>Bank Payment</h1><p>For dues you already paid at the bank with a teller.</p><form onSubmit={submit}><div className="bank-payments-container-top">
-    {[['ticket-full-name', 'Full Name', me.data?.user.full_name], ['ticket-matric-number', 'Matric Number', me.data?.user.matric ?? ''], ['ticket-session', 'Session', dues.data?.dues.find((d) => String(d.obligationId) === dueId)?.session ?? '']].map(([id, label, value]) => <div className="bank-payments-container-input" key={id}><label htmlFor={id!}>{label}</label><input id={id!} value={value ?? ''} readOnly /></div>)}<div className="bank-payments-container-input"><label htmlFor="obligationId">Dues</label><select id="obligationId" name="obligationId" required value={dueId} onChange={(e) => setDueId(e.target.value)}><option value="" disabled>Select Due</option>{dues.data?.dues.filter((d) => !d.paid).map((d) => <option key={d.obligationId} value={d.obligationId}>{d.name}, {d.session} ({naira(d.amountKobo)})</option>)}</select></div>
+    {[['ticket-full-name', 'Full Name', me.data?.user.full_name], ['ticket-matric-number', 'Matric Number', me.data?.user.matric ?? ''], ['ticket-session', 'Session', selected?.session ?? '']].map(([id, label, value]) => <div className="bank-payments-container-input" key={id}><label htmlFor={id!}>{label}</label><input id={id!} value={value ?? ''} readOnly /></div>)}<div className="bank-payments-container-input"><label htmlFor="obligationId">Dues</label><select id="obligationId" name="obligationId" required value={dueId} onChange={(e) => setDueId(e.target.value)}><option value="" disabled>Select Due</option>{dues.data?.dues.filter((d) => !d.paid).map((d) => <option key={`obligation:${d.obligationId}`} value={`obligation:${d.obligationId}`}>{d.name}, {d.session} ({naira(d.amountKobo)})</option>)}{old.data?.dues.map((d) => <option key={`due:${d.id}`} value={`due:${d.id}`}>{d.name}, {d.session} ({naira(d.amount_kobo)}) · Earlier session</option>)}</select></div>
     {[['bank', 'Bank', 'text'], ['tellerNumber', 'Teller Number', 'text'], ['paidOn', 'Date Paid', 'date'], ['amount', 'Amount (₦)', 'number']].map(([id, label, type]) => <div className="bank-payments-container-input" key={id}><label htmlFor={id}>{label}</label><input id={id} name={id} type={type} step={type === 'number' ? '0.01' : undefined} required /></div>)}
     <div className="bank-payments-container-input"><label htmlFor="photo">Photo of Teller</label><input id="photo" type="file" accept="image/*" required onChange={(e) => void pick(e.target.files?.[0])} /></div></div>
     <div className="bank-payments-container-textarea"><label htmlFor="ticket-notes">Notes (Optional)</label><textarea name="notes" id="ticket-notes" rows={5} maxLength={500} /></div>
