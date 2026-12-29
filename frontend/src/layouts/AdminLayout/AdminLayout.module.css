@@ -561,6 +561,26 @@
     font-size: 0.75rem;
 }
 
+.adminShell :global(.session-actions) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.adminShell :global(.edit-session) {
+    padding: var(--space-2) var(--space-6);
+    border-radius: var(--radius-lg);
+    border: 1.5px solid var(--color-primary);
+    color: var(--color-primary);
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: var(--font-weight-bold);
+    background-color: var(--color-primary-hover);
+    cursor: pointer;
+}
+
 .adminShell :global(.make-current) {
     font-family: inherit;
     font-size: 0.75rem;
@@ -2493,7 +2513,7 @@
         font-size: 1rem;
     }
 
-    .adminShell :global(.make-current), .adminShell :global(.current) {
+    .adminShell :global(.make-current), .adminShell :global(.edit-session), .adminShell :global(.current) {
         font-size: 0.7rem;
         padding: 0.3rem 1.5rem;
     }
@@ -2683,7 +2703,7 @@
         font-size: var(--font-size-ui-base);
     }
 
-    .adminShell :global(.make-current), .adminShell :global(.current) {
+    .adminShell :global(.make-current), .adminShell :global(.edit-session), .adminShell :global(.current) {
         font-size: var(--font-size-caption);
         padding: 0.25rem var(--space-3);
     }

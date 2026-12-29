@@ -7,7 +7,7 @@ import { paystack } from './paystack';
 import { MAKE_CURRENT, SYNC } from './sql';
 
 export const admin = new Hono<App>();
-const deny = (message: string, status: 403 | 409 | 422 = 403): never => { throw new HTTPException(status, { message }); };
+const deny = (message: string, status: 403 | 404 | 409 | 422 = 403): never => { throw new HTTPException(status, { message }); };
 const log = (db: D1Database, u: User, action: string, target: string, detail?: unknown) =>
   db.prepare('INSERT INTO audit_logs(actor_id,action,target,detail) VALUES(?,?,?,?)').bind(u.id, action, target, detail ? JSON.stringify(detail) : null);
 const id = z.coerce.number().int().positive();
@@ -15,6 +15,17 @@ const id = z.coerce.number().int().positive();
 admin.post('/academic-sessions', requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT'), async (c) => {
   const { label } = z.object({ label: z.string().regex(/^\d{4}\/\d{4}$/) }).parse(await c.req.json());
   return c.json(await c.env.DB.prepare('INSERT INTO academic_sessions(label) VALUES(?) RETURNING *').bind(label).first(), 201);
+});
+admin.patch('/academic-sessions/:id', requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT'), async (c) => {
+  const sid = id.parse(c.req.param('id'));
+  const { label } = z.object({ label: z.string().regex(/^\d{4}\/\d{4}$/) }).parse(await c.req.json());
+  const db = c.env.DB;
+  const clash = await db.prepare('SELECT id FROM academic_sessions WHERE label=? AND id<>?').bind(label, sid).first();
+  if (clash) deny('Another session already uses that label', 409);
+  const row = await db.prepare('UPDATE academic_sessions SET label=? WHERE id=? RETURNING id,label,is_current,promoted_at').bind(label, sid).first();
+  if (!row) deny('Unknown session', 404);
+  await log(db, c.get('user'), 'SESSION_EDITED', String(sid), { label }).run();
+  return c.json(row);
 });
 admin.post('/academic-sessions/:id/current', requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT'), async (c) => {
   const sid = id.parse(c.req.param('id'));

@@ -5,10 +5,18 @@
   table { width: 100%; font-size: 11px; }
 }
 
-.admin-print-head, .admin-print-foot, .print-watermark { display: none; }
+.admin-print-head, .admin-print-foot, .print-watermark, .students-print-scope { display: none; }
 
 @media print {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  .students-print-scope {
+    display: block !important;
+    margin: 0 0 4mm;
+    color: #415348;
+    font-size: 7.5pt;
+    font-weight: 700;
+  }
 
   .print-watermark {
     display: block !important;

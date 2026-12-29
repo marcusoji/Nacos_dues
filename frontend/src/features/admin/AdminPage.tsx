@@ -128,7 +128,7 @@ const Exports = ({ path }: { path: string }) => <p className="ui-actions"><a hre
 const Header = ({ title, text }: { title: string; text: string }) => <div className="page-header"><h1>{title}</h1><p>{text}</p></div>;
 const Search = ({ value, set, label }: { value: string; set: (v: string) => void; label: string }) => <div className="search-container"><img src="/assets/icons/search.svg" alt="" /><input className="search" type="text" placeholder="Search" aria-label={label} value={value} onChange={(e) => set(e.target.value)} /></div>;
 const useSessions = () => useData<{ sessions: Row[] }>('academic-sessions');
-const SessionSelect = ({ value, set }: { value: string; set: (v: string) => void }) => { const s = useSessions(); return <select id="report-session" value={value} onChange={(e) => set(e.target.value)}><option value="">All sessions</option>{s.data?.sessions.map((x) => <option key={x.id}>{x.label}</option>)}</select>; };
+const SessionSelect = ({ value, set }: { value: string; set: (v: string) => void }) => { const s = useSessions(); return <select id="report-session" aria-label="Academic session" value={value} onChange={(e) => set(e.target.value)}><option value="">All sessions</option>{s.data?.sessions.map((x) => <option key={x.id}>{x.label}</option>)}</select>; };
 const TRANSACTIONS = cols(['Date', 'created_at'], ['Student', 'full_name'], ['Matric', 'matric'], ['Due', 'due'], ['Method', 'method'], ['Amount (₦)', 'due_naira'], ['Status', 'status']);
 
 type FilterOption = string | [string, string];
@@ -262,13 +262,18 @@ function Dashboard() {
   </div>;
 }
 function Students() {
-  const [q, setQ] = useState(''); const [level, setLevel] = useState('');
+  const [q, setQ] = useState(''); const [level, setLevel] = useState(''); const [department, setDepartment] = useState(''); const [session, setSession] = useState('');
   const me = useMe();
   const confirm = useConfirm();
+  const departments = useData<{ departments: Row[] }>('departments');
   const canSeeGraduated = is(me?.role, 'SUPER_ADMIN', 'FACULTY_ADVISOR', 'FACULTY_PRESIDENT');
   const graduated = level === 'GRADUATED';
-  const path = graduated ? `reports/graduates?q=${encodeURIComponent(q)}` : `reports/students?q=${encodeURIComponent(q)}&level=${level}`;
+  const path = graduated
+    ? `reports/graduates?q=${encodeURIComponent(q)}&department=${encodeURIComponent(department)}&session=${encodeURIComponent(session)}`
+    : `reports/students?q=${encodeURIComponent(q)}&level=${level}&department=${encodeURIComponent(department)}&session=${encodeURIComponent(session)}`;
   const d = useData<{ rows: Row[] }>(path); const { run, note } = useAction(d.reload);
+  const departmentLabel = department ? department.split(',').filter(Boolean).map((id) => departments.data?.departments.find((x) => String(x.id) === id)?.name ?? `Department ${id}`).join(', ') : 'All departments';
+  const sessionLabel = session || 'All sessions';
   const setActive = async (r: Row) => {
     const deactivate = !!r.active;
     const ok = await confirm({
@@ -299,7 +304,7 @@ function Students() {
     ? <button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => void setActive(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button>
     : <><button type="button" onClick={() => void correctMatric(r)}>Correct matric</button><button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => void setActive(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button></>)];
   const columns: [string, (r: Row) => ReactNode][] = [...baseColumns, ...statusColumn, actionColumn];
-  return <section className="students-main"><Header title="Students" text={d.error || (graduated ? 'Past-400 records. These students are not part of the normal student list.' : canSeeGraduated ? 'Registered students. Graduated records are kept separately.' : 'Registered students.')} /><div className="students-container"><div className="student-container-actions"><Search value={q} set={setQ} label="Search students" /><Filter value={level} set={setLevel} label="Level" options={levelOptions} /></div><Exports path={path} />{note}<Table error={d.error} rows={d.data?.rows} empty={graduated ? 'No graduated students match.' : undefined} columns={columns} /></div></section>;
+  return <section className="students-main"><Header title="Students" text={d.error || (graduated ? 'Past-400 records. These students are not part of the normal student list.' : canSeeGraduated ? 'Registered students. Graduated records are kept separately.' : 'Registered students.')} /><p className="students-print-scope">Session: {sessionLabel} · {departmentLabel}</p><div className="students-container"><div className="student-container-actions"><Search value={q} set={setQ} label="Search students" /><Filter value={level} set={setLevel} label="Level" options={levelOptions} /><DepartmentMulti value={department} set={setDepartment} options={departments.data?.departments.map((x) => [String(x.id), x.name] as [string, string]) ?? []} /><label className={reportStyles.field}><span>Academic session</span><SessionSelect value={session} set={setSession} /></label></div><Exports path={path} />{note}<Table error={d.error} rows={d.data?.rows} empty={graduated ? 'No graduated students match.' : undefined} columns={columns} /></div></section>;
 }
 function Transactions() {
   const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState('');
@@ -564,7 +569,10 @@ function DuesAndSessions() {
   return <section className="dues-and-session-main"><Header title="Dues and Session" text="Configure what students owe, and which academic session is active." />{note}<div className="dues-and-session-container">
     <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Academic Sessions</h2><p>Only one session is &quot;current&quot; at a time</p></div><div className="dues-and-session-card-info">{sessions.error && <p role="status" className="ui-note">{sessions.error}</p>}<div className="session-list">{sessions.data?.sessions.map((r) => <div className="academic-sessions-date" key={r.id}>
       <div className="academic-sessions-date-left"><div><img src={`/assets/icons/date-${r.is_current ? 'active' : 'inactive'}-icon.svg`} alt="" /></div><div className="session-copy"><p>{r.label}</p><span className="session-note">{r.is_current ? 'Current session' : r.promoted_at ? `Promoted ${fmtDate(r.promoted_at)}` : 'Not started yet'}</span></div></div>
-      {r.is_current ? <span className="current">Current</span> : !r.promoted_at && is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <button type="button" className="make-current" onClick={() => void (async () => { const ok = await confirm({ title: `Make ${r.label} current?`, message: 'Students move up a level and this cannot be undone. Only do this when the new session has officially started.', tone: 'danger', confirmLabel: 'Make current' }); if (ok !== null) run(() => api(`academic-sessions/${r.id}/current`, { confirm: true })); })()}>Make Current</button>}
+      <div className="session-actions">
+        {r.is_current ? <span className="current">Current</span> : !r.promoted_at && is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <button type="button" className="make-current" onClick={() => void (async () => { const ok = await confirm({ title: `Make ${r.label} current?`, message: 'Students move up a level and this cannot be undone. Only do this when the new session has officially started.', tone: 'danger', confirmLabel: 'Make current' }); if (ok !== null) run(() => api(`academic-sessions/${r.id}/current`, { confirm: true })); })()}>Make Current</button>}
+        {is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <button type="button" className="edit-session" onClick={() => void (async () => { const label = await confirm({ title: 'Edit session label?', message: <>This changes the label on every due, receipt and report that uses <strong>{r.label}</strong>.</>, tone: 'edit', confirmLabel: 'Save label', input: { label: 'Session label', initial: r.label, required: true, placeholder: '2026/2027' } }); if (label !== null) run(() => api(`academic-sessions/${r.id}`, { label: label.trim() }, 'PATCH')); })()}>Edit</button>}
+      </div>
     </div>)}</div>
       {is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <Form label="Add session" fields={[['label', 'Session (2026/2027)']]} onSubmit={(v) => run(() => api('academic-sessions', v))} />}</div></div>
     <div className="dues-and-session-card"><div className="dues-and-session-card-header-top"><div className="dues-and-session-card-header"><h2>Dues</h2><p>{showAll || !current ? 'Every session\'s dues, including drafts and approvals' : `Only dues for the current session (${current.label}) are visible`}</p></div><div className="dues-head-actions">{!!otherSessions && <button type="button" className="dues-filter" aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Show current only' : `Show older dues (${otherSessions})`}</button>}{(proposer || me?.role === 'SUPER_ADMIN') && <button type="button" onClick={() => setAdding(!adding)}>Add Dues</button>}</div></div><div className="dues-and-session-card-info">

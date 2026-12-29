@@ -190,8 +190,9 @@ manage.get('/reports/graduates', requireRole(...GRADUATED_VIEW), async (c) => {
     FROM users u LEFT JOIN departments d ON d.id=u.department_id LEFT JOIN academic_sessions s ON s.id=u.level_session_id
     WHERE u.role='STUDENT' AND u.level='400' AND u.level_session_id IS NOT NULL AND u.level_session_id<>(SELECT id FROM academic_sessions WHERE is_current=1)
     AND (?1 IS NULL OR u.department_id=?1) AND (u.full_name LIKE ?2 OR COALESCE(u.matric,'') LIKE ?2)
+    AND (?3='' OR instr(','||?3||',', ','||u.department_id||',')>0) AND (?4='' OR s.label=?4)
     ORDER BY s.label DESC, u.full_name LIMIT 5000`)
-    .bind(c.get('user').department_id, `%${c.req.query('q') ?? ''}%`).all();
+    .bind(c.get('user').department_id, `%${c.req.query('q') ?? ''}%`, c.req.query('department') ?? '', c.req.query('session') ?? '').all();
   return send(c, 'graduates', results);
 });
 manage.get('/reports/transactions', requireRole(...DETAIL), async (c) => {
