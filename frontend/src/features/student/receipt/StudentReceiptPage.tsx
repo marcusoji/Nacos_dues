@@ -13,12 +13,9 @@ export function StudentReceiptPage() {
   const [receipt, setReceipt] = useState<Receipt>(); const [message, setMessage] = useState('Loading…');
   const stampRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const previous = document.title;
-    const before = () => { document.title = ''; if (stampRef.current) stampRef.current.textContent = printedAt(new Date()); };
-    const after = () => { document.title = previous; };
+    const before = () => { if (stampRef.current) stampRef.current.textContent = printedAt(new Date()); };
     window.addEventListener('beforeprint', before);
-    window.addEventListener('afterprint', after);
-    return () => { window.removeEventListener('beforeprint', before); window.removeEventListener('afterprint', after); document.title = previous; };
+    return () => window.removeEventListener('beforeprint', before);
   }, []);
   useEffect(() => {
     apiClient.request<{ status: string; receipt: Receipt | null }>('receipts/verification', { method: 'POST', body: { code } })
@@ -37,10 +34,10 @@ export function StudentReceiptPage() {
         <p className="receipt-container-state">Verified</p>
       </div>
       <div className="receipt-container-card-main">
-        <div className="receipt-amount"><p>{naira(receipt.amountKobo)}</p><span className="receipt-amount-status">Paid</span><p>{receipt.due}</p></div>
+        <img src="/assets/icons/nacos-logo.svg" alt="" aria-hidden className={styles.watermark} />
+        <div className="receipt-amount"><p>{naira(receipt.amountKobo)}</p><span className="receipt-amount-status">Paid</span><p>{receipt.due}</p><span ref={stampRef} className={styles.printStamp}>{printedAt(new Date())}</span></div>
         <div className="receipt-details">
           {rows.map(([k, v]) => <div className="receipt-details-info" key={k}><p>{k}</p><p>{v}</p></div>)}
-          <div className={`receipt-details-info ${styles.printStamp}`}><p>Printed</p><p><span ref={stampRef}>{printedAt(new Date())}</span></p></div>
           <div className="receipt-details-info"><p>Date paid</p><p>{paid}</p></div>
         </div>
         <p className="receipt-footnote">Anyone can confirm this receipt with code <strong>{code}</strong>. Print it or keep the link for your records.</p>

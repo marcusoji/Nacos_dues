@@ -2,7 +2,30 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { ApiError } from '../api/errors';
 
-export const errorText = (e: unknown) => (e instanceof ApiError ? (e.response as { message?: string } | undefined)?.message ?? e.message : e instanceof Error ? e.message : 'Something went wrong');
+const fieldLabels: Record<string, string> = {
+  fullName: 'Full name', matricNo: 'Matric number', department: 'Department', level: 'Level', email: 'Email', phone: 'Phone number',
+  password: 'Password', confirmPassword: 'Confirm password', currentPassword: 'Current password', identifier: 'Email or matric number',
+  code: 'Authenticator code', token: 'Reset token', dueId: 'Due', obligationId: 'Due', reason: 'Reason',
+};
+const fieldErrorText = (message: string) => {
+  if (/^Required$/i.test(message)) return 'is required';
+  if (/^Invalid email$/i.test(message)) return 'enter a valid email address';
+  const min = /(?:String must contain at least|Too small: expected string to have >=?)\s*(\d+)\s*(?:character\(s\)|characters?)/i.exec(message);
+  if (min) return `must be at least ${min[1]} characters`;
+  return message.charAt(0).toLowerCase() + message.slice(1);
+};
+export const errorText = (e: unknown) => {
+  if (e instanceof ApiError) {
+    const body = e.response as { message?: string; fields?: Record<string, string[] | undefined> } | undefined;
+    const details = Object.entries(body?.fields ?? {}).flatMap(([field, messages]) => {
+      const text = messages?.filter(Boolean).map(fieldErrorText).join(' ');
+      return text ? [`${fieldLabels[field] ?? field}: ${text}`] : [];
+    });
+    if (details.length) return details.join('. ');
+    return body?.message ?? e.message;
+  }
+  return e instanceof Error ? e.message : 'Something went wrong';
+};
 export type Due = { obligationId: number; name: string; amountKobo: number; session: string; paid: number; receiptCode: string | null; pendingReference?: string | null };
 export const naira = (kobo: number) => {
   const amount = kobo / 100;

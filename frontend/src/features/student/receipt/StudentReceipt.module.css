@@ -1,10 +1,13 @@
 .placeholder { }
 .screen { display: block; }
 .printStamp { display: none !important; }
+.watermark { position: absolute; z-index: 0; top: 50%; left: 50%; width: min(48%, 16rem); transform: translate(-50%, -50%); opacity: 0.08; pointer-events: none; }
+.screen :global(.receipt-container-card-main) { position: relative; }
+.screen :global(.receipt-container-card-main) > :not(.watermark) { position: relative; z-index: 1; }
 
 @media print {
     .screen { display: block !important; }
-    .screen .printStamp { display: flex !important; }
+    .screen .printStamp { display: block !important; margin-left: auto; color: #718078; font-size: 6.5pt; font-weight: 600; }
     .screen .qr svg { width: 30mm !important; height: 30mm !important; padding: 1mm !important; }
     .screen .qr span { font-size: 6pt !important; }
     .screen :global(.receipt-actions) { display: none !important; }

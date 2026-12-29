@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiClient } from '../../api/client';
 import { ApiError } from '../../api/errors';
+import { errorText } from '../../lib/useData';
 
 export type FormTone = 'error' | 'warning' | 'info';
 
@@ -47,8 +48,7 @@ export function useApiForm(path: string, onDone: () => void, extra: Record<strin
       await apiClient.request(path, { method: 'POST', body });
       onDone();
     } catch (error) {
-      const data = error instanceof ApiError ? (error.response as { message?: string } | undefined) : undefined;
-      const text = data?.message ?? (error instanceof ApiError && error.message ? error.message : 'We could not reach the server. Try again.');
+      const text = errorText(error);
       const seconds = retrySeconds(error instanceof ApiError ? error.status : undefined, text);
       setTone(seconds ? 'warning' : 'error');
       setMessage(text);

@@ -92,7 +92,7 @@ auth.post('/students/registration', async (c) => {
   await throttle(c, 'REGISTRATION', ip, 100);
   if (b.password !== b.confirmPassword) fail(422, 'Passwords do not match');
   const level = b.level === 'Extension Student' ? 'EXT' : b.level.slice(0, 3);
-  if (!b.matricNo && level !== '100') fail(422, 'Matric number is required from 200 level');
+  if (!b.matricNo && level !== '100') fail(422, b.level === 'Extension Student' ? 'Matric number is required for extension students' : 'Matric number is required from 200 level');
   const dept = await c.env.DB.prepare('SELECT id FROM departments WHERE name=? AND active=1').bind(b.department).first<{ id: number }>();
   if (!dept) return fail(422, 'Unknown department');
   const user = await c.env.DB.prepare("INSERT INTO users(role,full_name,email,phone,matric,level,department_id,password_hash) VALUES('STUDENT',?,?,?,?,?,?,?) RETURNING *")
@@ -130,6 +130,7 @@ auth.post('/students/me/matric', requireRole('STUDENT'), async (c) => {
 
 auth.post('/auth/password-recovery', async (c) => {
   const b = z.object({ email }).parse(await c.req.json());
+  if (!c.env.RESEND_API_KEY) return c.json({ message: 'Password reset email is not configured. Contact an administrator.' }, 503);
   await throttle(c, 'RESET_REQUEST', b.email, 3);
   const u = await c.env.DB.prepare('SELECT id FROM users WHERE email=? AND active=1').bind(b.email).first<{ id: number }>();
   if (u) {

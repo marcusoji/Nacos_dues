@@ -2,6 +2,7 @@ import { getApiBaseUrl } from './config';
 import { ApiError, ApiNetworkError, ApiNotConfiguredError } from './errors';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+const announce = (event: 'api:online' | 'api:network-error') => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(event)); };
 export type ApiEndpoint = { path: string; method: HttpMethod };
 export type ApiRequestOptions = { method?: HttpMethod; headers?: HeadersInit; body?: unknown; query?: URLSearchParams; signal?: AbortSignal };
 export type ApiClientOptions = {
@@ -43,8 +44,10 @@ export class ApiClient {
         credentials: 'include', headers, body, signal: options.signal });
     } catch (error) {
       if (options.signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) throw error;
+      announce('api:network-error');
       throw new ApiNetworkError({ cause: error });
     }
+    announce('api:online');
     const contentType = response.headers.get('content-type') ?? '';
     const text = response.status === 204 ? '' : await response.text();
     let data: unknown;
