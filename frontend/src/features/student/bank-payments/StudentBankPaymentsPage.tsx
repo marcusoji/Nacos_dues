@@ -41,7 +41,7 @@ export function StudentBankPaymentsPage() {
     <section className="your-tickets-container"><div className="dues-card-head"><h2>Your Tickets</h2><span className="dues-count">{tellers.data?.requests.length ?? 0} submitted</span></div>{tellers.data?.requests.length ? tellers.data.requests.map((t) => {
       const tone = t.status === 'APPROVED' ? 'is-success' : t.status === 'REJECTED' ? 'is-danger' : 'is-warning';
       return <div className="tickets-card" key={t.id}>
-        <div className="ticket-card-head"><p className="ticket-card-name">{t.full_name}</p><span className="ticket-card-date">{fmtDay(t.paid_on)}</span></div>
+        <div className="ticket-card-head"><div className="ticket-card-title"><div className="ticket-card-icon" aria-hidden><img src={`/assets/icons/${t.status === 'APPROVED' ? 'paid-dues.svg' : t.status === 'REJECTED' ? 'not-paid-dues.svg' : 'pending-dues.svg'}`} alt="" /></div><p className="ticket-card-name">{t.full_name}</p></div><span className="ticket-card-date">{fmtDay(t.paid_on)}</span></div>
         <div className="ticket-card-body"><strong className="ticket-card-amount">{naira(t.amount_kobo)}</strong><span className={`status-pill ${tone}`}>{t.status.toLowerCase()}</span><span className="ticket-card-matric">{t.matric}</span><span className="ticket-card-code">{t.bank} · {t.teller_number}</span></div>
         <p className="ticket-card-due">{t.due}{t.session ? ` · ${t.session}` : ''}{t.reason ? ` — ${t.reason}` : ''}</p>
       </div>;

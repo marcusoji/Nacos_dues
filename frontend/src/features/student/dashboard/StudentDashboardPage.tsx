@@ -8,8 +8,11 @@ type Quote = { url: string; dueKobo: number; maintenanceKobo: number; feeKobo: n
 
 const DueRow = ({ due, action }: { due: Due; action: ReactNode }) => <div className="due-row">
   <div className="due-row-main">
-    <p className="due-row-title">{due.name}</p>
-    <div className="due-row-meta">{!due.name.includes(due.session) && <span>{due.session}</span>}</div>
+    <div className="due-row-icon" aria-hidden><img src="/assets/icons/wallet-active-icon.svg" alt="" /></div>
+    <div className="due-row-copy">
+      <p className="due-row-title">{due.name}</p>
+      <div className="due-row-meta">{!due.name.includes(due.session) && <span>{due.session}</span>}</div>
+    </div>
   </div>
   <div className="due-row-side">
     <span className="due-row-amount">{naira(due.amountKobo)}</span>
@@ -38,9 +41,9 @@ export function StudentDashboardPage() {
       {user && !user.matric && <form className="ui-form" onSubmit={(e) => { e.preventDefault(); void run(async () => { await apiClient.request('students/me/matric', { method: 'POST', body: { matricNo: matric } }); await me.reload(); }); }}><label htmlFor="add-matric">Matric Number</label><input id="add-matric" value={matric} onChange={(e) => setMatric(e.target.value)} required /><button type="submit">Add matric number</button></form>}
       {data?.canExtend && <div className="ui-note">You finished 400 level in an earlier session. You can continue as an extension student if you are still on your record.<button type="button" className="ui-btn" onClick={() => window.confirm('Become an extension student? This cannot be undone here.') && void run(async () => { await apiClient.request('students/me/extension', { method: 'POST', body: {} }); await me.reload(); await reload(); })}>I am now an extension student</button></div>}</section>
     {data && <div className="student-summary">
-      <article><span>Outstanding</span><strong>{naira(outstanding)}</strong><small>{unpaid.length ? `${unpaid.length} ${unpaid.length === 1 ? 'due' : 'dues'} waiting` : 'Nothing to pay'}</small></article>
-      <article><span>Paid so far</span><strong>{naira(settled)}</strong><small>{paid.length} {paid.length === 1 ? 'receipt' : 'receipts'} available</small></article>
-      <article><span>Pending confirmation</span><strong>{pending}</strong><small>{pending ? 'Check back after Paystack confirms' : 'No payment waiting'}</small></article>
+      <article><div className="student-summary-icon is-danger" aria-hidden><img src="/assets/icons/not-paid-dues.svg" alt="" /></div><div className="student-summary-copy"><span>Outstanding</span><strong>{naira(outstanding)}</strong><small>{unpaid.length ? `${unpaid.length} ${unpaid.length === 1 ? 'due' : 'dues'} waiting` : 'Nothing to pay'}</small></div></article>
+      <article><div className="student-summary-icon is-success" aria-hidden><img src="/assets/icons/paid-dues.svg" alt="" /></div><div className="student-summary-copy"><span>Paid so far</span><strong>{naira(settled)}</strong><small>{paid.length} {paid.length === 1 ? 'receipt' : 'receipts'} available</small></div></article>
+      <article><div className="student-summary-icon is-warning" aria-hidden><img src="/assets/icons/pending-dues.svg" alt="" /></div><div className="student-summary-copy"><span>Pending confirmation</span><strong>{pending}</strong><small>{pending ? 'Check back after Paystack confirms' : 'No payment waiting'}</small></div></article>
     </div>}
     <section className="hero-dues"><div className="dues-card-head"><h2>Active Dues</h2><span className="dues-count">{unpaid.length} outstanding</span></div><div className="hero-dues-list">{unpaid.length ? unpaid.map((d) => <DueRow key={d.obligationId} due={d} action={<>
       <button type="button" className="hero-dues-btn" onClick={() => void run(async () => setQuote(await apiClient.request<Quote>('payments', { method: 'POST', body: { obligationId: d.obligationId } })))}>Pay</button>
@@ -54,9 +57,9 @@ export function StudentDashboardPage() {
         <p className="ui-quote-note">For pay by transfer, send the exact amount and do not reuse the account number.</p>
         <a className="hero-dues-btn" href={quote.url}>Continue to Paystack</a>
       </div>}</section>
-    {!!old.data?.dues.length && <section className="hero-dues"><div className="dues-card-head"><h2>Request an Old Due</h2><span className="dues-count">{old.data.dues.length} available</span></div>{old.data.dues.map((o) => <div className="due-row" key={o.id}><div className="due-row-main"><p className="due-row-title">{o.name}</p><div className="due-row-meta"><span>{o.session}</span><span className="status-pill is-neutral">Earlier session</span></div></div><div className="due-row-side"><div className="due-row-actions"><button type="button" className="hero-dues-btn" onClick={() => void run(async () => { await apiClient.request('requests', { method: 'POST', body: { type: 'OLD_DUE', dueId: o.id } }); setMessage('Request sent for approval.'); })}>Request to pay</button></div></div></div>)}</section>}
+    {!!old.data?.dues.length && <section className="hero-dues"><div className="dues-card-head"><h2>Request an Old Due</h2><span className="dues-count">{old.data.dues.length} available</span></div>{old.data.dues.map((o) => <div className="due-row" key={o.id}><div className="due-row-main"><div className="due-row-icon" aria-hidden><img src="/assets/icons/wallet-inactive.svg" alt="" /></div><div className="due-row-copy"><p className="due-row-title">{o.name}</p><div className="due-row-meta"><span>{o.session}</span><span className="status-pill is-neutral">Earlier session</span></div></div></div><div className="due-row-side"><div className="due-row-actions"><button type="button" className="hero-dues-btn" onClick={() => void run(async () => { await apiClient.request('requests', { method: 'POST', body: { type: 'OLD_DUE', dueId: o.id } }); setMessage('Request sent for approval.'); })}>Request to pay</button></div></div></div>)}</section>}
     <section className="payment-history-card"><div className="dues-card-head"><h2>Payment History</h2><span className="dues-count">{paid.length} paid</span></div><div className="payment-history-card-info">{paid.length ? paid.map((d) => <div className="history-row" key={d.obligationId}>
-      <div className="history-row-main"><p className="history-row-title">{d.name}</p><div className="history-row-meta">{!d.name.includes(d.session) && <span>{d.session}</span>}</div></div>
+      <div className="history-row-main"><div className="history-row-icon" aria-hidden><img src="/assets/icons/paid-dues.svg" alt="" /></div><div className="history-row-copy"><p className="history-row-title">{d.name}</p><div className="history-row-meta">{!d.name.includes(d.session) && <span>{d.session}</span>}</div></div></div>
       <div className="history-row-side"><span className="history-row-amount">{naira(d.amountKobo)}</span><span className="status-pill is-success">Paid</span><Link className="payment-history-btn" to={`/student/receipt?code=${d.receiptCode}`}>View Receipt</Link></div>
     </div>) : <div className="ui-empty"><span className="ui-empty-icon" aria-hidden>⌁</span><strong>No payments yet</strong><span>Receipts appear here as soon as a payment is confirmed.</span></div>}</div></section>
   </main>;

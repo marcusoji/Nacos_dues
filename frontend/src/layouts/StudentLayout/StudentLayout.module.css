@@ -2216,6 +2216,27 @@
     gap: 1rem;
 }
 
+.studentLayout :global(.ticket-card-title) {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.studentLayout :global(.ticket-card-icon) {
+    display: grid;
+    place-items: center;
+    flex: 0 0 2.2rem;
+    width: 2.2rem;
+}
+
+.studentLayout :global(.ticket-card-icon) img {
+    display: block;
+    width: 2rem;
+    max-width: 100%;
+    height: auto;
+}
+
 .studentLayout :global(.ticket-card-date) {
     font-size: 0.85rem;
     color: #4c5a52;
