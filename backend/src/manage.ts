@@ -10,7 +10,7 @@ import { SYNC } from './sql';
 export const manage = new Hono<App>();
 const deny = (message: string, status: 403 | 404 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
 const STAFF = ['SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'DEPT_ADVISOR', 'FACULTY_ADVISOR'];
-const DETAIL = STAFF.filter((r) => r !== 'DEPT_ADVISOR'); // departmental advisors see totals only
+const DETAIL = STAFF.filter((r) => r !== 'DEPT_ADVISOR'); // departmental advisors see totals and students, not individual transactions
 const GRADUATED_VIEW = ['SUPER_ADMIN', 'FACULTY_PRESIDENT', 'FACULTY_ADVISOR'];
 const id = z.coerce.number().int().positive();
 const log = (c: Context<App>, action: string, target: string, detail?: unknown) =>
@@ -89,7 +89,7 @@ manage.get('/dues', staff, async (c) => {
   const edits = await c.env.DB.prepare("SELECT e.*,d.department_id FROM due_edits e JOIN dues d ON d.id=e.due_id WHERE e.status LIKE 'PENDING%' AND (?1 IS NULL OR d.department_id=?1)").bind(d).all();
   return c.json({ dues: dues.results, pendingEdits: edits.results });
 });
-manage.get('/payout-accounts', requireRole(...STAFF.filter((r) => !r.endsWith('ADVISOR'))), async (c) =>
+manage.get('/payout-accounts', requireRole(...DETAIL), async (c) =>
   c.json({ accounts: (await c.env.DB.prepare("SELECT id,label,account_name,account_number,department_id,status,retire_status,proposed_by,retire_by,(SELECT reason FROM approvals WHERE entity='payout_accounts' AND entity_id=payout_accounts.id ORDER BY id DESC LIMIT 1) reason FROM payout_accounts WHERE ?1 IS NULL OR department_id IS NULL OR department_id=?1").bind(c.get('user').department_id).all()).results }));
 
 const changes = z.object({ name: z.string().min(3), amountKobo: z.number().int().min(10000), deadline: z.string().date().nullable(), accountId: id, maintenanceKobo: z.number().int().min(0).nullable(), active: z.boolean() }).partial().strict();
@@ -166,7 +166,7 @@ manage.patch('/students/:id', boss, async (c) => {
 });
 
 // ---- Lists and reports (?format=csv to export). Departmental staff see only their department.
-manage.get('/reports/students', requireRole(...DETAIL), async (c) => {
+manage.get('/reports/students', requireRole(...STAFF), async (c) => {
   const { results } = await c.env.DB.prepare(`SELECT u.id,u.active,u.full_name,u.matric,d.name department,u.level,
     (SELECT COUNT(*) FROM obligations o JOIN dues y ON y.id=o.due_id WHERE o.user_id=u.id AND (?5='' OR y.name=?5) AND (?6='' OR y.session_id=(SELECT id FROM academic_sessions WHERE label=?6)) AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')) unpaid_dues
     FROM users u LEFT JOIN departments d ON d.id=u.department_id WHERE u.role='STUDENT' AND (?1 IS NULL OR u.department_id=?1) AND (?2='' OR u.level=?2)

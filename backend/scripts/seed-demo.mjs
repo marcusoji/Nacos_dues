@@ -79,7 +79,7 @@ const staff = [
   { id: 9, role: 'SUPER_ADMIN', name: 'Second Super Admin', email: 'secondadmin@nacos.test', phone: '08030000009', dept: null },
   { id: 10, role: 'TREASURER', name: 'Hauwa Mohammed', email: 'depttreasurer@nacos.test', phone: '08030000010', dept: 3 },
 ];
-for (const s of staff) out.push(`INSERT INTO users(id,role,full_name,email,phone,password_hash,must_change_password,active) VALUES(${s.id},${q(s.role)},${q(s.name)},${q(s.email)},${q(s.phone)},${q(STAFF_PASS)},0,1);`);
+for (const s of staff) out.push(`INSERT INTO users(id,role,full_name,email,phone,department_id,password_hash,must_change_password,active) VALUES(${s.id},${q(s.role)},${q(s.name)},${q(s.email)},${q(s.phone)},${s.dept ?? 'NULL'},${q(STAFF_PASS)},0,1);`);
 
 // ---------- students ----------
 const students = [];

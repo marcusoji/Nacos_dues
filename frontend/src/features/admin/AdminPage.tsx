@@ -133,11 +133,12 @@ function Dashboard() {
   const currentSession = sessions.data?.sessions.find((s) => s.is_current)?.label ?? '';
   const scope = currentSession ? `?session=${encodeURIComponent(currentSession)}` : '';
   const ready = !!sessions.data;
-  const canListStudents = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'FACULTY_ADVISOR');
+  const canListStudents = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'DEPT_ADVISOR', 'FACULTY_ADVISOR');
+  const canSeeTransactions = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'FACULTY_ADVISOR');
   const summary = useData<{ rows: Row[] }>(ready ? `reports/summary${scope}` : null);
   const roster = useData<{ rows: Row[] }>(ready && canListStudents ? `reports/students${scope}` : null);
   const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
-  const recent = useData<{ rows: Row[] }>(ready ? `reports/transactions?from=${since}${currentSession ? `&session=${encodeURIComponent(currentSession)}` : ''}` : null);
+  const recent = useData<{ rows: Row[] }>(ready && canSeeTransactions ? `reports/transactions?from=${since}${currentSession ? `&session=${encodeURIComponent(currentSession)}` : ''}` : null);
   const paid = recent.data?.rows.filter((r) => r.status === 'SUCCESSFUL') ?? [];
   const departments = summary.data?.rows ?? [];
   const students = roster.data?.rows ?? [];
@@ -164,7 +165,7 @@ function Dashboard() {
     <div className={styles.dashHeader}><h1 className={styles.dashTitle}>Overview</h1><p className={styles.dashSubtitle}>Collection performance for the selected session.</p></div>
     {error && <p role="status" className="ui-note">{error}</p>}
     <div className={styles.statGrid}>{stats.map((stat) => <article className={styles.statCard} key={stat.label}><span className={`${styles.statIcon} ${styles[stat.tone]}`}>{DASH_ICONS[stat.icon]}</span><div className={styles.statCopy}><span className={styles.statLabel}>{stat.label}</span><strong className={styles.statValue}>{stat.value}</strong></div></article>)}</div>
-    <div className={styles.dashRow}>
+    {canSeeTransactions && <div className={styles.dashRow}>
       <section className={`${styles.dashPanel} ${styles.paymentPanel}`}>
         <div><h2 className={styles.panelTitle}>Payment Methods</h2><p className={styles.panelSubtitle}>Successful payments by channel</p></div>
         <div className={styles.donut} style={{ background: donut }} role="img" aria-label={`Paystack ${paystackShare} percent, bank teller ${tellerShare} percent`}/>
@@ -178,7 +179,7 @@ function Dashboard() {
         <div className={styles.chartBody}><LineChart data={dailyTotals(paid)}/></div>
         <div className={styles.chartFooter}><strong className={styles.chartTotal}>{wholeNaira(paidTotal)}</strong><span className={styles.chartMeta}>{paid.length} successful {paid.length === 1 ? 'payment' : 'payments'} in the last 30 days</span></div>
       </section>
-    </div>
+    </div>}
     <section className={`${styles.dashPanel} ${styles.deptPanel}`}>
       <div><h2 className={styles.panelTitle}>Department Breakdown</h2><p className={styles.panelSubtitle}>Expected vs collected dues by department</p></div>
       <div className={styles.deptRows}>{departmentRows.length ? departmentRows.map((r) => <div className={styles.deptRow} key={r.name} role="group" aria-label={`${r.name}: total dues ${wholeNaira(r.total)}, paid ${wholeNaira(r.paid)}`} title={`${r.name}: ${wholeNaira(r.paid)} of ${wholeNaira(r.total)} collected`}>
@@ -294,9 +295,10 @@ function DueActions({ due, me, proposer, accounts, run }: { due: Row; me: Me['us
 function DuesAndSessions() {
   const me = useMe(); const sessions = useSessions(); const [adding, setAdding] = useState(false); const [showAll, setShowAll] = useState(false);
   const dues = useData<{ dues: Row[]; pendingEdits: Row[] }>('dues');
-  const accounts = useData<{ accounts: Row[] }>('payout-accounts'); const banks = useData<{ banks: Row[] }>('banks');
-  const { run, note } = useAction(() => Promise.all([sessions.reload(), dues.reload(), accounts.reload()]));
   const proposer = is(me?.role, 'TREASURER', 'FIN_SECRETARY');
+  const canViewAccounts = !!me && me.role !== 'DEPT_ADVISOR';
+  const accounts = useData<{ accounts: Row[] }>(canViewAccounts ? 'payout-accounts' : null); const banks = useData<{ banks: Row[] }>(proposer ? 'banks' : null);
+  const { run, note } = useAction(() => Promise.all([sessions.reload(), dues.reload(), accounts.reload()]));
   const active = accounts.data?.accounts.filter((a) => a.status === 'ACTIVE') ?? [];
   const current = sessions.data?.sessions.find((s) => s.is_current);
   const allDues = dues.data?.dues ?? [];
@@ -315,7 +317,7 @@ function DuesAndSessions() {
       </div>) : <p className="ui-note" role="status">No dues {current && !showAll ? `for ${current.label}` : 'yet'}. Add one to get started.</p>}
       {!!dues.data?.pendingEdits.length && <div className="pending-changes"><h3>Pending changes</h3><Table error={dues.error} rows={dues.data.pendingEdits} columns={[...cols(['Due ID', 'due_id']), ['Change', (r) => <span className="cell-wrap">{changeText(r.changes)}</span>], ...cols(['Status', 'status']), ['', (r) => canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`due-edits/${r.id}/decision`} run={run} />]]} /></div>}
       {adding && <DueForm sessions={sessions.data?.sessions ?? []} accounts={active} run={run} />}</div></div>
-    {me && !me.role.endsWith('ADVISOR') && <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Payout Accounts</h2><p>Where each due is paid</p></div><div className="dues-and-session-card-info"><Table error={accounts.error} rows={accounts.data?.accounts} columns={[['Label', (r) => <span className="payout-label"><span className="payout-icon" aria-hidden>{DASH_ICONS.payment}</span>{r.label}</span>], ...cols(['Name', 'account_name'], ['Number', 'account_number'], ['Status', 'status'], ['Retiring', 'retire_status'], ['Reason', 'reason']), ['', (r) => <>{canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`payout-accounts/${r.id}/decision`} run={run} />}{canDecide(me, r.retire_status, r.department_id, r.retire_by) && <Decide path={`payout-accounts/${r.id}/retire/decision`} run={run} />}{proposer && r.status === 'ACTIVE' && !r.retire_status && <button type="button" onClick={() => void run(() => api(`payout-accounts/${r.id}/retire`))}>Retire</button>}</>]]} />
+    {canViewAccounts && <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Payout Accounts</h2><p>Where each due is paid</p></div><div className="dues-and-session-card-info"><Table error={accounts.error} rows={accounts.data?.accounts} columns={[['Label', (r) => <span className="payout-label"><span className="payout-icon" aria-hidden>{DASH_ICONS.payment}</span>{r.label}</span>], ...cols(['Name', 'account_name'], ['Number', 'account_number'], ['Status', 'status'], ['Retiring', 'retire_status'], ['Reason', 'reason']), ['', (r) => <>{canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`payout-accounts/${r.id}/decision`} run={run} />}{canDecide(me, r.retire_status, r.department_id, r.retire_by) && <Decide path={`payout-accounts/${r.id}/retire/decision`} run={run} />}{proposer && r.status === 'ACTIVE' && !r.retire_status && <button type="button" onClick={() => void run(() => api(`payout-accounts/${r.id}/retire`))}>Retire</button>}</>]]} />
       {proposer && <Form label="Add account" fields={[['label', 'Label'], ['bankCode', 'Bank', banks.data?.banks.map((b) => [b.code, b.name] as [string, string]) ?? []], ['accountNumber', 'Account number']]} onSubmit={(v) => run(async () => { const found = await apiClient.request<{ account_name: string }>(`banks/resolve?bankCode=${v.bankCode}&accountNumber=${v.accountNumber}`); if (!window.confirm(`Account name: ${found.account_name}. Is this correct?`)) throw new Error('Cancelled.'); await api('payout-accounts', v); })} />}</div></div>}</div></section>;
 }
 function Reconciliation() {
