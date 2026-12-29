@@ -5,8 +5,9 @@ import { FormAlert } from './FormAlert';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styles from './AuthPages.module.css';
 import { AuthLayout } from '../../layouts/AuthLayout/AuthLayout';
+import { currentYear } from '../../lib/currentYear';
 
-function Frame({ children }: { children: React.ReactNode }) { return <AuthLayout><div className="log-in-body"><header><nav className="log-in-nav"><Link to="/" className="logo-link"><img src="/assets/logos/NACOS-logo.svg" alt="NACOS Logo"/><img src="/assets/logos/DELSU-logo.svg" alt="DELSU Logo"/><p className="log-in-nav-logo-name">NACOS DUES</p></Link></nav></header>{children}<footer><p>© 2026 NACOS · Delta State University.</p></footer></div></AuthLayout>; }
+function Frame({ children }: { children: React.ReactNode }) { return <AuthLayout><div className="log-in-body"><header><nav className="log-in-nav"><Link to="/" className="logo-link"><img src="/assets/logos/NACOS-logo.svg" alt="NACOS Logo"/><img src="/assets/logos/DELSU-logo.svg" alt="DELSU Logo"/><p className="log-in-nav-logo-name">NACOS DUES</p></Link></nav></header>{children}<footer><p>© {currentYear()} NACOS · Delta State University.</p></footer></div></AuthLayout>; }
 
 export function AdminLoginPage() {
   const [show,setShow]=useState(false); const navigate=useNavigate(); const {message,tone,pending,retryIn,retryLabel,errorSeq,submit}=useApiForm('auth/admins/login',()=>navigate('/admin/dashboard'));

@@ -1,5 +1,10 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
-import styles from './StudentLogout.module.css';
-export function StudentLogoutPage(){const navigate=useNavigate(); const out=()=>apiClient.request('auth/logout',{method:'POST'}).then(()=>navigate('/log-in')); return <main className={styles.page}><section className={styles.card}><h1>Log Out</h1><p>Do you want to log out?</p><div className={styles.actions}><button type="button" className={styles.secondary} onClick={()=>void out()}>Log Out</button><Link to="/student/dashboard" className={styles.secondary}>Back to dashboard</Link></div></section></main>}
+import { LogoutAlert } from '../../../components/LogoutAlert/LogoutAlert';
+export function StudentLogoutPage(){
+  const navigate=useNavigate(); const [pending,setPending]=useState(false);
+  const out=async()=>{setPending(true); try{await apiClient.request('auth/logout',{method:'POST'}); navigate('/log-in');} finally{setPending(false);}};
+  return <LogoutAlert cancelTo="/student/dashboard" pending={pending} onLogout={()=>void out()}/>;
+}
 

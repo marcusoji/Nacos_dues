@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApiForm } from '../useApiForm';
 import { FormAlert } from '../FormAlert';
+import { currentYear } from '../../../lib/currentYear';
 import styles from './StudentLogin.module.css';
 
 export function StudentLoginPage() {
@@ -23,6 +24,6 @@ export function StudentLoginPage() {
         <div className="admin-login"><Link to="/create-account">New here? Create account</Link><Link to="/admin-login">NACOS staff? Admin login</Link></div>
       </form>
     </main>
-    <footer><p>© 2026 NACOS · Delta State University.</p></footer>
+    <footer><p>© {currentYear()} NACOS · Delta State University.</p></footer>
   </div>;
 }

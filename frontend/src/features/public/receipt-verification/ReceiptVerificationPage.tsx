@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
 import { Contacts } from '../../../lib/SiteInfo';
+import { currentYear } from '../../../lib/currentYear';
 import { errorText, naira } from '../../../lib/useData';
 import styles from './ReceiptVerificationPage.module.css';
 
@@ -47,6 +48,6 @@ export function ReceiptVerificationPage() {
       <p className={styles.share}>Or share a receipt link like /receipt-verification?code=NCS-2026-000123</p>
       <Link to="/" className={styles.back}>{fromAdmin ? 'Return to admin' : 'Return home'}</Link>
     </main>
-    <footer className={styles.footer}><p>© 2026 NACOS · Delta State University.<Contacts /></p></footer>
+    <footer className={styles.footer}><p>© {currentYear()} NACOS · Delta State University.<Contacts /></p></footer>
   </div>;
 }

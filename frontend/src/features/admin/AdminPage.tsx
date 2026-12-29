@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { errorText, naira, useData } from '../../lib/useData';
@@ -36,15 +36,36 @@ const ACTION_LABELS: Record<string, string> = { SESSION_CURRENT: 'Session made c
 const NUMERIC = /(amount|₦|expected|collected|outstanding|students|unpaid|count)/i;
 const MONEY_KEYS = new Set(['expected', 'collected', 'outstanding']);
 
+const PAGE_SIZE = 50;
 function Table({ rows, columns, error, empty = 'Nothing to show yet.' }: { error?: string; rows?: Row[]; columns: [string, (r: Row) => ReactNode][]; empty?: string }) {
-  return <div className={`${styles.tableWrap} ui-table`}>
-    <table><thead><tr>{columns.map(([h], i) => <th key={`${h}-${i}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{h}</th>)}</tr></thead>
-      <tbody>{rows?.length ? rows.map((r, i) => <tr key={r.id ?? r.reference ?? i}>{columns.map(([h, cell], j) => <td key={`${h}-${j}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{cell(r)}</td>)}</tr>)
-        : <tr><td colSpan={columns.length}><div className="ui-empty" role="status">
-          <span className="ui-empty-icon" aria-hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M9.5 13h5M9.5 16h3" /></svg></span>
-          <strong>{error ? 'Could not load this list' : rows ? empty : 'Loading…'}</strong>
-          {error && <span>{error}</span>}
-        </div></td></tr>}</tbody></table>
+  const allRows = rows ?? [];
+  const pageCount = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
+  const [page, setPage] = useState(0);
+  const firstRow = allRows[0]?.id ?? allRows[0]?.reference ?? allRows[0]?.created_at ?? '';
+  const rowSignature = `${allRows.length}:${firstRow}`;
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageRows = allRows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const tableRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { setPage(0); }, [rowSignature]);
+  useEffect(() => { tableRef.current?.scrollTo({ top: 0 }); }, [currentPage]);
+  return <div className={styles.tableCard}>
+    <div ref={tableRef} className={`${styles.tableWrap} ui-table`}>
+      <table><thead><tr>{columns.map(([h], i) => <th key={`${h}-${i}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{h}</th>)}</tr></thead>
+        <tbody>{rows?.length ? pageRows.map((r, i) => <tr key={r.id ?? r.reference ?? i}>{columns.map(([h, cell], j) => <td key={`${h}-${j}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{cell(r)}</td>)}</tr>)
+          : <tr><td colSpan={columns.length}><div className="ui-empty" role="status">
+            <span className="ui-empty-icon" aria-hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M9.5 13h5M9.5 16h3" /></svg></span>
+            <strong>{error ? 'Could not load this list' : rows ? empty : 'Loading…'}</strong>
+            {error && <span>{error}</span>}
+          </div></td></tr>}</tbody></table>
+    </div>
+    {pageCount > 1 && <div className={styles.pagination} role="navigation" aria-label="Table pagination">
+      <span className={styles.paginationInfo} aria-live="polite">Showing <strong>{currentPage * PAGE_SIZE + 1}–{Math.min((currentPage + 1) * PAGE_SIZE, allRows.length)}</strong> of <strong>{allRows.length}</strong></span>
+      <div className={styles.paginationActions}>
+        <button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
+        <span className={styles.pageCount}>Page <strong>{currentPage + 1}</strong> of {pageCount}</span>
+        <button type="button" disabled={currentPage === pageCount - 1} onClick={() => setPage(currentPage + 1)}>Next</button>
+      </div>
+    </div>}
   </div>;
 }
 const cols = (...pairs: [string, string][]): [string, (r: Row) => ReactNode][] => pairs.map(([h, k]) => [h, (r) => {
