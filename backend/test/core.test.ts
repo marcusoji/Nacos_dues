@@ -105,3 +105,12 @@ assert.equal((db.prepare(GRADUATE_TO_EXT).run(2) as any).changes, 1);
 assert.equal(level(2), 'EXT');
 assert.equal((db.prepare(GRADUATE_TO_EXT).run(2) as any).changes, 0);
 console.log('GRADUATE EXTENSION TEST PASSED');
+
+// A 400++ registration starts on the previous session, so it owes no current dues until it becomes EXT.
+db.exec("INSERT INTO users(id,role,full_name,email,level,department_id,password_hash,level_session_id) VALUES(3,'STUDENT','G','g@x.ng','400',1,'x',1)");
+db.exec(SYNC);
+assert.equal((db.prepare('SELECT COUNT(*) n FROM obligations WHERE user_id=3').get() as any).n, 0);
+assert.equal((db.prepare(GRADUATE_TO_EXT).run(3) as any).changes, 1);
+db.exec(SYNC);
+assert.ok(db.prepare('SELECT 1 FROM obligations WHERE user_id=3 AND due_id=2').get());
+console.log('400++ REGISTRATION TEST PASSED');

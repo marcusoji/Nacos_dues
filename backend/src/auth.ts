@@ -86,18 +86,26 @@ auth.post('/auth/admins/login', (c) => login(c, true));
 
 auth.post('/students/registration', async (c) => {
   const b = z.object({ fullName: z.string().trim().min(2), matricNo: z.string().trim().toUpperCase().optional(), department: z.string(),
-    level: z.enum(['100 Level', '200 Level', '300 Level', '400 Level', 'Extension Student']), email, phone: z.string().trim().min(7), password, confirmPassword: z.string() })
+    level: z.enum(['100 Level', '200 Level', '300 Level', '400 Level', '400++ (Finished 400)', 'Extension Student']), email, phone: z.string().trim().min(7), password, confirmPassword: z.string() })
     .parse(await c.req.json());
   const ip = c.req.header('cf-connecting-ip') ?? 'local';
   await throttle(c, 'REGISTRATION', ip, 100);
   if (b.password !== b.confirmPassword) fail(422, 'Passwords do not match');
-  const level = b.level === 'Extension Student' ? 'EXT' : b.level.slice(0, 3);
-  if (!b.matricNo && level !== '100') fail(422, b.level === 'Extension Student' ? 'Matric number is required for extension students' : 'Matric number is required from 200 level');
+  const graduate = b.level === '400++ (Finished 400)';
+  const level = graduate ? '400' : b.level === 'Extension Student' ? 'EXT' : b.level.slice(0, 3);
+  if (!b.matricNo && level !== '100') fail(422, graduate ? 'Matric number is required for 400++ students' : b.level === 'Extension Student' ? 'Matric number is required for extension students' : 'Matric number is required from 200 level');
   const dept = await c.env.DB.prepare('SELECT id FROM departments WHERE name=? AND active=1').bind(b.department).first<{ id: number }>();
   if (!dept) return fail(422, 'Unknown department');
+  const previous = graduate ? await c.env.DB.prepare("SELECT id FROM academic_sessions WHERE is_current=0 AND label<(SELECT label FROM academic_sessions WHERE is_current=1) ORDER BY label DESC LIMIT 1").first<{ id: number }>() : null;
+  if (graduate && !previous) return fail(422, 'A previous academic session is required for 400++ registration');
   const user = await c.env.DB.prepare("INSERT INTO users(role,full_name,email,phone,matric,level,department_id,password_hash) VALUES('STUDENT',?,?,?,?,?,?,?) RETURNING *")
     .bind(b.fullName, b.email, b.phone, b.matricNo || null, level, dept.id, hashPassword(b.password)).first<User>();
-  await c.env.DB.batch([c.env.DB.prepare('UPDATE users SET level_session_id=(SELECT id FROM academic_sessions WHERE is_current=1) WHERE id=?').bind(user!.id), c.env.DB.prepare(SYNC)]);
+  await c.env.DB.batch([
+    graduate
+      ? c.env.DB.prepare('UPDATE users SET level_session_id=? WHERE id=?').bind(previous!.id, user!.id)
+      : c.env.DB.prepare('UPDATE users SET level_session_id=(SELECT id FROM academic_sessions WHERE is_current=1) WHERE id=?').bind(user!.id),
+    c.env.DB.prepare(SYNC),
+  ]);
   return start(c, user!);
 });
 
