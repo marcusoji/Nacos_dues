@@ -14,7 +14,8 @@ export function StudentReceiptPage() {
     apiClient.request<{ status: string; receipt: Receipt | null }>('receipts/verification', { method: 'POST', body: { code } })
       .then((r) => { setReceipt(r.receipt ?? undefined); setMessage(r.receipt ? '' : 'No valid receipt found.'); }, (e) => setMessage(errorText(e)));
   }, [code]);
-  const paid = receipt ? new Date(receipt.paidAt).toLocaleDateString('en-NG', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
+  const paid = receipt ? new Date(receipt.paidAt).toLocaleDateString('en-NG', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Africa/Lagos' }) : '';
+  const paidTime = receipt ? new Date(receipt.paidAt).toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lagos' }) : '';
   const verifyUrl = `${window.location.origin}/v/${encodeURIComponent(code)}`;
   const rows: [string, string][] = receipt ? [['Receipt code', code], ['Student name', receipt.name], ['Matric number', receipt.matric ?? 'Not yet added'], ['Department', receipt.department], ['Session', receipt.session], ['Due', receipt.due]] : [];
   return <main className={styles.page}><div className={styles.screen}><Link to="/student/dashboard" className="back-to-dashboard"><div><img src="/assets/icons/green-back-arrow.svg" alt="" /></div><p>Back</p></Link><div className="receipt-container">
@@ -31,6 +32,7 @@ export function StudentReceiptPage() {
         <div className="receipt-details">
           {rows.map(([k, v]) => <div className="receipt-details-info" key={k}><p>{k}</p><p>{v}</p></div>)}
           <div className="receipt-details-info"><p>Date paid</p><p>{paid}</p></div>
+          <div className="receipt-details-info"><p>Time paid</p><p>{paidTime}</p></div>
         </div>
         <p className="receipt-footnote">Anyone can confirm this receipt with code <strong>{code}</strong>. Print it or keep the link for your records.</p>
         <div className={styles.marks}>

@@ -65,6 +65,10 @@
     color: var(--color-black);
 }
 
+.receiptNav :global(.nav-logos) p {
+    display: none;
+}
+
 .studentLayout :global(.nav-center) {
     display: flex;
     align-items: center;
