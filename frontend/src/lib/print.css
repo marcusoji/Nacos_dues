@@ -5,18 +5,37 @@
   table { width: 100%; font-size: 11px; }
 }
 
-.admin-print-head, .admin-print-foot, .print-watermark, .students-print-scope { display: none; }
+.admin-print-head, .admin-print-foot, .print-watermark, .students-print-meta { display: none; }
 
 @media print {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
-  .students-print-scope {
-    display: block !important;
-    margin: 0 0 4mm;
-    color: #415348;
-    font-size: 7.5pt;
-    font-weight: 700;
+  .student-filter-panel { display: none !important; }
+
+  .students-print-meta {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2mm 7mm;
+    margin: 0 0 5mm;
+    padding: 3mm 4mm;
+    border: 0.3mm solid #d5e2d9;
+    border-radius: 2mm;
+    background: #f7fbf8 !important;
+    color: #10261a;
+    font-size: 8pt;
+    page-break-inside: avoid;
   }
+
+  .students-print-meta span {
+    color: #66766c;
+    font-size: 6.5pt;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .students-print-meta strong { font-size: 9pt; }
 
   .print-watermark {
     display: block !important;
