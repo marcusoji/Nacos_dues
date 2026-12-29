@@ -587,6 +587,30 @@
     cursor: pointer;
 }
 
+.adminShell :global(.session-pending) {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.adminShell :global(.session-pending-copy) {
+    color: #6b776f;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.adminShell :global(.session-pending) button:not(.ui-danger) {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    background: var(--color-white);
+    color: var(--color-primary);
+    font-family: inherit;
+    font-size: 0.7rem;
+    cursor: pointer;
+}
+
 .adminShell :global(.dues-head-actions) {
     display: flex;
     align-items: center;

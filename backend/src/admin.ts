@@ -16,16 +16,39 @@ admin.post('/academic-sessions', requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT')
   const { label } = z.object({ label: z.string().regex(/^\d{4}\/\d{4}$/) }).parse(await c.req.json());
   return c.json(await c.env.DB.prepare('INSERT INTO academic_sessions(label) VALUES(?) RETURNING *').bind(label).first(), 201);
 });
-admin.patch('/academic-sessions/:id', requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT'), async (c) => {
+admin.post('/academic-sessions/:id/edits', requireRole('SUPER_ADMIN'), async (c) => {
   const sid = id.parse(c.req.param('id'));
   const { label } = z.object({ label: z.string().regex(/^\d{4}\/\d{4}$/) }).parse(await c.req.json());
-  const db = c.env.DB;
-  const clash = await db.prepare('SELECT id FROM academic_sessions WHERE label=? AND id<>?').bind(label, sid).first();
-  if (clash) deny('Another session already uses that label', 409);
-  const row = await db.prepare('UPDATE academic_sessions SET label=? WHERE id=? RETURNING id,label,is_current,promoted_at').bind(label, sid).first();
-  if (!row) deny('Unknown session', 404);
-  await log(db, c.get('user'), 'SESSION_EDITED', String(sid), { label }).run();
-  return c.json(row);
+  const db = c.env.DB, u = c.get('user');
+  const session = await db.prepare('SELECT id,label,is_current FROM academic_sessions WHERE id=?').bind(sid).first<{ id: number; label: string; is_current: number }>();
+  if (!session) deny('Unknown session', 404);
+  if (!session!.is_current) deny('Only the current session can be edited', 409);
+  if (label === session!.label) deny('Enter a different label', 422);
+  if (await db.prepare('SELECT id FROM academic_sessions WHERE label=? AND id<>?').bind(label, sid).first()) deny('Another session already uses that label', 409);
+  if (await db.prepare("SELECT id FROM session_edits WHERE session_id=? AND status='PENDING_FACULTY'").bind(sid).first()) deny('An edit is already waiting for approval', 409);
+  const row = await db.prepare('INSERT INTO session_edits(session_id,previous_label,proposed_label,proposed_by) VALUES(?,?,?,?) RETURNING *').bind(sid, session!.label, label, u.id).first();
+  await log(db, u, 'SESSION_EDIT_PROPOSED', String(sid), { from: session!.label, to: label }).run();
+  return c.json(row, 201);
+});
+admin.post('/session-edits/:id/decision', requireRole('FACULTY_PRESIDENT'), async (c) => {
+  const b = z.object({ approve: z.boolean(), reason: z.string().optional() }).parse(await c.req.json());
+  if (!b.approve && !b.reason) deny('Give a reason for rejecting', 422);
+  const eid = id.parse(c.req.param('id')), u = c.get('user'), db = c.env.DB;
+  const edit = await db.prepare('SELECT e.*,s.label current_label,s.is_current FROM session_edits e JOIN academic_sessions s ON s.id=e.session_id WHERE e.id=?').bind(eid)
+    .first<{ id: number; session_id: number; previous_label: string; proposed_label: string; status: string; proposed_by: number; current_label: string; is_current: number }>();
+  const next = edit ? nextStatus(edit.status, u, { department_id: null, proposed_by: edit.proposed_by }, b.approve) : null;
+  if (!next) deny('Nothing here for you to approve', 403);
+  const status = next === 'ACTIVE' ? 'APPROVED' : next!;
+  if (status === 'APPROVED') {
+    if (!edit!.is_current) deny('Only the current session can be edited', 409);
+    if (await db.prepare('SELECT id FROM academic_sessions WHERE label=? AND id<>?').bind(edit!.proposed_label, edit!.session_id).first()) deny('Another session already uses that label', 409);
+  }
+  await db.batch([
+    ...(status === 'APPROVED' ? [db.prepare('UPDATE academic_sessions SET label=? WHERE id=? AND is_current=1').bind(edit!.proposed_label, edit!.session_id)] : []),
+    db.prepare("UPDATE session_edits SET status=?,decided_by=?,reason=?,decided_at=CURRENT_TIMESTAMP WHERE id=? AND status='PENDING_FACULTY'").bind(status, u.id, b.reason ?? null, eid),
+    db.prepare('INSERT INTO approvals(entity,entity_id,admin_id,decision,reason) VALUES(?,?,?,?,?)').bind('session_edits', eid, u.id, status, b.reason ?? null),
+    db.prepare(SYNC), log(db, u, 'SESSION_EDIT_DECISION', String(eid), b)]);
+  return c.json({ status });
 });
 admin.post('/academic-sessions/:id/current', requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT'), async (c) => {
   const sid = id.parse(c.req.param('id'));

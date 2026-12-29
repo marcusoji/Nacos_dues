@@ -96,7 +96,7 @@ function Form({ fields, label, onSubmit }: { fields: [name: string, label: strin
   return <form className="ui-form" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void onSubmit(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>); }}>
     {fields.map(([name, text, type]) => <label key={name}>{text} {Array.isArray(type) ? <select name={name}>{type.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select> : <input name={name} type={type ?? 'text'} step={type === 'number' ? '0.01' : undefined} required />}</label>)}<button type="submit">{label}</button></form>;
 }
-function Decide({ path, run }: { path: string; run: (w: () => Promise<unknown>) => void }) {
+function Decide({ path, run, message = 'This moves the item to the next approval stage. When it is final, it updates the live dues or account records.' }: { path: string; run: (w: () => Promise<unknown>) => void; message?: string }) {
   const confirm = useConfirm();
   const decide = async (approve: boolean) => {
     const reason = approve ? '' : await confirm({
@@ -110,7 +110,7 @@ function Decide({ path, run }: { path: string; run: (w: () => Promise<unknown>) 
     if (approve) {
       const ok = await confirm({
         title: 'Approve this item?',
-        message: 'This moves the item to the next approval stage. When it is final, it updates the live dues or account records.',
+        message,
         tone: 'approve',
         confirmLabel: 'Approve',
       });
@@ -559,23 +559,28 @@ function DueActions({ due, me, proposer, accounts, run }: { due: Row; me: Me['us
 function DuesAndSessions() {
   const me = useMe(); const sessions = useSessions(); const [adding, setAdding] = useState(false); const [showAll, setShowAll] = useState(false); const confirm = useConfirm();
   const dues = useData<{ dues: Row[]; pendingEdits: Row[] }>('dues');
+  const sessionEdits = useData<{ edits: Row[] }>(is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') ? 'session-edits' : null);
   const proposer = is(me?.role, 'TREASURER', 'FIN_SECRETARY');
   const canViewAccounts = !!me && me.role !== 'DEPT_ADVISOR';
   const accounts = useData<{ accounts: Row[] }>(canViewAccounts ? 'payout-accounts' : null); const banks = useData<{ banks: Row[] }>(proposer ? 'banks' : null);
-  const { run, note } = useAction(() => Promise.all([sessions.reload(), dues.reload(), accounts.reload()]));
+  const { run, note } = useAction(() => Promise.all([sessions.reload(), dues.reload(), accounts.reload(), sessionEdits.reload()]));
   const active = accounts.data?.accounts.filter((a) => a.status === 'ACTIVE') ?? [];
   const current = sessions.data?.sessions.find((s) => s.is_current);
   const allDues = dues.data?.dues ?? [];
   const visibleDues = showAll || !current ? allDues : allDues.filter((d) => d.session_id === current.id);
   const otherSessions = current ? allDues.filter((d) => d.session_id !== current.id).length : 0;
   return <section className="dues-and-session-main"><Header title="Dues and Session" text="Configure what students owe, and which academic session is active." />{note}<div className="dues-and-session-container">
-    <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Academic Sessions</h2><p>Only one session is &quot;current&quot; at a time</p></div><div className="dues-and-session-card-info">{sessions.error && <p role="status" className="ui-note">{sessions.error}</p>}<div className="session-list">{sessions.data?.sessions.map((r) => <div className="academic-sessions-date" key={r.id}>
+    <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Academic Sessions</h2><p>Only one session is &quot;current&quot; at a time. The current label can only change with faculty president approval.</p></div><div className="dues-and-session-card-info">{sessions.error && <p role="status" className="ui-note">{sessions.error}</p>}<div className="session-list">{sessions.data?.sessions.map((r) => {
+      const pending = sessionEdits.data?.edits.find((e) => e.session_id === r.id);
+      return <div className="academic-sessions-date" key={r.id}>
       <div className="academic-sessions-date-left"><div><img src={`/assets/icons/date-${r.is_current ? 'active' : 'inactive'}-icon.svg`} alt="" /></div><div className="session-copy"><p>{r.label}</p><span className="session-note">{r.is_current ? 'Current session' : r.promoted_at ? `Promoted ${fmtDate(r.promoted_at)}` : 'Not started yet'}</span></div></div>
       <div className="session-actions">
         {r.is_current ? <span className="current">Current</span> : !r.promoted_at && is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <button type="button" className="make-current" onClick={() => void (async () => { const ok = await confirm({ title: `Make ${r.label} current?`, message: 'Students move up a level and this cannot be undone. Only do this when the new session has officially started.', tone: 'danger', confirmLabel: 'Make current' }); if (ok !== null) run(() => api(`academic-sessions/${r.id}/current`, { confirm: true })); })()}>Make Current</button>}
-        {is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <button type="button" className="edit-session" onClick={() => void (async () => { const label = await confirm({ title: 'Edit session label?', message: <>This changes the label on every due, receipt and report that uses <strong>{r.label}</strong>.</>, tone: 'edit', confirmLabel: 'Save label', input: { label: 'Session label', initial: r.label, required: true, placeholder: '2026/2027' } }); if (label !== null) run(() => api(`academic-sessions/${r.id}`, { label: label.trim() }, 'PATCH')); })()}>Edit</button>}
+        {!!r.is_current && me?.role === 'SUPER_ADMIN' && !pending && <button type="button" className="edit-session" onClick={() => void (async () => { const label = await confirm({ title: 'Request a session label change?', message: <>This sends the new label to the faculty president for approval. Once approved, it changes the label on every due, receipt and report that uses <strong>{r.label}</strong>.</>, tone: 'edit', confirmLabel: 'Send for approval', input: { label: 'Session label', initial: r.label, required: true, placeholder: '2026/2027' } }); if (label !== null) run(() => api(`academic-sessions/${r.id}/edits`, { label: label.trim() })); })()}>Edit</button>}
+        {pending && <div className="session-pending"><Status value="PENDING_FACULTY" /><span className="session-pending-copy">{pending.previous_label} → {pending.proposed_label}</span>{me?.role === 'FACULTY_PRESIDENT' && <Decide path={`session-edits/${pending.id}/decision`} run={run} message="This updates the current academic session label everywhere it is used." />}</div>}
       </div>
-    </div>)}</div>
+    </div>;
+    })}</div>
       {is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <Form label="Add session" fields={[['label', 'Session (2026/2027)']]} onSubmit={(v) => run(() => api('academic-sessions', v))} />}</div></div>
     <div className="dues-and-session-card"><div className="dues-and-session-card-header-top"><div className="dues-and-session-card-header"><h2>Dues</h2><p>{showAll || !current ? 'Every session\'s dues, including drafts and approvals' : `Only dues for the current session (${current.label}) are visible`}</p></div><div className="dues-head-actions">{!!otherSessions && <button type="button" className="dues-filter" aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Show current only' : `Show older dues (${otherSessions})`}</button>}{(proposer || me?.role === 'SUPER_ADMIN') && <button type="button" onClick={() => setAdding(!adding)}>Add Dues</button>}</div></div><div className="dues-and-session-card-info">
       {dues.error ? <p role="status" className="ui-note">{dues.error}</p> : visibleDues.length ? visibleDues.map((r) => <div className="dues-date" key={r.id}>

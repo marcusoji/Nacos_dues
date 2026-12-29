@@ -48,6 +48,7 @@ manage.patch('/departments/:id', editors, async (c) => {
 });
 
 manage.get('/academic-sessions', requireRole(), async (c) => c.json({ sessions: (await c.env.DB.prepare('SELECT id,label,is_current,promoted_at FROM academic_sessions ORDER BY label DESC').all()).results }));
+manage.get('/session-edits', requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT'), async (c) => c.json({ edits: (await c.env.DB.prepare("SELECT e.id,e.session_id,e.previous_label,e.proposed_label,e.proposed_by,e.created_at,u.full_name proposed_by_name FROM session_edits e JOIN users u ON u.id=e.proposed_by WHERE e.status='PENDING_FACULTY' ORDER BY e.created_at").all()).results }));
 manage.get('/banks', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT'), async (c) => c.json({ banks: await paystack(c.env.PAYSTACK_SECRET_KEY, '/bank?currency=NGN') }));
 
 // ---- Administrators
