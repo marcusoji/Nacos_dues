@@ -1,0 +1,6 @@
+ALTER TABLE dues ADD COLUMN legacy INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE teller_requests ADD COLUMN legacy INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE teller_requests ADD COLUMN legacy_session TEXT;
+ALTER TABLE teller_requests ADD COLUMN legacy_due TEXT;
+ALTER TABLE payments ADD COLUMN legacy INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE payments ADD COLUMN legacy_session TEXT;

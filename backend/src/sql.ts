@@ -23,9 +23,9 @@ export const MAKE_CURRENT = [
 
 // Teller approval: one batch. ?1 teller id, ?2 reference, ?3 officer id, ?4 receipt code. Does nothing unless still PENDING.
 export const APPROVE_TELLER = [
-  `INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,status,paid_at)
-   SELECT ?2,t.obligation_id,'TELLER',d.account_id,d.amount_kobo,0,0,'SUCCESSFUL',CURRENT_TIMESTAMP FROM teller_requests t JOIN obligations o ON o.id=t.obligation_id JOIN dues d ON d.id=o.due_id WHERE t.id=?1 AND t.status='PENDING'`,
-  `INSERT INTO receipts(code,payment_id,snapshot) SELECT ?4,p.id,json_object('name',u.full_name,'matric',u.matric,'department',dp.name,'due',d.name,'session',s.label,'amountKobo',p.due_kobo,'paidAt',t.paid_on)
+  `INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,status,paid_at,legacy,legacy_session)
+   SELECT ?2,t.obligation_id,'TELLER',d.account_id,d.amount_kobo,0,0,'SUCCESSFUL',CURRENT_TIMESTAMP,t.legacy,t.legacy_session FROM teller_requests t JOIN obligations o ON o.id=t.obligation_id JOIN dues d ON d.id=o.due_id WHERE t.id=?1 AND t.status='PENDING'`,
+  `INSERT INTO receipts(code,payment_id,snapshot) SELECT ?4,p.id,json_object('name',u.full_name,'matric',u.matric,'department',dp.name,'due',COALESCE(t.legacy_due,d.name),'session',COALESCE(t.legacy_session,s.label),'amountKobo',p.due_kobo,'paidAt',t.paid_on)
    FROM payments p JOIN teller_requests t ON t.obligation_id=p.obligation_id AND t.id=?1 JOIN obligations o ON o.id=p.obligation_id JOIN users u ON u.id=o.user_id LEFT JOIN departments dp ON dp.id=u.department_id JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id WHERE p.reference=?2`,
   `UPDATE teller_requests SET status='APPROVED', reviewed_by=?3 WHERE id=?1 AND status='PENDING'`,
 ];

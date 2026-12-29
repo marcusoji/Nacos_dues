@@ -129,7 +129,7 @@ const Header = ({ title, text }: { title: string; text: string }) => <div classN
 const Search = ({ value, set, label }: { value: string; set: (v: string) => void; label: string }) => <div className="search-container"><img src="/assets/icons/search.svg" alt="" /><input className="search" type="text" placeholder="Search" aria-label={label} value={value} onChange={(e) => set(e.target.value)} /></div>;
 const useSessions = () => useData<{ sessions: Row[] }>('academic-sessions');
 const SessionSelect = ({ value, set }: { value: string; set: (v: string) => void }) => { const s = useSessions(); return <select id="report-session" aria-label="Academic session" value={value} onChange={(e) => set(e.target.value)}><option value="">All sessions</option>{s.data?.sessions.map((x) => <option key={x.id}>{x.label}</option>)}</select>; };
-const TRANSACTIONS = cols(['Date', 'created_at'], ['Student', 'full_name'], ['Matric', 'matric'], ['Due', 'due'], ['Method', 'method'], ['Amount (₦)', 'due_naira'], ['Status', 'status']);
+const TRANSACTIONS: [string, (r: Row) => ReactNode][] = [...cols(['Date', 'created_at'], ['Student', 'full_name'], ['Matric', 'matric']), ['Due', (r) => <><span>{r.due}</span>{!!r.legacy && <span className="cell-sub">Legacy receipt · {r.legacy_session}</span>}</>], ...cols(['Method', 'method'], ['Amount (₦)', 'due_naira'], ['Status', 'status'])];
 
 type FilterOption = string | [string, string];
 function Filter({ value, set, label, options }: { value: string; set: (v: string) => void; label: string; options: FilterOption[] }) {
@@ -338,10 +338,10 @@ function Transactions() {
 function BankPayments() {
   const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState('PENDING');
   const d = useData<{ requests: Row[] }>('teller-requests'); const { run, note } = useAction(d.reload);
-  const rows = d.data?.requests.filter((r) => (!status || r.status === status) && `${r.full_name} ${r.matric} ${r.teller_number}`.toLowerCase().includes(q.toLowerCase()));
+  const rows = d.data?.requests.filter((r) => (!status || r.status === status) && `${r.full_name} ${r.matric} ${r.teller_number} ${r.legacy_session ?? ''}`.toLowerCase().includes(q.toLowerCase()));
   return <section className="bank-payments-main"><Header title="Bank Payments" text="Tellers for payments made at the bank. Approve only after checking the bank record." /><div className="bank-payments-body"><div className="bank-payment-status"><Search value={q} set={setQ} label="Search bank payments" /><div className="bank-payment-status-select"><label htmlFor="bank-payment-status">Status:</label><select id="bank-payment-status" className="ui-select" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></div></div>{note}<div className="bank-payment-students-status"><Table rows={rows} columns={[
       ['Student', (r) => <><span className="cell-strong">{r.full_name}</span><span className="cell-sub">{r.matric ?? 'No matric yet'}</span></>],
-      ['Due', (r) => <><span>{r.due}</span><span className="cell-sub">{r.session}</span></>],
+      ['Due', (r) => <><span>{r.due}</span><span className="cell-sub">{r.session}{r.legacy ? ' · Legacy receipt' : ''}</span></>],
       ['Bank / teller', (r) => <><span>{r.bank}</span><span className="cell-sub">{r.teller_number}</span></>],
       ['Paid on', (r) => fmtDate(r.paid_on)],
       ['Notes', (r) => <span className="cell-wrap">{r.notes || '—'}</span>],

@@ -26,7 +26,7 @@ export const errorText = (e: unknown) => {
   }
   return e instanceof Error ? e.message : 'Something went wrong';
 };
-export type Due = { obligationId: number; name: string; amountKobo: number; session: string; paid: number; receiptCode: string | null; pendingReference?: string | null };
+export type Due = { obligationId: number; name: string; amountKobo: number; session: string; paid: number; receiptCode: string | null; pendingReference?: string | null; legacy?: number };
 export const naira = (kobo: number) => {
   const amount = kobo / 100;
   return `₦${amount.toLocaleString('en-NG', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`;

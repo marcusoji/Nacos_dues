@@ -28,6 +28,7 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
     AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')
     AND NOT EXISTS(SELECT 1 FROM teller_requests t WHERE t.obligation_id=o.id AND t.status='PENDING')`).bind(obligationId!, u.id).first<{ amount_kobo: number }>();
   if (!o) return deny('This due cannot take a teller now', 409);
+  const priorLegacy = await db.prepare('SELECT legacy_session,legacy_due FROM teller_requests WHERE obligation_id=? AND legacy=1 ORDER BY id DESC LIMIT 1').bind(obligationId!).first<{ legacy_session: string; legacy_due: string }>();
   if (b.amountKobo < o.amount_kobo) deny('The teller amount is less than the due');
   const photo = Buffer.from(b.photoBase64, 'base64');
   const type = imageType(photo);
@@ -35,8 +36,8 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
   const key = `teller/${randomBytes(16).toString('hex')}`;
   await c.env.TELLERS.put(key, photo, { httpMetadata: { contentType: type! } });
   try {
-    const row = await db.prepare('INSERT INTO teller_requests(obligation_id,bank,teller_number,paid_on,amount_kobo,photo_key,notes) VALUES(?,?,?,?,?,?,?) RETURNING id,status')
-      .bind(obligationId!, b.bank, b.tellerNumber, b.paidOn, b.amountKobo, key, b.notes || null).first();
+    const row = await db.prepare('INSERT INTO teller_requests(obligation_id,bank,teller_number,paid_on,amount_kobo,photo_key,notes,legacy,legacy_session,legacy_due) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id,status')
+      .bind(obligationId!, b.bank, b.tellerNumber, b.paidOn, b.amountKobo, key, b.notes || null, priorLegacy ? 1 : 0, priorLegacy?.legacy_session ?? null, priorLegacy?.legacy_due ?? null).first();
     return c.json(row, 201);
   } catch (e) {
     await c.env.TELLERS.delete(key);
@@ -45,8 +46,46 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
   }
 });
 
+// A receipt for a session that predates the system. The money is recorded in the current session, but the receipt keeps the older label.
+tellers.post('/teller-requests/legacy', requireRole('STUDENT'), async (c) => {
+  const b = z.object({ session: z.string().trim().regex(/^\d{4}\/\d{4}$/).refine((v) => { const [a, b] = v.split('/').map(Number); return b === a + 1; }, 'Use a session like 2024/2025'), due: z.string().trim().min(3).max(120), bank: z.string().trim().toUpperCase().min(2), tellerNumber: z.string().trim().toUpperCase().min(3),
+    paidOn: z.string().date(), amountKobo: z.number().int().positive(), photoBase64: z.string().max(42000), notes: z.string().max(500).optional() }).parse(await c.req.json());
+  const u = c.get('user'), db = c.env.DB;
+  if (u.level !== '100' && !u.matric) deny('Add your matric number first');
+  const current = await db.prepare('SELECT id,label FROM academic_sessions WHERE is_current=1').first<{ id: number; label: string }>();
+  if (!current) return deny('No current session is set', 409);
+  if (b.session >= current.label) deny('Choose a session before the current one');
+  await throttle(c, 'TELLER_UPLOAD', String(u.id), 10);
+  const photo = Buffer.from(b.photoBase64, 'base64');
+  const type = imageType(photo);
+  if (!type || photo.length > 30 * 1024) deny('Upload a JPEG or WebP photo of 30KB or less');
+  const account = await db.prepare("SELECT id FROM payout_accounts WHERE status='ACTIVE' AND (department_id IS NULL OR department_id=?) ORDER BY department_id IS NULL, id LIMIT 1").bind(u.department_id).first<{ id: number }>();
+  if (!account) return deny('No active payout account is available for this receipt', 409);
+  const key = `teller/${randomBytes(16).toString('hex')}`;
+  await c.env.TELLERS.put(key, photo, { httpMetadata: { contentType: type! } });
+  let dueId: number | undefined;
+  try {
+    const due = await db.prepare("INSERT INTO dues(name,amount_kobo,session_id,account_id,department_id,status,proposed_by,legacy) VALUES(?,?,?,?,?,'INACTIVE',?,1) RETURNING id")
+      .bind(`Legacy receipt - ${b.session} - ${b.due}`, b.amountKobo, current.id, account.id, u.department_id, u.id).first<{ id: number }>();
+    dueId = due!.id;
+    await db.prepare('INSERT INTO obligations(user_id,due_id,level,requested) VALUES(?,?,?,1)').bind(u.id, dueId, u.level).run();
+    const ob = await db.prepare('SELECT id FROM obligations WHERE user_id=? AND due_id=?').bind(u.id, dueId).first<{ id: number }>();
+    const row = await db.prepare('INSERT INTO teller_requests(obligation_id,bank,teller_number,paid_on,amount_kobo,photo_key,notes,legacy,legacy_session,legacy_due) VALUES(?,?,?,?,?,?,?,1,?,?) RETURNING id,status')
+      .bind(ob!.id, b.bank, b.tellerNumber, b.paidOn, b.amountKobo, key, b.notes || null, b.session, b.due).first();
+    return c.json(row, 201);
+  } catch (e) {
+    await c.env.TELLERS.delete(key);
+    if (dueId) {
+      await db.prepare('DELETE FROM obligations WHERE due_id=?').bind(dueId).run();
+      await db.prepare('DELETE FROM dues WHERE id=?').bind(dueId).run();
+    }
+    if (String(e).includes('UNIQUE')) return deny('This teller number has already been used', 409);
+    throw e;
+  }
+});
+
 // Students see their own; officers see their scope.
-const LIST = `SELECT t.id,t.bank,t.teller_number,t.paid_on,t.amount_kobo,t.status,t.reason,t.notes,t.photo_key,u.full_name,u.matric,d.name due,s.label session
+const LIST = `SELECT t.id,t.bank,t.teller_number,t.paid_on,t.amount_kobo,t.status,t.reason,t.notes,t.photo_key,t.legacy,u.full_name,u.matric,COALESCE(t.legacy_due,d.name) due,COALESCE(t.legacy_session,s.label) session
   FROM teller_requests t JOIN obligations o ON o.id=t.obligation_id JOIN users u ON u.id=o.user_id JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id
   WHERE (?1='STUDENT' AND u.id=?2 OR ?1<>'STUDENT' AND (?3 IS NULL OR u.department_id=?3))`;
 const readers = requireRole('STUDENT', 'SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'FACULTY_ADVISOR');

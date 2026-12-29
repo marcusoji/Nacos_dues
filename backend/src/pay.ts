@@ -10,7 +10,10 @@ export const pay = new Hono<App>();
 const deny = (message: string, status: 401 | 403 | 404 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
 
 pay.get('/students/me/dues', requireRole('STUDENT'), async (c) => {
-  const { results } = await c.env.DB.prepare(`SELECT o.id obligationId,d.name,d.amount_kobo amountKobo,s.label session,o.requested,
+  const { results } = await c.env.DB.prepare(`SELECT o.id obligationId,
+    COALESCE((SELECT t.legacy_due FROM teller_requests t WHERE t.obligation_id=o.id AND t.legacy=1 ORDER BY t.id DESC LIMIT 1),d.name) name,
+    d.amount_kobo amountKobo,
+    COALESCE((SELECT t.legacy_session FROM teller_requests t WHERE t.obligation_id=o.id AND t.legacy=1 ORDER BY t.id DESC LIMIT 1),s.label) session,o.requested,d.legacy,
     (SELECT p.reference FROM payments p WHERE p.obligation_id=o.id AND p.status='PENDING' ORDER BY p.id DESC LIMIT 1) pendingReference,
     EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL') paid,
     (SELECT r.code FROM receipts r JOIN payments p ON p.id=r.payment_id WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL') receiptCode
@@ -32,10 +35,11 @@ pay.post('/payments', requireRole('STUDENT'), async (c) => {
   const u = c.get('user'), db = c.env.DB;
   if (u.level !== '100' && !u.matric) deny('Add your matric number before paying');
   await throttle(c, 'CHECKOUT', String(u.id), 15); // stops floods of pending payments
-  const o = await db.prepare(`SELECT o.id,o.requested,d.amount_kobo,d.maintenance_override_kobo m,d.account_id,s.label,a.subaccount_code FROM obligations o
+  const o = await db.prepare(`SELECT o.id,o.requested,d.amount_kobo,d.maintenance_override_kobo m,d.account_id,s.label,a.subaccount_code,d.legacy FROM obligations o
     JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id JOIN payout_accounts a ON a.id=d.account_id
     WHERE o.id=? AND o.user_id=? AND a.status='ACTIVE' AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')`).bind(Number(obligationId), u.id).first<Record<string, any>>();
   if (!o) return deny('This due is not available to pay', 404);
+  if (o.legacy) deny('Use bank payment for an older-session receipt');
   if (await db.prepare("SELECT 1 FROM teller_requests WHERE obligation_id=? AND status='PENDING'").bind(o.id).first()) deny('A teller for this due is waiting for review', 409);
   if (!o.requested) {
     const older = await db.prepare(`SELECT 1 FROM obligations x JOIN dues d ON d.id=x.due_id JOIN academic_sessions s ON s.id=d.session_id
