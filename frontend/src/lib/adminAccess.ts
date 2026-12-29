@@ -1,0 +1,8 @@
+export const PAGE_ROLES: Record<string, string[]> = {
+  transactions: ['SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'FACULTY_ADVISOR'],
+  reconciliation: ['SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY'],
+  'audit-logs': ['SUPER_ADMIN', 'FACULTY_PRESIDENT', 'FACULTY_ADVISOR'],
+  security: ['SUPER_ADMIN'],
+  administrators: ['SUPER_ADMIN', 'FACULTY_PRESIDENT', 'FACULTY_ADVISOR'],
+  'bank-payments': ['SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'FACULTY_ADVISOR'],
+};

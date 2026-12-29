@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { errorText, naira, useData } from '../../lib/useData';
+import { PAGE_ROLES } from '../../lib/adminAccess';
 import styles from './AdminPages.module.css';
 
 type Row = Record<string, any>;
@@ -342,11 +343,12 @@ function Mismatches({ path }: { path: string }) {
     <Table error={d.error} rows={d.data?.rows} empty="Everything matches." columns={cols(['Reference', 'reference'], ['Problem', 'problem'])} /></div>;
 }
 const ROLES: [string, string][] = ['TREASURER', 'FIN_SECRETARY', 'DEPT_PRESIDENT', 'FACULTY_PRESIDENT', 'DEPT_ADVISOR', 'FACULTY_ADVISOR', 'SUPER_ADMIN'].map((r) => [r, r.replaceAll('_', ' ').toLowerCase()]);
-function RoleScope({ admin, departments, save }: { admin: Row; departments: [string, string][]; save: (role: string, departmentId: number | null) => void }) {
+const roleLabel = (role: string) => ROLES.find(([value]) => value === role)?.[1] ?? role.replaceAll('_', ' ').toLowerCase();
+function RoleScope({ admin, departments, roles, save }: { admin: Row; departments: [string, string][]; roles: [string, string][]; save: (role: string, departmentId: number | null) => void }) {
   const [role, setRole] = useState<string>(admin.role); const [dept, setDept] = useState(String(admin.department_id ?? ''));
   const departmental = role.startsWith('DEPT_'); const optional = role === 'TREASURER' || role === 'FIN_SECRETARY';
   const changed = role !== admin.role || dept !== String(admin.department_id ?? '');
-  return <span className="ui-actions"><select aria-label={`Role for ${admin.full_name}`} value={role} onChange={(e) => setRole(e.target.value)}>{ROLES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+  return <span className="ui-actions"><select aria-label={`Role for ${admin.full_name}`} value={role} onChange={(e) => setRole(e.target.value)}>{roles.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
     {(departmental || optional) && <select aria-label={`Department for ${admin.full_name}`} value={dept} onChange={(e) => setDept(e.target.value)}><option value="">{departmental ? 'Choose a department' : 'Whole faculty'}</option>{departments.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
     {changed && <button type="button" className="ui-btn" disabled={departmental && !dept} onClick={() => save(role, (departmental || optional) && dept ? Number(dept) : null)}>Save</button>}</span>;
 }
@@ -354,9 +356,13 @@ function Administrators() {
   const me = useMe();
   const d = useData<{ admins: Row[] }>('admins'); const departments = useData<{ departments: Row[] }>('departments'); const { run, note } = useAction(d.reload);
   const [adding, setAdding] = useState(false);
+  const canEdit = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT');
+  const canEditRow = (r: Row) => canEdit && r.id !== me?.id && !(me?.role === 'FACULTY_PRESIDENT' && r.role === 'SUPER_ADMIN');
+  const roleOptions: [string, string][] = me?.role === 'SUPER_ADMIN' ? ROLES : ROLES.filter(([role]) => role !== 'SUPER_ADMIN');
   const depts: [string, string][] = [['', 'Whole faculty'], ...(departments.data?.departments.map((x) => [String(x.id), x.name] as [string, string]) ?? [])];
-  return <section><div className="page-header"><h1>Administrators</h1><div className="admin-page-title"><p>{d.error || 'Who has elevated access to this system'}</p><button type="button" onClick={() => setAdding(!adding)}>Add Admin</button></div></div>{note}<Table error={d.error} rows={d.data?.admins} columns={[...cols(['Name', 'full_name'], ['Email', 'email']), ['Role', (r) => <RoleScope key={`${r.role}-${r.department_id}`} admin={r} departments={depts.slice(1)} save={(role, departmentId) => void run(() => api(`admins/${r.id}`, { role, departmentId, active: !!r.active }, 'PATCH'))} />], ['2FA', (r) => <span className="admin-2fa"><Status value={r.two_factor ? 'ACTIVE' : 'INACTIVE'} />{r.id !== me?.id && <button type="button" onClick={() => void run(() => api(`admins/${r.id}/reset-two-factor`))}>{r.two_factor ? 'Reset' : 'Clear'}</button>}</span>], ['', (r) => r.id === me?.id ? <span className="cell-muted">You</span> : <button type="button" onClick={() => void run(() => api(`admins/${r.id}`, { role: r.role, departmentId: r.department_id, active: !r.active }, 'PATCH'))}>{r.active ? 'Deactivate' : 'Reactivate'}</button>]]} />
-    {adding && <Form label="Save admin" fields={[['fullName', 'Full name'], ['email', 'Email', 'email'], ['role', 'Role', ROLES], ['departmentId', 'Scope', depts], ['temporaryPassword', 'Temporary password (12+ characters)', 'password']]} onSubmit={(v) => run(() => api('admins', { ...v, departmentId: v.departmentId ? Number(v.departmentId) : null }))} />}</section>;
+  const departmentName = (id: unknown) => departments.data?.departments.find((x) => x.id === id)?.name ?? `Department #${id}`;
+  return <section><div className="page-header"><h1>Administrators</h1><div className="admin-page-title"><p>{d.error || (canEdit ? 'Who has elevated access to this system' : 'Read-only list of administrators and their scopes')}</p>{canEdit && <button type="button" onClick={() => setAdding(!adding)}>Add Admin</button>}</div></div>{note}<Table error={d.error} rows={d.data?.admins} columns={[...cols(['Name', 'full_name'], ['Email', 'email']), ['Role', (r) => canEditRow(r) ? <RoleScope key={`${r.role}-${r.department_id}`} admin={r} departments={depts.slice(1)} roles={roleOptions} save={(role, departmentId) => void run(() => api(`admins/${r.id}`, { role, departmentId, active: !!r.active }, 'PATCH'))} /> : <span className="cell-strong">{roleLabel(r.role)}{r.department_id ? ` · ${departmentName(r.department_id)}` : ''}</span>], ['2FA', (r) => <span className="admin-2fa"><Status value={r.two_factor ? 'ACTIVE' : 'INACTIVE'} />{canEditRow(r) && <button type="button" onClick={() => void run(() => api(`admins/${r.id}/reset-two-factor`))}>{r.two_factor ? 'Reset' : 'Clear'}</button>}</span>], ['', (r) => r.id === me?.id ? <span className="cell-muted">You</span> : canEditRow(r) ? <button type="button" onClick={() => void run(() => api(`admins/${r.id}`, { role: r.role, departmentId: r.department_id, active: !r.active }, 'PATCH'))}>{r.active ? 'Deactivate' : 'Reactivate'}</button> : <span className="cell-muted">{canEdit && r.role === 'SUPER_ADMIN' ? 'Protected' : 'Read only'}</span>]]} />
+    {adding && canEdit && <Form label="Save admin" fields={[['fullName', 'Full name'], ['email', 'Email', 'email'], ['role', 'Role', roleOptions], ['departmentId', 'Scope', depts], ['temporaryPassword', 'Temporary password (12+ characters)', 'password']]} onSubmit={(v) => run(() => api('admins', { ...v, departmentId: v.departmentId ? Number(v.departmentId) : null }))} />}</section>;
 }
 const changeText = (raw: string) => {
   try {
@@ -374,9 +380,9 @@ const REQUEST_SECTIONS = [
   { title: 'Maintenance fee requests', hint: 'Proposed changes to the fee added to every payment.', roles: ['FACULTY_PRESIDENT'], types: ['MAINTENANCE_FEE'] },
 ] as const;
 function Settings() {
-  const me = useMe(); const requests = useData<{ requests: Row[] }>('requests'); const departments = useData<{ departments: Row[] }>('departments/all');
+  const me = useMe(); const editor = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT');
+  const requests = useData<{ requests: Row[] }>('requests'); const departments = useData<{ departments: Row[] }>(editor ? 'departments/all' : null);
   const contacts = useData<{ settings: Row[] }>('settings'); const { run, note } = useAction(() => Promise.all([requests.reload(), departments.reload(), contacts.reload()]));
-  const editor = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT');
   const fee = contacts.data?.settings.find((s) => s.key === 'maintenance_fee_kobo');
   const sections = REQUEST_SECTIONS.filter((s) => is(me?.role, ...s.roles));
   return <section className="settings-main"><Header title="Settings" text="Your account security and system configuration" />{note}
@@ -449,6 +455,11 @@ function Resource({ name }: { name: string }) {
 }
 export function AdminPage() {
   const name = useLocation().pathname.split('/').pop() ?? 'dashboard';
+  const auth = useData<Me>('auth/me');
+  const me = auth.data?.user;
+  if (auth.error) return <section className={styles.page}><div className={styles.pageHeader}><h1>Access unavailable</h1><p>{auth.error}</p></div></section>;
+  if (!me) return <section className={styles.page}><div className={styles.pageHeader}><h1>Checking access</h1><p>Please wait while your administrator permissions load.</p></div></section>;
+  if (PAGE_ROLES[name] && !PAGE_ROLES[name].includes(me.role)) return <section className={styles.page}><div className={styles.pageHeader}><h1>Not available</h1><p>Your role does not have access to this page.</p></div></section>;
   const pages: Record<string, ReactNode> = { dashboard: <Dashboard />, report: <Report />, students: <Students />, transactions: <Transactions />, 'bank-payments': <BankPayments />, 'dues-and-sessions': <DuesAndSessions />, reconciliation: <Reconciliation />, administrators: <Administrators />, settings: <Settings />, 'audit-logs': <Resource name="audit-logs" />, security: <Resource name="security" /> };
   return <>{pages[name] ?? <p>Page not found.</p>}</>;
 }

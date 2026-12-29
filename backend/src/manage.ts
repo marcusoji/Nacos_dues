@@ -52,31 +52,40 @@ manage.get('/banks', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN', 'F
 
 // ---- Administrators
 const boss = requireRole('SUPER_ADMIN');
+const adminReaders = requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT', 'FACULTY_ADVISOR');
+const adminEditors = requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT');
 const adminShape = z.object({ role: z.enum(STAFF as [string, ...string[]]), departmentId: id.nullable() });
 const checkScope = (role: string, dept: number | null) => {
   if (role.startsWith('DEPT_') && !dept) deny('This role needs a department');
   if ((role.startsWith('FACULTY_') || role === 'SUPER_ADMIN') && dept) deny('This role is faculty wide');
 };
-manage.get('/admins', boss, async (c) => c.json({ admins: (await c.env.DB.prepare("SELECT id,full_name,email,role,department_id,active,(totp_secret IS NOT NULL) AS two_factor FROM users WHERE role<>'STUDENT' ORDER BY full_name").all()).results }));
-manage.post('/admins', boss, async (c) => {
+manage.get('/admins', adminReaders, async (c) => c.json({ admins: (await c.env.DB.prepare("SELECT id,full_name,email,role,department_id,active,(totp_secret IS NOT NULL) AS two_factor FROM users WHERE role<>'STUDENT' ORDER BY full_name").all()).results }));
+manage.post('/admins', adminEditors, async (c) => {
   const b = adminShape.extend({ fullName: z.string().min(2), email: z.string().trim().toLowerCase().email(), temporaryPassword: z.string().min(12) }).parse(await c.req.json());
+  if (c.get('user').role === 'FACULTY_PRESIDENT' && b.role === 'SUPER_ADMIN') deny('Only a super admin can add a super admin', 403);
   checkScope(b.role, b.departmentId);
   await c.env.DB.batch([c.env.DB.prepare('INSERT INTO users(role,full_name,email,department_id,password_hash,must_change_password) VALUES(?,?,?,?,?,1)').bind(b.role, b.fullName, b.email, b.departmentId, hashPassword(b.temporaryPassword)), log(c, 'ADMIN_ADDED', b.email, { role: b.role })]);
   return c.body(null, 201);
 });
-manage.patch('/admins/:id', boss, async (c) => {
+manage.patch('/admins/:id', adminEditors, async (c) => {
   const b = adminShape.extend({ active: z.boolean() }).parse(await c.req.json());
   const target = id.parse(c.req.param('id'));
-  if (target === c.get('user').id) deny('Another super admin must change your account', 403);
+  if (target === c.get('user').id) deny('You cannot change your own administrator account', 403);
+  const targetUser = await c.env.DB.prepare("SELECT role FROM users WHERE id=? AND role<>'STUDENT'").bind(target).first<{ role: string }>();
+  if (!targetUser) return deny('Administrator not found', 404);
+  if (c.get('user').role === 'FACULTY_PRESIDENT' && (targetUser.role === 'SUPER_ADMIN' || b.role === 'SUPER_ADMIN')) deny('Only a super admin can change super admin access', 403);
   checkScope(b.role, b.departmentId);
   await c.env.DB.batch([c.env.DB.prepare("UPDATE users SET role=?, department_id=?, active=? WHERE id=? AND role<>'STUDENT'").bind(b.role, b.departmentId, +b.active, target),
     c.env.DB.prepare('DELETE FROM login_sessions WHERE user_id=?').bind(target), log(c, 'ADMIN_EDITED', String(target), b)]);
   return c.body(null, 204);
 });
 
-manage.post('/admins/:id/reset-two-factor', boss, async (c) => {
+manage.post('/admins/:id/reset-two-factor', adminEditors, async (c) => {
   const target = id.parse(c.req.param('id'));
-  if (target === c.get('user').id) deny('Another super admin must reset your two-factor', 403);
+  if (target === c.get('user').id) deny('You cannot reset your own two-factor here', 403);
+  const targetUser = await c.env.DB.prepare("SELECT role FROM users WHERE id=? AND role<>'STUDENT'").bind(target).first<{ role: string }>();
+  if (!targetUser) return deny('Administrator not found', 404);
+  if (c.get('user').role === 'FACULTY_PRESIDENT' && targetUser.role === 'SUPER_ADMIN') deny('Only a super admin can reset a super admin two-factor', 403);
   await c.env.DB.batch([c.env.DB.prepare('UPDATE users SET totp_secret=NULL, totp_pending=NULL WHERE id=?').bind(target), log(c, 'TWO_FACTOR_RESET', String(target))]);
   return c.body(null, 204);
 });
@@ -221,7 +230,8 @@ manage.get('/reports/reconciliation', requireRole('SUPER_ADMIN', 'TREASURER', 'F
 });
 
 // ---- Audit and security
-manage.get('/audit-logs', boss, async (c) => send(c, 'audit-log', (await c.env.DB.prepare('SELECT a.created_at,u.full_name,a.action,a.target,a.detail FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC, a.id DESC LIMIT 1000').all()).results));
+const auditReaders = requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT', 'FACULTY_ADVISOR');
+manage.get('/audit-logs', auditReaders, async (c) => send(c, 'audit-log', (await c.env.DB.prepare('SELECT a.created_at,u.full_name,a.action,a.target,a.detail FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC, a.id DESC LIMIT 1000').all()).results));
 manage.get('/security-events', boss, async (c) => c.json({ events: (await c.env.DB.prepare("SELECT id,event,identifier,ip,created_at,resolved FROM security_events WHERE event='LOGIN_FAILED' ORDER BY created_at DESC, id DESC LIMIT 500").all()).results }));
 manage.patch('/security-events/:id', boss, async (c) => {
   await c.env.DB.prepare('UPDATE security_events SET resolved=1 WHERE id=?').bind(id.parse(c.req.param('id'))).run();
