@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useLocation } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { errorText, naira, useData } from '../../lib/useData';
+import { useSession } from '../../lib/useSession';
+import { ConfirmProvider, useConfirm } from '../../components/feedback/ConfirmDialog';
 import { PAGE_ROLES } from '../../lib/adminAccess';
 import { ReportDocument } from '../../components/print/ReportDocument';
 import { AdminVerifyReceiptPage } from './verify-receipt/AdminVerifyReceiptPage';
@@ -11,7 +13,7 @@ import reportStyles from './Report.module.css';
 type Row = Record<string, any>;
 type Me = { user: { id: number; role: string; department_id: number | null } };
 const api = (path: string, body?: unknown, method: 'POST' | 'PATCH' = 'POST') => apiClient.request(path, { method, body: body ?? {} });
-const useMe = () => useData<Me>('auth/me').data?.user;
+const useMe = () => useSession().data?.user;
 const is = (role: string | undefined, ...roles: string[]) => !!role && roles.includes(role);
 const kobo = (v: string) => Math.round(Number(v) * 100);
 
@@ -95,7 +97,28 @@ function Form({ fields, label, onSubmit }: { fields: [name: string, label: strin
     {fields.map(([name, text, type]) => <label key={name}>{text} {Array.isArray(type) ? <select name={name}>{type.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select> : <input name={name} type={type ?? 'text'} step={type === 'number' ? '0.01' : undefined} required />}</label>)}<button type="submit">{label}</button></form>;
 }
 function Decide({ path, run }: { path: string; run: (w: () => Promise<unknown>) => void }) {
-  return <><button type="button" onClick={() => run(() => api(path, { approve: true }))}>Approve</button><button type="button" className="ui-danger" onClick={() => { const reason = window.prompt('Reason for rejecting'); if (reason) run(() => api(path, { approve: false, reason })); }} >Reject</button></>;
+  const confirm = useConfirm();
+  const decide = async (approve: boolean) => {
+    const reason = approve ? '' : await confirm({
+      title: 'Reject this item?',
+      message: 'The person who submitted it will see your reason. This decision is recorded in the audit log.',
+      tone: 'reject',
+      confirmLabel: 'Reject',
+      input: { label: 'Reason for rejecting', required: true, multiline: true, placeholder: 'Explain what needs to change' },
+    });
+    if (reason === null) return;
+    if (approve) {
+      const ok = await confirm({
+        title: 'Approve this item?',
+        message: 'This moves the item to the next approval stage. When it is final, it updates the live dues or account records.',
+        tone: 'approve',
+        confirmLabel: 'Approve',
+      });
+      if (ok === null) return;
+    }
+    run(() => api(path, { approve, reason: reason || undefined }));
+  };
+  return <><button type="button" onClick={() => void decide(true)}>Approve</button><button type="button" className="ui-danger" onClick={() => void decide(false)}>Reject</button></>;
 }
 const canDecide = (me: Me['user'] | undefined, status: string, departmentId: number | null, proposer: number) => !!me && me.id !== proposer && (
   status === 'PENDING_OFFICER' ? is(me.role, 'TREASURER', 'FIN_SECRETARY') && (!me.department_id || me.department_id === departmentId)
@@ -112,6 +135,19 @@ type FilterOption = string | [string, string];
 function Filter({ value, set, label, options }: { value: string; set: (v: string) => void; label: string; options: FilterOption[] }) {
   const [open, setOpen] = useState(false);
   return <><button type="button" className="filter" aria-expanded={open} onClick={() => setOpen(!open)}><div><img src="/assets/icons/filter.svg" alt="" /></div><span>Filter</span></button>{open && <select aria-label={label} value={value} onChange={(e) => set(e.target.value)}><option value="">All</option>{options.map((o) => { const [v, text] = typeof o === 'string' ? [o, o] : o; return <option key={v} value={v}>{text}</option>; })}</select>}</>;
+}
+function DepartmentMulti({ value, set, options }: { value: string; set: (v: string) => void; options: FilterOption[] }) {
+  const selected = value ? value.split(',').filter(Boolean) : [];
+  const choices = options.map((option) => typeof option === 'string' ? [option, option] as [string, string] : option);
+  const toggle = (id: string) => set((selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id]).join(','));
+  const summary = selected.length === 0 ? 'All departments' : selected.length === 1 ? choices.find(([id]) => id === selected[0])?.[1] ?? '1 department' : `${selected.length} departments`;
+  return <details className={`${reportStyles.field} ${reportStyles.multi}`}>
+    <summary><span>Department</span><strong>{summary}</strong></summary>
+    <div className={reportStyles.multiMenu} role="group" aria-label="Department">
+      <label className={reportStyles.multiAll}><input type="checkbox" checked={selected.length === 0} onChange={() => set('')} /><span>All departments</span></label>
+      {choices.map(([id, name]) => <label key={id}><input type="checkbox" checked={selected.includes(id)} onChange={() => toggle(id)} /><span>{name}</span></label>)}
+    </div>
+  </details>;
 }
 const DASH_ICONS: Record<string, ReactNode> = {
   students: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20v-1.3a5.5 5.5 0 0 1 5.5-5.5 5.5 5.5 0 0 1 5.5 5.5V20"/><path d="M16.2 5.1a3 3 0 0 1 0 5.8M17.3 13.6a5.2 5.2 0 0 1 3.2 4.8V20"/></svg>,
@@ -228,10 +264,31 @@ function Dashboard() {
 function Students() {
   const [q, setQ] = useState(''); const [level, setLevel] = useState('');
   const me = useMe();
+  const confirm = useConfirm();
   const canSeeGraduated = is(me?.role, 'SUPER_ADMIN', 'FACULTY_ADVISOR', 'FACULTY_PRESIDENT');
   const graduated = level === 'GRADUATED';
   const path = graduated ? `reports/graduates?q=${encodeURIComponent(q)}` : `reports/students?q=${encodeURIComponent(q)}&level=${level}`;
   const d = useData<{ rows: Row[] }>(path); const { run, note } = useAction(d.reload);
+  const setActive = async (r: Row) => {
+    const deactivate = !!r.active;
+    const ok = await confirm({
+      title: `${deactivate ? 'Deactivate' : 'Reactivate'} this student?`,
+      message: deactivate ? <>This signs <strong>{r.full_name}</strong> out and blocks future access. Their payment history stays intact.</> : <>This restores access for <strong>{r.full_name}</strong>.</>,
+      tone: deactivate ? 'danger' : 'approve',
+      confirmLabel: deactivate ? 'Deactivate' : 'Reactivate',
+    });
+    if (ok !== null) run(() => api(`students/${r.id}`, { matric: r.matric || null, active: !r.active }, 'PATCH'));
+  };
+  const correctMatric = async (r: Row) => {
+    const value = await confirm({
+      title: 'Correct matric number?',
+      message: <>The student’s matric number is used on receipts and verification records. Leave the field empty to clear it.</>,
+      tone: 'edit',
+      confirmLabel: 'Save matric number',
+      input: { label: 'Matric number', initial: r.matric ?? '', placeholder: 'e.g. IFS/23/0030' },
+    });
+    if (value !== null) run(() => api(`students/${r.id}`, { matric: value.trim() || null, active: !!r.active }, 'PATCH'));
+  };
   const levelOptions: FilterOption[] = ['100', '200', '300', '400', 'EXT'];
   if (canSeeGraduated) levelOptions.push(['GRADUATED', 'Graduated / past 400']);
   const baseColumns = graduated
@@ -239,8 +296,8 @@ function Students() {
     : cols(['Name', 'full_name'], ['Matric Number', 'matric'], ['Department', 'department'], ['Level', 'level'], ['Unpaid dues', 'unpaid_dues']);
   const statusColumn: [string, (r: Row) => ReactNode][] = graduated ? [['Status', (r: Row) => <Status value={r.active ? 'ACTIVE' : 'INACTIVE'} />]] : [];
   const actionColumn: [string, (r: Row) => ReactNode] = ['', (r: Row) => me?.role === 'SUPER_ADMIN' && (graduated
-    ? <button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => { if (window.confirm(`${r.active ? 'Deactivate' : 'Reactivate'} ${r.full_name}?`)) void run(() => api(`students/${r.id}`, { matric: r.matric || null, active: !r.active }, 'PATCH')); }}>{r.active ? 'Deactivate' : 'Reactivate'}</button>
-    : <><button type="button" onClick={() => { const v = window.prompt('Correct matric number (leave empty to clear)', r.matric ?? ''); if (v !== null) void run(() => api(`students/${r.id}`, { matric: v.trim() || null, active: !!r.active }, 'PATCH')); }}>Correct matric</button><button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => { if (window.confirm(`${r.active ? 'Deactivate' : 'Reactivate'} ${r.full_name}?`)) void run(() => api(`students/${r.id}`, { matric: r.matric || null, active: !r.active }, 'PATCH')); }}>{r.active ? 'Deactivate' : 'Reactivate'}</button></>)];
+    ? <button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => void setActive(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button>
+    : <><button type="button" onClick={() => void correctMatric(r)}>Correct matric</button><button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => void setActive(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button></>)];
   const columns: [string, (r: Row) => ReactNode][] = [...baseColumns, ...statusColumn, actionColumn];
   return <section className="students-main"><Header title="Students" text={d.error || (graduated ? 'Past-400 records. These students are not part of the normal student list.' : canSeeGraduated ? 'Registered students. Graduated records are kept separately.' : 'Registered students.')} /><div className="students-container"><div className="student-container-actions"><Search value={q} set={setQ} label="Search students" /><Filter value={level} set={setLevel} label="Level" options={levelOptions} /></div><Exports path={path} />{note}<Table error={d.error} rows={d.data?.rows} empty={graduated ? 'No graduated students match.' : undefined} columns={columns} /></div></section>;
 }
@@ -249,7 +306,27 @@ function Transactions() {
   const [f, setF] = useState({ session: '', department: '', due: '', from: '2000-01-01', to: '2999-12-31' }); const departments = useData<{ departments: Row[] }>('departments');
   const path = `reports/transactions?q=${encodeURIComponent(q)}&${new URLSearchParams(f)}`;
   const d = useData<{ rows: Row[] }>(path); const { run, note } = useAction(d.reload);
-  return <section className="transaction-main"><Header title="Transactions" text={d.error || 'All payments in your scope.'} /><div className="transaction-section"><div className="student-container-actions"><div className="search-container"><input className="search" type="text" placeholder="Search" aria-label="Search transactions" value={q} onChange={(e) => setQ(e.target.value)} /></div><Filter value={status} set={setStatus} label="Status" options={['PENDING', 'SUCCESSFUL', 'FAILED', 'DUPLICATE']} /></div><p className="ui-filters"><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /><select aria-label="Department" value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })}><option value="">All departments</option>{departments.data?.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select><input aria-label="Due name" placeholder="Due" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} />{(['from', 'to'] as const).map((k) => <label key={k}>{k === 'from' ? 'From' : 'To'} <input type="date" onChange={(e) => setF({ ...f, [k]: e.target.value || (k === 'from' ? '2000-01-01' : '2999-12-31') })} /></label>)}</p><Exports path={path} /><p className="ui-toolbar-meta">Showing <strong>{d.data?.rows.length ?? 0}</strong> payments</p>{note}<div className="transaction-container"><Table error={d.error} rows={d.data?.rows.filter((r) => !status || r.status === status)} columns={[...TRANSACTIONS, ['', (r) => r.status === 'PENDING' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void run(() => api(`payments/${r.reference}/check`))}>Check pending</button>], ['Refund', (r) => r.status === 'DUPLICATE' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => { const letter = window.prompt(`Refund ${naira(r.due_naira * 100)} (the due only) from the account that received it. Then enter the student's letter reference or date.`); if (letter) void run(() => api(`payments/${r.reference}/refunded`, { letter })); }}>Mark refunded</button>]]} /></div></div></section>;
+  const confirm = useConfirm();
+  const check = async (r: Row) => {
+    const ok = await confirm({
+      title: 'Check this payment?',
+      message: <>Ask Paystack for the final status of <strong>{r.reference}</strong>. A successful check creates the receipt automatically.</>,
+      tone: 'edit',
+      confirmLabel: 'Check payment',
+    });
+    if (ok !== null) run(() => api(`payments/${r.reference}/check`));
+  };
+  const refund = async (r: Row) => {
+    const letter = await confirm({
+      title: 'Mark this payment refunded?',
+      message: <>This records that <strong>{naira(r.due_naira * 100)}</strong> was returned from the account that received the second payment. It does not move money.</>,
+      tone: 'danger',
+      confirmLabel: 'Mark refunded',
+      input: { label: 'Student’s letter reference or date', required: true, placeholder: 'e.g. Refund letter dated 12 Dec 2026' },
+    });
+    if (letter !== null) run(() => api(`payments/${r.reference}/refunded`, { letter }));
+  };
+  return <section className="transaction-main"><Header title="Transactions" text={d.error || 'All payments in your scope.'} /><div className="transaction-section"><div className="student-container-actions"><div className="search-container"><input className="search" type="text" placeholder="Search" aria-label="Search transactions" value={q} onChange={(e) => setQ(e.target.value)} /></div><Filter value={status} set={setStatus} label="Status" options={['PENDING', 'SUCCESSFUL', 'FAILED', 'DUPLICATE']} /></div><p className="ui-filters"><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /><select aria-label="Department" value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })}><option value="">All departments</option>{departments.data?.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select><input aria-label="Due name" placeholder="Due" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} />{(['from', 'to'] as const).map((k) => <label key={k}>{k === 'from' ? 'From' : 'To'} <input type="date" onChange={(e) => setF({ ...f, [k]: e.target.value || (k === 'from' ? '2000-01-01' : '2999-12-31') })} /></label>)}</p><Exports path={path} /><p className="ui-toolbar-meta">Showing <strong>{d.data?.rows.length ?? 0}</strong> payments</p>{note}<div className="transaction-container"><Table error={d.error} rows={d.data?.rows.filter((r) => !status || r.status === status)} columns={[...TRANSACTIONS, ['', (r) => r.status === 'PENDING' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void check(r)}>Check pending</button>], ['Refund', (r) => r.status === 'DUPLICATE' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void refund(r)}>Mark refunded</button>]]} /></div></div></section>;
 }
 function BankPayments() {
   const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState('PENDING');
@@ -282,7 +359,8 @@ function Report() {
   const collected = sum('collected');
   const online = sum('online');
   const offline = sum('offline');
-  const departmentLabel = f.department ? departments.data?.departments.find((d) => String(d.id) === f.department)?.name ?? 'Selected department' : 'All departments';
+  const selectedDepartments = f.department ? f.department.split(',').filter(Boolean) : [];
+  const departmentLabel = selectedDepartments.length ? selectedDepartments.map((id) => departments.data?.departments.find((d) => String(d.id) === id)?.name ?? 'Unknown department').join(', ') : 'All departments';
   const sessionLabel = f.session || 'All sessions';
   const levelLabel = f.level ? `Level ${f.level}` : 'All levels';
   const dueLabel = f.due || 'All dues';
@@ -298,7 +376,7 @@ function Report() {
       <section className={reportStyles.filters} aria-label="Report filters">
         <div className={reportStyles.filterGrid}>
           {select('level', 'Level', ['100', '200', '300', '400', 'EXT'].map((l) => [l, l]))}
-          {select('department', 'Department', departments.data?.departments.map((d) => [String(d.id), d.name] as [string, string]) ?? [])}
+          <DepartmentMulti value={f.department} set={(department) => setF({ ...f, department })} options={departments.data?.departments.map((d) => [String(d.id), d.name] as [string, string]) ?? []} />
           {select('due', 'Due', [...new Set(dues.data?.dues.map((d) => d.name as string))].map((n) => [n, n]))}
         </div>
         <button type="button" className={reportStyles.reset} onClick={() => setF({ session: '', level: '', department: '', due: '' })}>Reset filters</button>
@@ -385,8 +463,16 @@ function StudentRegister({ rows, error }: { rows?: Row[]; error?: string }) {
 
 function DueForm({ sessions, accounts, run }: { sessions: Row[]; accounts: Row[]; run: (w: () => Promise<unknown>) => void }) {
   const departments = useData<{ departments: Row[] }>('departments');
-  return <form className="ui-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const account = accounts.find((a) => a.id === Number(f.get('accountId')));
-    run(() => api('dues', { name: f.get('name'), amountKobo: kobo(String(f.get('amount'))), sessionId: Number(f.get('sessionId')), accountId: account?.id, departmentId: account?.department_id ?? null, departmentIds: f.getAll('departments').map(Number), levels: f.getAll('levels'), deadline: f.get('deadline') || undefined })); }}>
+  const confirm = useConfirm();
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const account = accounts.find((a) => a.id === Number(f.get('accountId')));
+    const body = { name: f.get('name'), amountKobo: kobo(String(f.get('amount'))), sessionId: Number(f.get('sessionId')), accountId: account?.id, departmentId: account?.department_id ?? null, departmentIds: f.getAll('departments').map(Number), levels: f.getAll('levels'), deadline: f.get('deadline') || undefined };
+    const ok = await confirm({ title: 'Add this due?', message: <>Add <strong>{String(body.name)}</strong> for {sessions.find((s) => s.id === body.sessionId)?.label ?? 'the selected session'}. It will go through the normal approval steps before students can pay it.</>, tone: 'edit', confirmLabel: 'Add due' });
+    if (ok !== null) run(() => api('dues', body));
+  };
+  return <form className="ui-form" onSubmit={submit}>
     <label>Name <input name="name" required /></label><label>Amount (₦) <input name="amount" type="number" step="0.01" required /></label>
     <label>Session <select name="sessionId">{sessions.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label><label>Account <select name="accountId">{accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
     <label>Deadline (optional) <input name="deadline" type="date" /></label>
@@ -396,36 +482,75 @@ function DueForm({ sessions, accounts, run }: { sessions: Row[]; accounts: Row[]
 }
 function DueDetails({ due, accounts, run }: { due: Row; accounts: Row[]; run: (w: () => Promise<unknown>) => void }) {
   const [open, setOpen] = useState(false);
+  const confirm = useConfirm();
   const usable = accounts.filter((a) => a.status === 'ACTIVE' && (!a.department_id || a.department_id === due.department_id));
-  return <><button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Edit details</button>{open && <form className="ui-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget);
+  return <><button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Edit details</button>{open && <form className="ui-form" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget);
     const change: Row = {}; const name = String(f.get('name')); const deadline = String(f.get('deadline')) || null; const accountId = Number(f.get('accountId'));
     if (name !== due.name) change.name = name; if (deadline !== due.deadline) change.deadline = deadline; if (accountId !== due.account_id) change.accountId = accountId;
-    if (Object.keys(change).length) run(async () => { await api(`dues/${due.id}/edits`, change); setOpen(false); }); }}>
+    if (!Object.keys(change).length) return;
+    const ok = await confirm({
+      title: 'Send these changes for approval?',
+      message: <>The changes to <strong>{due.name}</strong> will not go live until the approval steps are complete.</>,
+      tone: 'edit',
+      confirmLabel: 'Send for approval',
+    });
+    if (ok !== null) run(async () => { await api(`dues/${due.id}/edits`, change); setOpen(false); }); }}>
     <label>Name <input name="name" defaultValue={due.name} required /></label><label>Deadline <input name="deadline" type="date" defaultValue={due.deadline ?? ''} /></label>
     <label>Account <select name="accountId" defaultValue={due.account_id}>{usable.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label><button type="submit">Send for approval</button></form>}</>;
 }
 function TwoFactor({ run }: { run: (w: () => Promise<unknown>) => void }) {
-  const me = useData<{ user: { two_factor: boolean } }>('auth/me'); const [key, setKey] = useState('');
+  const me = useSession(); const [key, setKey] = useState('');
   return <><button type="button" className="two-fa-set-up" disabled={!me.data || me.data.user.two_factor} onClick={() => run(async () => setKey((await apiClient.request<{ key: string }>('auth/two-factor/setup', { method: 'POST', body: {} })).key))}>{me.data?.user.two_factor ? 'Two factor authentication is on' : 'Set up two factor authentication'}</button>
     {key && !me.data?.user.two_factor && <><p>In your authenticator app, add this key: <code>{key}</code></p><Form label="Confirm" fields={[['code', '6 digit code']]} onSubmit={(v) => run(async () => { await api('auth/two-factor/confirm', v); await me.reload(); })} /></>}</>;
 }
 function DueActions({ due, me, proposer, accounts, run }: { due: Row; me: Me['user'] | undefined; proposer: boolean; accounts: Row[]; run: (w: () => Promise<unknown>) => void }) {
+  const confirm = useConfirm();
   const editable = (proposer || me?.role === 'SUPER_ADMIN') && is(due.status, 'ACTIVE', 'INACTIVE');
   const decidable = canDecide(me, due.status, due.department_id, due.proposed_by);
   if (!editable && !decidable) return null;
+  const changeAmount = async () => {
+    const value = await confirm({
+      title: 'Change this due amount?',
+      message: <>The new amount for <strong>{due.name}</strong> is sent for approval before it affects students.</>,
+      tone: 'edit',
+      confirmLabel: 'Send change',
+      input: { label: 'New amount in naira', initial: String(Number(due.amount_kobo) / 100), required: true, type: 'number' },
+    });
+    if (value !== null) run(() => api(`dues/${due.id}/edits`, { amountKobo: kobo(value) }));
+  };
+  const changeMaintenance = async () => {
+    const value = await confirm({
+      title: 'Set the maintenance fee?',
+      message: <>This maintenance fee applies to <strong>{due.name}</strong>. The faculty president must approve it before it goes live.</>,
+      tone: 'edit',
+      confirmLabel: 'Send fee',
+      input: { label: 'Maintenance fee in naira', initial: String(Number(due.maintenance_override_kobo ?? 0) / 100), required: true, type: 'number' },
+    });
+    if (value !== null) run(() => api(`dues/${due.id}/edits`, { maintenanceKobo: kobo(value) }));
+  };
+  const toggleActive = async () => {
+    const deactivate = due.status === 'ACTIVE';
+    const ok = await confirm({
+      title: `${deactivate ? 'Deactivate' : 'Reactivate'} this due?`,
+      message: deactivate ? <>Students will no longer be able to pay <strong>{due.name}</strong>.</> : <>Students in scope can pay <strong>{due.name}</strong> again.</>,
+      tone: deactivate ? 'danger' : 'approve',
+      confirmLabel: deactivate ? 'Deactivate' : 'Reactivate',
+    });
+    if (ok !== null) run(() => api(`dues/${due.id}/edits`, { active: !deactivate }));
+  };
   return <details className="due-manage"><summary aria-label={`Manage ${due.name}`}>Manage</summary><div className="due-actions">
     {decidable && <Decide path={`dues/${due.id}/decision`} run={run} />}
     {editable && <>
-      <button type="button" onClick={() => { const v = window.prompt('New amount in naira'); if (v) void run(() => api(`dues/${due.id}/edits`, { amountKobo: kobo(v) })); }}>Change amount</button>
+      <button type="button" onClick={() => void changeAmount()}>Change amount</button>
       <DueDetails due={due} accounts={accounts} run={run} />
-      {me?.role === 'SUPER_ADMIN' && <button type="button" onClick={() => { const v = window.prompt('Maintenance fee for this due, in naira'); if (v) void run(() => api(`dues/${due.id}/edits`, { maintenanceKobo: kobo(v) })); }}>Set maintenance fee</button>}
-      <button type="button" onClick={() => void run(() => api(`dues/${due.id}/edits`, { active: due.status !== 'ACTIVE' }))}>{due.status === 'ACTIVE' ? 'Deactivate' : 'Reactivate'}</button>
+      {me?.role === 'SUPER_ADMIN' && <button type="button" onClick={() => void changeMaintenance()}>Set maintenance fee</button>}
+      <button type="button" onClick={() => void toggleActive()}>{due.status === 'ACTIVE' ? 'Deactivate' : 'Reactivate'}</button>
     </>}
   </div></details>;
 }
 
 function DuesAndSessions() {
-  const me = useMe(); const sessions = useSessions(); const [adding, setAdding] = useState(false); const [showAll, setShowAll] = useState(false);
+  const me = useMe(); const sessions = useSessions(); const [adding, setAdding] = useState(false); const [showAll, setShowAll] = useState(false); const confirm = useConfirm();
   const dues = useData<{ dues: Row[]; pendingEdits: Row[] }>('dues');
   const proposer = is(me?.role, 'TREASURER', 'FIN_SECRETARY');
   const canViewAccounts = !!me && me.role !== 'DEPT_ADVISOR';
@@ -439,7 +564,7 @@ function DuesAndSessions() {
   return <section className="dues-and-session-main"><Header title="Dues and Session" text="Configure what students owe, and which academic session is active." />{note}<div className="dues-and-session-container">
     <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Academic Sessions</h2><p>Only one session is &quot;current&quot; at a time</p></div><div className="dues-and-session-card-info">{sessions.error && <p role="status" className="ui-note">{sessions.error}</p>}<div className="session-list">{sessions.data?.sessions.map((r) => <div className="academic-sessions-date" key={r.id}>
       <div className="academic-sessions-date-left"><div><img src={`/assets/icons/date-${r.is_current ? 'active' : 'inactive'}-icon.svg`} alt="" /></div><div className="session-copy"><p>{r.label}</p><span className="session-note">{r.is_current ? 'Current session' : r.promoted_at ? `Promoted ${fmtDate(r.promoted_at)}` : 'Not started yet'}</span></div></div>
-      {r.is_current ? <span className="current">Current</span> : !r.promoted_at && is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <button type="button" className="make-current" onClick={() => { if (window.confirm(`Make ${r.label} current? Students move up a level and this cannot be undone.`)) void run(() => api(`academic-sessions/${r.id}/current`, { confirm: true })); }}>Make Current</button>}
+      {r.is_current ? <span className="current">Current</span> : !r.promoted_at && is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <button type="button" className="make-current" onClick={() => void (async () => { const ok = await confirm({ title: `Make ${r.label} current?`, message: 'Students move up a level and this cannot be undone. Only do this when the new session has officially started.', tone: 'danger', confirmLabel: 'Make current' }); if (ok !== null) run(() => api(`academic-sessions/${r.id}/current`, { confirm: true })); })()}>Make Current</button>}
     </div>)}</div>
       {is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <Form label="Add session" fields={[['label', 'Session (2026/2027)']]} onSubmit={(v) => run(() => api('academic-sessions', v))} />}</div></div>
     <div className="dues-and-session-card"><div className="dues-and-session-card-header-top"><div className="dues-and-session-card-header"><h2>Dues</h2><p>{showAll || !current ? 'Every session\'s dues, including drafts and approvals' : `Only dues for the current session (${current.label}) are visible`}</p></div><div className="dues-head-actions">{!!otherSessions && <button type="button" className="dues-filter" aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Show current only' : `Show older dues (${otherSessions})`}</button>}{(proposer || me?.role === 'SUPER_ADMIN') && <button type="button" onClick={() => setAdding(!adding)}>Add Dues</button>}</div></div><div className="dues-and-session-card-info">
@@ -449,8 +574,8 @@ function DuesAndSessions() {
       </div>) : <p className="ui-note" role="status">No dues {current && !showAll ? `for ${current.label}` : 'yet'}. Add one to get started.</p>}
       {!!dues.data?.pendingEdits.length && <div className="pending-changes"><h3>Pending changes</h3><Table error={dues.error} rows={dues.data.pendingEdits} columns={[...cols(['Due ID', 'due_id']), ['Change', (r) => <span className="cell-wrap">{changeText(r.changes)}</span>], ...cols(['Status', 'status']), ['', (r) => canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`due-edits/${r.id}/decision`} run={run} />]]} /></div>}
       {adding && <DueForm sessions={sessions.data?.sessions ?? []} accounts={active} run={run} />}</div></div>
-    {canViewAccounts && <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Payout Accounts</h2><p>Where each due is paid</p></div><div className="dues-and-session-card-info"><Table error={accounts.error} rows={accounts.data?.accounts} columns={[['Label', (r) => <span className="payout-label"><span className="payout-icon" aria-hidden>{DASH_ICONS.payment}</span>{r.label}</span>], ...cols(['Name', 'account_name'], ['Number', 'account_number'], ['Status', 'status'], ['Retiring', 'retire_status'], ['Reason', 'reason']), ['', (r) => <>{canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`payout-accounts/${r.id}/decision`} run={run} />}{canDecide(me, r.retire_status, r.department_id, r.retire_by) && <Decide path={`payout-accounts/${r.id}/retire/decision`} run={run} />}{proposer && r.status === 'ACTIVE' && !r.retire_status && <button type="button" onClick={() => void run(() => api(`payout-accounts/${r.id}/retire`))}>Retire</button>}</>]]} />
-      {proposer && <Form label="Add account" fields={[['label', 'Label'], ['bankCode', 'Bank', banks.data?.banks.map((b) => [b.code, b.name] as [string, string]) ?? []], ['accountNumber', 'Account number']]} onSubmit={(v) => run(async () => { const found = await apiClient.request<{ account_name: string }>(`banks/resolve?bankCode=${v.bankCode}&accountNumber=${v.accountNumber}`); if (!window.confirm(`Account name: ${found.account_name}. Is this correct?`)) throw new Error('Cancelled.'); await api('payout-accounts', v); })} />}</div></div>}</div></section>;
+    {canViewAccounts && <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Payout Accounts</h2><p>Where each due is paid</p></div><div className="dues-and-session-card-info"><Table error={accounts.error} rows={accounts.data?.accounts} columns={[['Label', (r) => <span className="payout-label"><span className="payout-icon" aria-hidden>{DASH_ICONS.payment}</span>{r.label}</span>], ...cols(['Name', 'account_name'], ['Number', 'account_number'], ['Status', 'status'], ['Retiring', 'retire_status'], ['Reason', 'reason']), ['', (r) => <>{canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`payout-accounts/${r.id}/decision`} run={run} />}{canDecide(me, r.retire_status, r.department_id, r.retire_by) && <Decide path={`payout-accounts/${r.id}/retire/decision`} run={run} />}{proposer && r.status === 'ACTIVE' && !r.retire_status && <button type="button" onClick={() => void (async () => { const ok = await confirm({ title: 'Retire this payout account?', message: <>New payments will stop using <strong>{r.label}</strong>. This goes through the normal approval steps.</>, tone: 'danger', confirmLabel: 'Propose retirement' }); if (ok !== null) run(() => api(`payout-accounts/${r.id}/retire`)); })()}>Retire</button>}</>]]} />
+      {proposer && <Form label="Add account" fields={[['label', 'Label'], ['bankCode', 'Bank', banks.data?.banks.map((b) => [b.code, b.name] as [string, string]) ?? []], ['accountNumber', 'Account number']]} onSubmit={(v) => void (async () => { const found = await apiClient.request<{ account_name: string }>(`banks/resolve?bankCode=${v.bankCode}&accountNumber=${v.accountNumber}`); const ok = await confirm({ title: 'Is this the right bank account?', message: <>The bank returned <strong>{found.account_name}</strong> for {v.accountNumber}. Money paid to this due will settle into this account.</>, tone: 'edit', confirmLabel: 'Add account' }); if (ok !== null) run(() => api('payout-accounts', v)); })()} />}</div></div>}</div></section>;
 }
 function Reconciliation() {
   const [path, setPath] = useState('');
@@ -491,8 +616,22 @@ function Administrators() {
   const canEditRow = (r: Row) => canEdit && r.id !== me?.id && !(me?.role === 'FACULTY_PRESIDENT' && r.role === 'SUPER_ADMIN');
   const roleOptions: [string, string][] = me?.role === 'SUPER_ADMIN' ? ROLES : ROLES.filter(([role]) => role !== 'SUPER_ADMIN');
   const depts: [string, string][] = [['', 'Whole faculty'], ...(departments.data?.departments.map((x) => [String(x.id), x.name] as [string, string]) ?? [])];
+  const confirm = useConfirm();
   const departmentName = (id: unknown) => departments.data?.departments.find((x) => x.id === id)?.name ?? `Department #${id}`;
-  return <section><div className="page-header"><h1>Administrators</h1><div className="admin-page-title"><p>{d.error || (canEdit ? 'Who has elevated access to this system' : 'Read-only list of administrators and their scopes')}</p>{canEdit && <button type="button" onClick={() => setAdding(!adding)}>Add Admin</button>}</div></div>{note}<Table error={d.error} rows={d.data?.admins} columns={[...cols(['Name', 'full_name'], ['Email', 'email']), ['Role', (r) => canEditRow(r) ? <RoleScope key={`${r.role}-${r.department_id}`} admin={r} departments={depts.slice(1)} roles={roleOptions} save={(role, departmentId) => void run(() => api(`admins/${r.id}`, { role, departmentId, active: !!r.active }, 'PATCH'))} /> : <span className="cell-strong">{roleLabel(r.role)}{r.department_id ? ` · ${departmentName(r.department_id)}` : ''}</span>], ['2FA', (r) => <span className="admin-2fa"><Status value={r.two_factor ? 'ACTIVE' : 'INACTIVE'} />{canEditRow(r) && <button type="button" onClick={() => void run(() => api(`admins/${r.id}/reset-two-factor`))}>{r.two_factor ? 'Reset' : 'Clear'}</button>}</span>], ['', (r) => r.id === me?.id ? <span className="cell-muted">You</span> : canEditRow(r) ? <button type="button" onClick={() => void run(() => api(`admins/${r.id}`, { role: r.role, departmentId: r.department_id, active: !r.active }, 'PATCH'))}>{r.active ? 'Deactivate' : 'Reactivate'}</button> : <span className="cell-muted">{canEdit && r.role === 'SUPER_ADMIN' ? 'Protected' : 'Read only'}</span>]]} />
+  const saveScope = async (r: Row, role: string, departmentId: number | null) => {
+    const ok = await confirm({ title: 'Update this administrator’s access?', message: <>Change <strong>{r.full_name}</strong> to <strong>{roleLabel(role)}</strong>{departmentId ? ` for ${departmentName(departmentId)}` : ''}. Their current sessions will be signed out.</>, tone: 'edit', confirmLabel: 'Save access' });
+    if (ok !== null) run(() => api(`admins/${r.id}`, { role, departmentId, active: !!r.active }, 'PATCH'));
+  };
+  const toggleAdmin = async (r: Row) => {
+    const deactivate = !!r.active;
+    const ok = await confirm({ title: `${deactivate ? 'Deactivate' : 'Reactivate'} this administrator?`, message: deactivate ? <>This immediately signs <strong>{r.full_name}</strong> out and blocks admin access.</> : <>This restores admin access for <strong>{r.full_name}</strong>.</>, tone: deactivate ? 'danger' : 'approve', confirmLabel: deactivate ? 'Deactivate' : 'Reactivate' });
+    if (ok !== null) run(() => api(`admins/${r.id}`, { role: r.role, departmentId: r.department_id, active: !deactivate }, 'PATCH'));
+  };
+  const resetTwoFactor = async (r: Row) => {
+    const ok = await confirm({ title: 'Reset two-factor authentication?', message: <>The next sign-in for <strong>{r.full_name}</strong> will not ask for an authenticator code until they set it up again.</>, tone: 'danger', confirmLabel: 'Reset 2FA' });
+    if (ok !== null) run(() => api(`admins/${r.id}/reset-two-factor`));
+  };
+  return <section><div className="page-header"><h1>Administrators</h1><div className="admin-page-title"><p>{d.error || (canEdit ? 'Who has elevated access to this system' : 'Read-only list of administrators and their scopes')}</p>{canEdit && <button type="button" onClick={() => setAdding(!adding)}>Add Admin</button>}</div></div>{note}<Table error={d.error} rows={d.data?.admins} columns={[...cols(['Name', 'full_name'], ['Email', 'email']), ['Role', (r) => canEditRow(r) ? <RoleScope key={`${r.role}-${r.department_id}`} admin={r} departments={depts.slice(1)} roles={roleOptions} save={(role, departmentId) => void saveScope(r, role, departmentId)} /> : <span className="cell-strong">{roleLabel(r.role)}{r.department_id ? ` · ${departmentName(r.department_id)}` : ''}</span>], ['2FA', (r) => <span className="admin-2fa"><Status value={r.two_factor ? 'ACTIVE' : 'INACTIVE'} />{canEditRow(r) && <button type="button" onClick={() => void resetTwoFactor(r)}>{r.two_factor ? 'Reset' : 'Clear'}</button>}</span>], ['', (r) => r.id === me?.id ? <span className="cell-muted">You</span> : canEditRow(r) ? <button type="button" onClick={() => void toggleAdmin(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button> : <span className="cell-muted">{canEdit && r.role === 'SUPER_ADMIN' ? 'Protected' : 'Read only'}</span>]]} />
     {adding && canEdit && <Form label="Save admin" fields={[['fullName', 'Full name'], ['email', 'Email', 'email'], ['role', 'Role', roleOptions], ['departmentId', 'Scope', depts], ['temporaryPassword', 'Temporary password (12+ characters)', 'password']]} onSubmit={(v) => run(() => api('admins', { ...v, departmentId: v.departmentId ? Number(v.departmentId) : null }))} />}</section>;
 }
 const changeText = (raw: string) => {
@@ -511,11 +650,20 @@ const REQUEST_SECTIONS = [
   { title: 'Maintenance fee requests', hint: 'Proposed changes to the fee added to every payment.', roles: ['FACULTY_PRESIDENT'], types: ['MAINTENANCE_FEE'] },
 ] as const;
 function Settings() {
-  const me = useMe(); const editor = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT');
+  const me = useMe(); const editor = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT'); const confirm = useConfirm();
   const requests = useData<{ requests: Row[] }>('requests'); const departments = useData<{ departments: Row[] }>(editor ? 'departments/all' : null);
   const contacts = useData<{ settings: Row[] }>('settings'); const { run, note } = useAction(() => Promise.all([requests.reload(), departments.reload(), contacts.reload()]));
   const fee = contacts.data?.settings.find((s) => s.key === 'maintenance_fee_kobo');
   const sections = REQUEST_SECTIONS.filter((s) => is(me?.role, ...s.roles));
+  const renameDepartment = async (r: Row) => {
+    const name = await confirm({ title: 'Rename this department?', message: 'The new name appears on student records, dues and reports.', tone: 'edit', confirmLabel: 'Save name', input: { label: 'Department name', initial: r.name, required: true } });
+    if (name !== null) run(() => api(`departments/${r.id}`, { name, active: !!r.active }, 'PATCH'));
+  };
+  const toggleDepartment = async (r: Row) => {
+    const deactivate = !!r.active;
+    const ok = await confirm({ title: `${deactivate ? 'Deactivate' : 'Reactivate'} this department?`, message: deactivate ? <>Students and dues linked to <strong>{r.name}</strong> will keep their records, but the department will not be selectable for new records.</> : <>New students and dues can use <strong>{r.name}</strong> again.</>, tone: deactivate ? 'danger' : 'approve', confirmLabel: deactivate ? 'Deactivate' : 'Reactivate' });
+    if (ok !== null) run(() => api(`departments/${r.id}`, { name: r.name, active: !deactivate }, 'PATCH'));
+  };
   return <section className="settings-main"><Header title="Settings" text="Your account security and system configuration" />{note}
     <div className="settings-grid">
       <section className="settings-card">
@@ -526,7 +674,7 @@ function Settings() {
       <section className="settings-card">
         <div className="settings-card-head"><h2>Maintenance fee</h2><p>Added to every Paystack payment. A change needs faculty president approval.</p></div>
         {fee && <p className="settings-current">Current fee <strong>{naira(Number(fee.value))}</strong></p>}
-        {me?.role === 'SUPER_ADMIN' ? <Form label="Propose change" fields={[['amount', 'Amount (₦)', 'number']]} onSubmit={(v) => run(() => api('requests', { type: 'MAINTENANCE_FEE', amountKobo: kobo(v.amount) }))} /> : <p className="settings-muted">Only a super admin can propose a change.</p>}
+        {me?.role === 'SUPER_ADMIN' ? <Form label="Propose change" fields={[['amount', 'Amount (₦)', 'number']]} onSubmit={(v) => void (async () => { const ok = await confirm({ title: 'Propose this maintenance fee?', message: <>This fee is added to every Paystack payment after the faculty president approves <strong>{naira(kobo(v.amount))}</strong>.</>, tone: 'edit', confirmLabel: 'Send proposal' }); if (ok !== null) run(() => api('requests', { type: 'MAINTENANCE_FEE', amountKobo: kobo(v.amount) })); })()} /> : <p className="settings-muted">Only a super admin can propose a change.</p>}
       </section>
     </div>
     {sections.map((s) => <section className="settings-card" key={s.title}>
@@ -545,7 +693,7 @@ function Settings() {
       </section>
       <section className="settings-card">
         <div className="settings-card-head"><h2>Departments</h2><p>Used by student records, dues and reports.</p></div>
-        <Table error={departments.error} rows={departments.data?.departments} columns={[...cols(['Name', 'name']), ['Status', (r) => (r.active ? 'Active' : 'Inactive')], ['', (r) => <><button type="button" onClick={() => { const name = window.prompt('Department name', r.name); if (name) void run(() => api(`departments/${r.id}`, { name, active: !!r.active }, 'PATCH')); }}>Rename</button><button type="button" onClick={() => void run(() => api(`departments/${r.id}`, { name: r.name, active: !r.active }, 'PATCH'))}>{r.active ? 'Deactivate' : 'Reactivate'}</button></>]]} />
+        <Table error={departments.error} rows={departments.data?.departments} columns={[...cols(['Name', 'name']), ['Status', (r) => (r.active ? 'Active' : 'Inactive')], ['', (r) => <><button type="button" onClick={() => void renameDepartment(r)}>Rename</button><button type="button" onClick={() => void toggleDepartment(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button></>]]} />
         <Form label="Add department" fields={[['name', 'Name']]} onSubmit={(v) => run(() => api('departments', v))} />
       </section>
     </>}
@@ -586,11 +734,11 @@ function Resource({ name }: { name: string }) {
 }
 export function AdminPage() {
   const name = useLocation().pathname.split('/').pop() ?? 'dashboard';
-  const auth = useData<Me>('auth/me');
+  const auth = useSession();
   const me = auth.data?.user;
   if (auth.error) return <section className={styles.page}><div className={styles.pageHeader}><h1>Access unavailable</h1><p>{auth.error}</p></div></section>;
   if (!me) return <section className={styles.page}><div className={styles.pageHeader}><h1>Checking access</h1><p>Please wait while your administrator permissions load.</p></div></section>;
   if (PAGE_ROLES[name] && !PAGE_ROLES[name].includes(me.role)) return <section className={styles.page}><div className={styles.pageHeader}><h1>Not available</h1><p>Your role does not have access to this page.</p></div></section>;
   const pages: Record<string, ReactNode> = { dashboard: <Dashboard />, report: <Report />, students: <Students />, transactions: <Transactions />, 'bank-payments': <BankPayments />, 'dues-and-sessions': <DuesAndSessions />, reconciliation: <Reconciliation />, administrators: <Administrators />, settings: <Settings />, 'audit-logs': <Resource name="audit-logs" />, security: <Resource name="security" />, 'verify-receipt': <AdminVerifyReceiptPage /> };
-  return <>{pages[name] ?? <p>Page not found.</p>}</>;
+  return <ConfirmProvider>{pages[name] ?? <p>Page not found.</p>}</ConfirmProvider>;
 }

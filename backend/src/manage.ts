@@ -180,7 +180,7 @@ manage.get('/reports/students', requireRole(...STAFF), async (c) => {
     (SELECT COUNT(*) FROM obligations o JOIN dues y ON y.id=o.due_id WHERE o.user_id=u.id AND (?5='' OR y.name=?5) AND (?6='' OR y.session_id=(SELECT id FROM academic_sessions WHERE label=?6)) AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')) unpaid_dues
     FROM users u LEFT JOIN departments d ON d.id=u.department_id WHERE u.role='STUDENT' AND (?1 IS NULL OR u.department_id=?1) AND (?2='' OR u.level=?2)
     AND NOT (u.level='400' AND u.level_session_id IS NOT NULL AND u.level_session_id<>(SELECT id FROM academic_sessions WHERE is_current=1))
-    AND (u.full_name LIKE ?3 OR COALESCE(u.matric,'') LIKE ?3) AND (?4='' OR u.department_id=?4) AND ((?5='' AND ?6='') OR EXISTS(SELECT 1 FROM obligations o JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id WHERE o.user_id=u.id AND (?5='' OR x.name=?5) AND (?6='' OR s.label=?6))) ORDER BY u.full_name LIMIT 5000`)
+    AND (u.full_name LIKE ?3 OR COALESCE(u.matric,'') LIKE ?3) AND (?4='' OR instr(','||?4||',', ','||u.department_id||',')>0) AND ((?5='' AND ?6='') OR EXISTS(SELECT 1 FROM obligations o JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id WHERE o.user_id=u.id AND (?5='' OR x.name=?5) AND (?6='' OR s.label=?6))) ORDER BY u.full_name LIMIT 5000`)
     .bind(c.get('user').department_id, c.req.query('level') ?? '', `%${c.req.query('q') ?? ''}%`, c.req.query('department') ?? '', c.req.query('due') ?? '', c.req.query('session') ?? '').all();
   return send(c, 'students', results);
 });
@@ -198,7 +198,7 @@ manage.get('/reports/transactions', requireRole(...DETAIL), async (c) => {
   const { results } = await c.env.DB.prepare(`SELECT p.reference,u.full_name,u.matric,x.name due,s.label session,p.method,p.status,p.due_kobo/100.0 due_naira,p.maintenance_kobo/100.0 maintenance_naira,p.fee_kobo/100.0 fee_naira,p.created_at
     FROM payments p JOIN obligations o ON o.id=p.obligation_id JOIN users u ON u.id=o.user_id JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id
     WHERE (?1 IS NULL OR u.department_id=?1) AND (?2='' OR s.label=?2) AND date(p.created_at) BETWEEN ?3 AND ?4
-    AND (p.reference LIKE ?5 OR u.full_name LIKE ?5 OR COALESCE(u.matric,'') LIKE ?5) AND (?6='' OR u.department_id=?6) AND x.name LIKE ?7 ORDER BY p.id DESC LIMIT 5000`)
+    AND (p.reference LIKE ?5 OR u.full_name LIKE ?5 OR COALESCE(u.matric,'') LIKE ?5) AND (?6='' OR instr(','||?6||',', ','||u.department_id||',')>0) AND x.name LIKE ?7 ORDER BY p.id DESC LIMIT 5000`)
     .bind(c.get('user').department_id, c.req.query('session') ?? '', c.req.query('from') ?? '2000-01-01', c.req.query('to') ?? '2999-12-31', `%${c.req.query('q') ?? ''}%`, c.req.query('department') ?? '', `%${c.req.query('due') ?? ''}%`).all();
   return send(c, 'transactions', results);
 });
@@ -210,7 +210,7 @@ manage.get('/reports/summary', staff, async (c) => {
     COALESCE(SUM(CASE WHEN p.id IS NULL THEN x.amount_kobo ELSE 0 END),0)/100.0 outstanding
     FROM obligations o JOIN users u ON u.id=o.user_id JOIN departments d ON d.id=u.department_id JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id
     LEFT JOIN payments p ON p.obligation_id=o.id AND p.status='SUCCESSFUL'
-    WHERE (?1 IS NULL OR u.department_id=?1) AND (?2='' OR s.label=?2) AND (?3='' OR u.level=?3) AND (?4='' OR u.department_id=?4) AND (?5='' OR x.name=?5) GROUP BY d.id ORDER BY d.name`)
+    WHERE (?1 IS NULL OR u.department_id=?1) AND (?2='' OR s.label=?2) AND (?3='' OR u.level=?3) AND (?4='' OR instr(','||?4||',', ','||u.department_id||',')>0) AND (?5='' OR x.name=?5) GROUP BY d.id ORDER BY d.name`)
     .bind(c.get('user').department_id, c.req.query('session') ?? '', c.req.query('level') ?? '', c.req.query('department') ?? '', c.req.query('due') ?? '').all();
   return send(c, 'summary', results);
 });

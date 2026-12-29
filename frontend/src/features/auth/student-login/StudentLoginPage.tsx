@@ -3,12 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useApiForm } from '../useApiForm';
 import { FormAlert } from '../FormAlert';
 import { currentYear } from '../../../lib/currentYear';
+import { clearSession } from '../../../lib/useSession';
 import styles from './StudentLogin.module.css';
 
 export function StudentLoginPage() {
   const [visible, setVisible] = useState(false);
   const navigate = useNavigate();
-  const { message, tone, pending, retryIn, retryLabel, errorSeq, submit } = useApiForm('auth/students/login', () => navigate('/student/dashboard'));
+  const { message, tone, pending, retryIn, retryLabel, errorSeq, submit } = useApiForm('auth/students/login', () => { clearSession(); navigate('/student/dashboard'); });
   const [matricNo, setMatricNo] = useState('');
   const [password, setPassword] = useState('');
   const icon = visible ? '/assets/icons/password-hide.svg' : '/assets/icons/password-reveal.svg';

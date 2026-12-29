@@ -2,6 +2,10 @@
     display: none;
 }
 
+.watermark {
+    display: none;
+}
+
 @media print {
     @page {
         size: A4 portrait;
@@ -9,6 +13,7 @@
     }
 
     .document {
+        position: relative;
         display: block !important;
         width: 100%;
         color: #10261a;
@@ -20,6 +25,23 @@
         break-inside: avoid;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
+    }
+
+    .document > :not(.watermark) {
+        position: relative;
+        z-index: 1;
+    }
+
+    .watermark {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        z-index: 0;
+        display: block;
+        width: min(72%, 85mm);
+        opacity: 0.055;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
     }
 
     .letterhead {

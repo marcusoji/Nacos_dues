@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
 import { compressPhoto, toBase64 } from '../../../lib/compressPhoto';
 import { errorText, naira, useData, type Due } from '../../../lib/useData';
+import { useSession } from '../../../lib/useSession';
 import styles from './BankPayments.module.css';
 
 type Teller = { id: number; due: string; session: string; teller_number: string; status: string; reason: string | null; amount_kobo: number; paid_on: string; matric: string | null; bank: string; full_name: string };
@@ -12,7 +13,7 @@ const fmtDay = (value: string) => { const d = new Date(`${value}T00:00:00`); ret
 export function StudentBankPaymentsPage() {
   const dues = useData<{ dues: Due[] }>('students/me/dues');
   const tellers = useData<{ requests: Teller[] }>('teller-requests');
-  const me = useData<{ user: { full_name: string; matric: string | null } }>('auth/me'); const [dueId, setDueId] = useState('');
+  const me = useSession(); const [dueId, setDueId] = useState('');
   const [photo, setPhoto] = useState<Blob>(); const [preview, setPreview] = useState(''); const [message, setMessage] = useState(''); const [tone, setTone] = useState<'info' | 'success' | 'error'>('info'); const [busy, setBusy] = useState(false);
   const pick = async (file?: File) => {
     setPhoto(undefined); setPreview(''); setMessage(''); setTone('info');

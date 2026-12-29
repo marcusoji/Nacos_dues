@@ -1,4 +1,5 @@
 import { useData } from './useData';
+import { useSession } from './useSession';
 
 export function Contacts() {
   const { data } = useData<{ settings: { key: string; value: string }[] }>('settings');
@@ -7,6 +8,6 @@ export function Contacts() {
   return parts.length ? <> Contact: {parts.join(' · ')}</> : null;
 }
 export function AdminWho() {
-  const { data } = useData<{ user: { full_name: string; role: string } }>('auth/me');
+  const { data } = useSession();
   return <><p>{data?.user.full_name ?? 'Administrator'}</p><p>{data?.user.role.replaceAll('_', ' ').toLowerCase() ?? ''}</p></>;
 }

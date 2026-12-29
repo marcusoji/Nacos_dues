@@ -20,6 +20,7 @@ export function ReceiptDocument({ receipt, kind = 'receipt' }: { receipt: Printa
   const generated = new Date().toLocaleString('en-NG', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const verifyUrl = `${window.location.origin}/v/${encodeURIComponent(receipt.code)}`;
   return <article className={styles.document}>
+    <img className={styles.watermark} src="/assets/logos/NACOS-logo.svg" alt="" aria-hidden />
     <div className={styles.letterhead}>
       <div className={styles.brand}>
         <img src="/assets/logos/NACOS-logo.svg" alt="" />

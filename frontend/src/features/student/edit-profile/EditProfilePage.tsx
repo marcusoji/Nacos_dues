@@ -2,13 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
 import { errorText, useData } from '../../../lib/useData';
+import { useSession } from '../../../lib/useSession';
 import styles from './EditProfile.module.css';
 
-type User = { full_name: string; email: string; phone: string | null; matric: string | null; level: string; department_id: number };
 const locked = [['matric', 'Matric Number'], ['department', 'Department'], ['level', 'Level']] as const;
 
 export function EditProfilePage() {
-  const me = useData<{ user: User }>('auth/me');
+  const me = useSession();
   const departments = useData<{ departments: { id: number; name: string }[] }>('departments');
   const requests = useData<{ requests: { id: number; type: string; payload: string; status: string; reason: string | null }[] }>('requests');
   const [message, setMessage] = useState('');

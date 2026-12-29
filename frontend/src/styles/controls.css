@@ -109,9 +109,9 @@ div:has(> header) > main :is(main, section, div) { min-width: 0; }
     font-weight: 700;
     letter-spacing: .055em;
     text-transform: uppercase;
-    color: #52635a;
-    background: #f4f8f5;
-    border-bottom: 1px solid #dde7e0;
+    color: #fff;
+    background: #0c3a1b;
+    border-bottom: 1px solid #0c3a1b;
     white-space: nowrap;
 }
 .ui-table tbody td {

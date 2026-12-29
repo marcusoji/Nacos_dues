@@ -19,6 +19,8 @@ app.use(async (c, next) => {
   await next();
 });
 app.use(secureHeaders(), csrf({ origin: (origin, c) => origin === new URL(c.req.url).origin || origin === c.env.APP_URL }));
+// Authenticated responses can contain student and payment data; never let a browser or proxy reuse them.
+app.use(async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); c.header('X-Robots-Tag', 'noindex'); });
 app.use(bodyLimit({ maxSize: 100 * 1024, onError: (c) => c.json({ message: 'Request too large' }, 413) }));
 app.use(async (c, next) => { // JSON only for writes: blocks cross-site form posts
   if (!['GET', 'HEAD'].includes(c.req.method) && !c.req.path.endsWith('/logout') && !c.req.header('content-type')?.startsWith('application/json')) return c.json({ message: 'JSON required' }, 415);

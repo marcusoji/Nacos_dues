@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
 import { errorText, naira, useData, type Due } from '../../../lib/useData';
+import { useSession } from '../../../lib/useSession';
 import styles from './StudentDashboard.module.css';
 
 type Quote = { url: string; dueKobo: number; maintenanceKobo: number; feeKobo: number; totalKobo: number };
@@ -23,7 +24,7 @@ const DueRow = ({ due, action }: { due: Due; action: ReactNode }) => <div classN
 
 export function StudentDashboardPage() {
   const { data, error, reload } = useData<{ dues: Due[]; canExtend: boolean }>('students/me/dues');
-  const me = useData<{ user: { full_name: string; level: string; matric: string | null } }>('auth/me');
+  const me = useSession();
   const [message, setMessage] = useState(''); const [tone, setTone] = useState<'info' | 'success' | 'warning' | 'error'>('info'); const [quote, setQuote] = useState<Quote>(); const [matric, setMatric] = useState('');
   const reference = useSearchParams()[0].get('reference');
   const run = async (work: () => Promise<unknown>) => { setMessage(''); setTone('info'); try { await work(); } catch (e) { setMessage(errorText(e)); setTone('error'); } };

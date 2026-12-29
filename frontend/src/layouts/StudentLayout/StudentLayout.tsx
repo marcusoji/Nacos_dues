@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useData } from '../../lib/useData';
+import { useSession } from '../../lib/useSession';
 import styles from './StudentLayout.module.css';
 
 export function StudentLayout({ children }: { children: ReactNode }) {
   const pathname = useLocation().pathname;
-  const me = useData<{ user: { full_name: string; matric: string | null } }>('auth/me');
+  const me = useSession();
   const isDashboard = pathname === '/student/dashboard';
   const isBankPayments = pathname === '/student/bank-payments';
   const isEditProfile = pathname === '/student/edit-profile';
