@@ -7,6 +7,7 @@ import { ConfirmProvider, useConfirm } from '../../components/feedback/ConfirmDi
 import { PAGE_ROLES } from '../../lib/adminAccess';
 import { ReportDocument } from '../../components/print/ReportDocument';
 import { AdminVerifyReceiptPage } from './verify-receipt/AdminVerifyReceiptPage';
+import { StudentProfileDialog } from './StudentProfileDialog';
 import styles from './AdminPages.module.css';
 import reportStyles from './Report.module.css';
 
@@ -258,9 +259,9 @@ function Dashboard() {
   </div>;
 }
 function Students() {
-  const [q, setQ] = useState(''); const [level, setLevel] = useState(''); const [department, setDepartment] = useState(''); const [session, setSession] = useState(''); const [showFilters, setShowFilters] = useState(false);
+  const [q, setQ] = useState(''); const [level, setLevel] = useState(''); const [department, setDepartment] = useState(''); const [session, setSession] = useState(''); const [showFilters, setShowFilters] = useState(false); const [editingId, setEditingId] = useState<number | null>(null);
   const me = useMe();
-  const confirm = useConfirm();
+  const canEditStudent = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT');
   const departments = useData<{ departments: Row[] }>('departments');
   const sessions = useSessions();
   const canSeeGraduated = is(me?.role, 'SUPER_ADMIN', 'FACULTY_ADVISOR', 'FACULTY_PRESIDENT');
@@ -268,38 +269,9 @@ function Students() {
   const path = graduated
     ? `reports/graduates?q=${encodeURIComponent(q)}&department=${encodeURIComponent(department)}&session=${encodeURIComponent(session)}`
     : `reports/students?q=${encodeURIComponent(q)}&level=${level}&department=${encodeURIComponent(department)}&session=${encodeURIComponent(session)}`;
-  const d = useData<{ rows: Row[] }>(path); const { run, note } = useAction(d.reload);
+  const d = useData<{ rows: Row[] }>(path); const { note } = useAction(d.reload);
   const departmentLabel = department ? department.split(',').filter(Boolean).map((id) => departments.data?.departments.find((x) => String(x.id) === id)?.name ?? `Department ${id}`).join(', ') : 'All departments';
   const currentSession = sessions.data?.sessions.find((s) => s.is_current)?.label;
-  const setActive = async (r: Row) => {
-    const deactivate = !!r.active;
-    const ok = await confirm({
-      title: `${deactivate ? 'Deactivate' : 'Reactivate'} this student?`,
-      message: deactivate ? <>This signs <strong>{r.full_name}</strong> out and blocks future access. Their payment history stays intact.</> : <>This restores access for <strong>{r.full_name}</strong>.</>,
-      tone: deactivate ? 'danger' : 'approve',
-      confirmLabel: deactivate ? 'Deactivate' : 'Reactivate',
-    });
-    if (ok !== null) run(() => api(`students/${r.id}`, { matric: r.matric || null, active: !r.active }, 'PATCH'));
-  };
-  const correctMatric = async (r: Row) => {
-    const value = await confirm({
-      title: 'Correct matric number?',
-      message: <>The student’s matric number is used on receipts and verification records. Leave the field empty to clear it.</>,
-      tone: 'edit',
-      confirmLabel: 'Save matric number',
-      input: { label: 'Matric number', initial: r.matric ?? '', placeholder: 'e.g. IFS/23/0030' },
-    });
-    if (value !== null) run(() => api(`students/${r.id}`, { matric: value.trim() || null, active: !!r.active }, 'PATCH'));
-  };
-  const correctGraduate = async (r: Row) => {
-    const ok = await confirm({
-      title: 'Correct to 400++?',
-      message: <>Use this when <strong>{r.full_name}</strong> finished 400 level before this session and registered as 400 by mistake. Their unpaid current-session dues will be removed. Earlier dues and payment history stay. A payment or teller on a current-session due will stop the correction.</>,
-      tone: 'danger',
-      confirmLabel: 'Correct to 400++',
-    });
-    if (ok !== null) run(() => api(`students/${r.id}/correct-400-plus`));
-  };
   const levelOptions: FilterOption[] = ['100', '200', '300', '400', 'EXT'];
   if (canSeeGraduated) levelOptions.push(['GRADUATED', 'Graduated / past 400']);
   const levelChoices = levelOptions.map((option) => typeof option === 'string' ? [option, option] as [string, string] : option);
@@ -307,11 +279,12 @@ function Students() {
     ? cols(['Name', 'full_name'], ['Matric Number', 'matric'], ['Department', 'department'], ['Level', 'level'], ['Last session', 'last_session'], ['Unpaid dues', 'unpaid_dues'])
     : cols(['Name', 'full_name'], ['Matric Number', 'matric'], ['Department', 'department'], ['Level', 'level'], ['Unpaid dues', 'unpaid_dues']);
   const statusColumn: [string, (r: Row) => ReactNode][] = graduated ? [['Status', (r: Row) => <Status value={r.active ? 'ACTIVE' : 'INACTIVE'} />]] : [];
-  const actionColumn: [string, (r: Row) => ReactNode] = ['', (r: Row) => me?.role === 'SUPER_ADMIN' && (graduated
-    ? <button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => void setActive(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button>
-    : <>{r.level === '400' && <button type="button" onClick={() => void correctGraduate(r)}>Correct to 400++</button>}<button type="button" onClick={() => void correctMatric(r)}>Correct matric</button><button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => void setActive(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button></>)];
-  const columns: [string, (r: Row) => ReactNode][] = [...baseColumns, ...statusColumn, actionColumn];
-  return <section className="students-main"><Header title="Students" text={d.error || (graduated ? 'Past-400 records. These students are not part of the normal student list.' : canSeeGraduated ? 'Registered students. Graduated records are kept separately.' : 'Registered students.')} /><div className="students-print-meta"><span>Academic session</span><strong>{session || 'All sessions'}</strong>{!session && currentSession && <><span>Current</span><strong>{currentSession}</strong></>}<span>Department</span><strong>{departmentLabel}</strong></div><div className="students-container"><div className="student-container-actions"><Search value={q} set={setQ} label="Search students" /><button type="button" className="filter" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}><div><img src="/assets/icons/filter.svg" alt="" /></div><span>Filter</span></button></div>{showFilters && <div className={`${reportStyles.filters} student-filter-panel`}><div className={reportStyles.filterGrid}><label className={reportStyles.field}><span>Level</span><select value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{levelChoices.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label><DepartmentMulti value={department} set={setDepartment} options={departments.data?.departments.map((x) => [String(x.id), x.name] as [string, string]) ?? []} /><label className={reportStyles.field}><span>Academic session</span><select aria-label="Academic session" value={session} onChange={(e) => setSession(e.target.value)}><option value="">All sessions</option>{sessions.data?.sessions.map((x) => <option key={x.id} value={x.label}>{x.label}</option>)}</select></label></div></div>}<Exports path={path} />{note}<Table error={d.error} rows={d.data?.rows} empty={graduated ? 'No graduated students match.' : undefined} columns={columns} /></div></section>;
+  const actionColumn: [string, (r: Row) => ReactNode] | null = canEditStudent
+    ? ['', (r: Row) => <button type="button" className={styles.studentEdit} title="Edit student profile" aria-label={`Edit ${r.full_name}`} onClick={() => setEditingId(Number(r.id))}><img src="/assets/icons/profile-edit.svg" alt="" /></button>]
+    : null;
+  const columns: [string, (r: Row) => ReactNode][] = [...baseColumns, ...statusColumn, ...(actionColumn ? [actionColumn] : [])];
+  return <><section className="students-main"><Header title="Students" text={d.error || (graduated ? 'Past-400 records. These students are not part of the normal student list.' : canSeeGraduated ? 'Registered students. Graduated records are kept separately.' : 'Registered students.')} /><div className="students-print-meta"><span>Academic session</span><strong>{session || 'All sessions'}</strong>{!session && currentSession && <><span>Current</span><strong>{currentSession}</strong></>}<span>Department</span><strong>{departmentLabel}</strong></div><div className="students-container"><div className="student-container-actions"><Search value={q} set={setQ} label="Search students" /><button type="button" className="filter" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}><div><img src="/assets/icons/filter.svg" alt="" /></div><span>Filter</span></button></div>{showFilters && <div className={`${reportStyles.filters} student-filter-panel`}><div className={reportStyles.filterGrid}><label className={reportStyles.field}><span>Level</span><select value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{levelChoices.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label><DepartmentMulti value={department} set={setDepartment} options={departments.data?.departments.map((x) => [String(x.id), x.name] as [string, string]) ?? []} /><label className={reportStyles.field}><span>Academic session</span><select aria-label="Academic session" value={session} onChange={(e) => setSession(e.target.value)}><option value="">All sessions</option>{sessions.data?.sessions.map((x) => <option key={x.id} value={x.label}>{x.label}</option>)}</select></label></div></div>}<Exports path={path} />{note}<Table error={d.error} rows={d.data?.rows} empty={graduated ? 'No graduated students match.' : undefined} columns={columns} /></div></section>
+    {editingId !== null && <StudentProfileDialog studentId={editingId} departments={(departments.data?.departments ?? []) as { id: number; name: string }[]} onClose={() => setEditingId(null)} onSaved={d.reload} />}</>;
 }
 function Transactions() {
   const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState(''); const [showFilters, setShowFilters] = useState(false);

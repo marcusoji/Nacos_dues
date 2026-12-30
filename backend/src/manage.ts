@@ -5,7 +5,7 @@ import { requireRole, type App } from './auth';
 import { APPROVERS, FIRST_STAGE, nextStatus } from './approvals';
 import { paystack } from './paystack';
 import { hashPassword } from './security';
-import { CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SYNC } from './sql';
+import { CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from './sql';
 
 export const manage = new Hono<App>();
 const deny = (message: string, status: 403 | 404 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
@@ -24,6 +24,19 @@ async function send(c: Context<App>, name: string, rows: Record<string, unknown>
   const keys = Object.keys(rows[0] ?? {});
   return c.body('\uFEFF' + [keys, ...rows.map((r) => keys.map((k) => r[k]))].map((l) => l.map(cell).join(',')).join('\r\n'), 200,
     { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}.csv"` });
+}
+
+type DuesWithHistory = { name: string; has_payment: number; has_teller: number };
+async function plan400Plus(c: Context<App>, sid: number) {
+  const db = c.env.DB;
+  const current = await db.prepare('SELECT id FROM academic_sessions WHERE is_current=1').first<{ id: number }>();
+  if (!current) return deny('No current session is set', 409);
+  const previous = await db.prepare(PREVIOUS_SESSION).first<{ id: number }>();
+  if (!previous) return deny('A previous academic session is required for 400++', 409);
+  const { results } = await db.prepare(MISTAKEN_CURRENT_DUES).bind(sid).all<DuesWithHistory>();
+  const blocked = results.filter((r) => r.has_payment || r.has_teller);
+  if (blocked.length) return deny(`This student already has a payment or teller on a current-session due (${blocked.map((r) => r.name).join(', ')}). Resolve it before setting 400++.`, 409);
+  return { currentId: current.id, previousId: previous.id, removedDues: results.map((r) => r.name) };
 }
 
 // ---- Public settings and departments
@@ -166,12 +179,51 @@ manage.post('/reports/print-log', staff, async (c) => {
   return c.body(null, 204);
 });
 
-// ---- Correcting a student record (wrong or stolen matric number, wrong level)
-manage.patch('/students/:id', boss, async (c) => {
-  const b = z.object({ matric: z.string().trim().toUpperCase().min(5).nullable(), active: z.boolean() }).parse(await c.req.json());
+// ---- Full student profile editing for super admins and the faculty president.
+const profile = z.object({
+  fullName: z.string().trim().min(2), matric: z.string().trim().toUpperCase().min(5).nullable(),
+  email: z.string().trim().toLowerCase().email(), phone: z.string().trim().min(7),
+  departmentId: z.number().int().positive(), level: z.enum(['100', '200', '300', '400', '400++', 'EXT']), active: z.boolean(),
+});
+manage.get('/students/:id', editors, async (c) => {
   const sid = id.parse(c.req.param('id'));
-  await c.env.DB.batch([c.env.DB.prepare("UPDATE users SET matric=?, active=? WHERE id=? AND role='STUDENT'").bind(b.matric, +b.active, sid),
-    c.env.DB.prepare('DELETE FROM login_sessions WHERE user_id=?').bind(sid), log(c, 'STUDENT_CORRECTED', String(sid), b)]);
+  const student = await c.env.DB.prepare(`SELECT u.id,u.full_name,u.matric,u.email,u.phone,u.department_id,u.active,u.level_session_id,
+    CASE WHEN u.level='400' AND u.level_session_id IS NOT NULL AND u.level_session_id<>(SELECT id FROM academic_sessions WHERE is_current=1) THEN '400++' ELSE u.level END level,
+    s.label last_session
+    FROM users u LEFT JOIN academic_sessions s ON s.id=u.level_session_id WHERE u.id=? AND u.role='STUDENT'`).bind(sid).first();
+  if (!student) return deny('Student not found', 404);
+  return c.json({ student });
+});
+manage.patch('/students/:id', editors, async (c) => {
+  const sid = id.parse(c.req.param('id')), db = c.env.DB;
+  const b = profile.parse(await c.req.json());
+  const student = await db.prepare(`SELECT id,email,matric,level,level_session_id,department_id,active FROM users WHERE id=? AND role='STUDENT'`).bind(sid)
+    .first<{ id: number; email: string; matric: string | null; level: string; level_session_id: number | null; department_id: number | null; active: number }>();
+  if (!student) return deny('Student not found', 404);
+  if (!(await db.prepare('SELECT id FROM departments WHERE id=? AND active=1').bind(b.departmentId).first())) return deny('Unknown department');
+  if (b.matric && (await db.prepare('SELECT id FROM users WHERE matric=? AND id<>?').bind(b.matric, sid).first())) return deny('That matric number is already registered', 409);
+  if (await db.prepare('SELECT id FROM users WHERE lower(email)=? AND id<>?').bind(b.email, sid).first()) return deny('That email is already registered', 409);
+  const current = await db.prepare('SELECT id FROM academic_sessions WHERE is_current=1').first<{ id: number }>();
+  const previousLevel = student.level === '400' && student.level_session_id !== null && current && student.level_session_id !== current.id ? '400++' : student.level;
+  const levelChanged = b.level !== previousLevel;
+  const work: D1PreparedStatement[] = [db.prepare("UPDATE users SET full_name=?,matric=?,email=?,phone=?,department_id=?,active=? WHERE id=? AND role='STUDENT'")
+    .bind(b.fullName, b.matric, b.email, b.phone, b.departmentId, +b.active, sid)];
+  let removedDues: string[] = [];
+  if (levelChanged && b.level === '400++') {
+    const plan = await plan400Plus(c, sid);
+    work.push(db.prepare(SET_LEVEL_400_PLUS).bind(sid));
+    work.push(db.prepare(DELETE_MISTAKEN_CURRENT_DUES).bind(sid));
+    removedDues = plan.removedDues;
+  } else if (levelChanged) {
+    if (!current) return deny('No current session is set', 409);
+    work.push(db.prepare(SET_LEVEL_CURRENT).bind(b.level, sid));
+    work.push(db.prepare(SYNC));
+  } else if (student.department_id !== b.departmentId || (!student.active && b.active)) {
+    work.push(db.prepare(SYNC));
+  }
+  if (b.email !== student.email || !b.active) work.push(db.prepare('DELETE FROM login_sessions WHERE user_id=?').bind(sid));
+  work.push(log(c, 'STUDENT_PROFILE_EDITED', String(sid), { ...b, previousLevel, previousEmail: student.email, previousMatric: student.matric, removedDues }));
+  await db.batch(work);
   return c.body(null, 204);
 });
 
@@ -181,19 +233,13 @@ manage.post('/students/:id/correct-400-plus', boss, async (c) => {
   const student = await db.prepare(`SELECT level,level_session_id,(SELECT id FROM academic_sessions WHERE is_current=1) current_session FROM users WHERE id=? AND role='STUDENT'`).bind(sid)
     .first<{ level: string; level_session_id: number | null; current_session: number | null }>();
   if (!student) return deny('Student not found', 404);
-  const currentSession = student.current_session;
-  if (!currentSession) return deny('No current session is set', 409);
-  if (student.level !== '400' || (student.level_session_id !== null && student.level_session_id !== currentSession)) return deny('Only a 400 level student on the current session can be corrected to 400++.');
-  const previous = await db.prepare(PREVIOUS_SESSION).first<{ id: number }>();
-  if (!previous) return deny('A previous academic session is required before correcting a student to 400++.');
-  const { results } = await db.prepare(MISTAKEN_CURRENT_DUES).bind(sid).all<{ name: string; has_payment: number; has_teller: number }>();
-  const blocked = results.filter((r) => r.has_payment || r.has_teller);
-  if (blocked.length) return deny(`This student already has a payment or teller on a current-session due (${blocked.map((r) => r.name).join(', ')}). Resolve it before correcting to 400++.`, 409);
+  if (student.level !== '400' || (student.level_session_id !== null && student.level_session_id !== student.current_session)) return deny('Only a 400 level student on the current session can be corrected to 400++.');
+  const plan = await plan400Plus(c, sid);
   const corrected = await db.prepare(CORRECT_TO_400_PLUS).bind(sid).run();
   if (!corrected.meta.changes) return deny('This student could not be corrected. Refresh and try again.', 409);
   await db.batch([
     db.prepare(DELETE_MISTAKEN_CURRENT_DUES).bind(sid),
-    log(c, 'STUDENT_CORRECTED_400_PLUS', String(sid), { previousSessionId: previous.id, removedDues: results.map((r) => r.name) }),
+    log(c, 'STUDENT_CORRECTED_400_PLUS', String(sid), { previousSessionId: plan.previousId, removedDues: plan.removedDues }),
   ]);
   return c.body(null, 204);
 });

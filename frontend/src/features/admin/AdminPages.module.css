@@ -23,6 +23,10 @@
 .filters label { display:flex; flex-direction:column; gap:.4rem; font-size:.85rem; }
 .tableCard { background:white; border-radius:1rem; box-shadow:var(--shadow-card-admin); overflow:hidden; min-width:0; }
 .tableWrap { overflow:auto; background:white; }
+:global(.ui-table) .studentEdit { display:grid; place-items:center; width:2.2rem; height:2.2rem; min-height:2.2rem; margin:0; padding:0; border:1px solid var(--color-primary); border-radius:.6rem; background:var(--color-primary-subtle); cursor:pointer; }
+:global(.ui-table) .studentEdit img { width:1.05rem; height:1.05rem; opacity:.78; }
+:global(.ui-table) .studentEdit:hover { filter:brightness(.94); }
+@media print { .studentEdit { display:none !important; } }
 .printRow { display:none; }
 @media print { .printRow { display:table-row !important; } }
 @media (max-width:640px) {

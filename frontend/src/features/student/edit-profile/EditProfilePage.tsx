@@ -10,11 +10,13 @@ const locked = [['matric', 'Matric Number'], ['department', 'Department'], ['lev
 export function EditProfilePage() {
   const me = useSession();
   const departments = useData<{ departments: { id: number; name: string }[] }>('departments');
+  const dues = useData<{ dues: unknown[]; canExtend: boolean }>('students/me/dues');
   const requests = useData<{ requests: { id: number; type: string; payload: string; status: string; reason: string | null }[] }>('requests');
   const [message, setMessage] = useState('');
   const [tone, setTone] = useState<'info' | 'success' | 'error'>('info');
   const user = me.data?.user;
-  const current = { matric: user?.matric ?? '', level: user?.level ?? '', department: departments.data?.departments.find((d) => d.id === user?.department_id)?.name ?? '' };
+  const currentLevel = user?.level === '400' && dues.data?.canExtend ? '400++' : user?.level ?? '';
+  const current = { matric: user?.matric ?? '', level: currentLevel, department: departments.data?.departments.find((d) => d.id === user?.department_id)?.name ?? '' };
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const v = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
@@ -35,12 +37,13 @@ export function EditProfilePage() {
   const field = (name: string, label: string, value = '', type = 'text', required = false) => <div className="edit-profile-input" key={name}><label htmlFor={`edit-${name}`}>{label}</label><input id={`edit-${name}`} name={name} type={type} defaultValue={value} required={required} /></div>;
   return <main className={styles.page}><div className="mobile-profile-nav"><Link to="/student/dashboard"><div><img src="/assets/icons/dashboard-student-nav.svg" alt="" /></div><span>Dashboard</span></Link><Link to="/student/bank-payments"><div><img src="/assets/icons/bank-payments-student-nav.svg" alt="" /></div><span>Bank Payments</span></Link></div><h1>Edit Profile</h1>
     <p role="status" className={`ui-note ui-note-${me.error ? 'error' : tone}`}>{message || me.error || 'Matric number, department and level changes need admin approval.'}</p>
+    <p className="ui-note ui-note-info">400++ is for students who finished 400 level earlier. It does not add current-session dues. Choosing 400 or EXT from 400++ adds current-session dues after approval.</p>
     {user && departments.data && <form className="edit-profile-form" onSubmit={save}>
       <h2 className="edit-section-title">Personal details</h2><p className="edit-section-note">Your name, email and phone number update straight away. The fields below that are marked for approval are sent to an admin.</p>
       <div className="edit-profile-form-input-container">
       {field('fullName', 'Full Name', user.full_name, 'text', true)}{field('matric', 'Matric Number', current.matric)}
       <div className="edit-profile-input"><label htmlFor="edit-department">Department</label><select id="edit-department" name="department" defaultValue={current.department}>{departments.data.departments.map((d) => <option key={d.id}>{d.name}</option>)}</select></div>
-      <div className="edit-profile-input"><label htmlFor="edit-level">Level</label><select id="edit-level" name="level" defaultValue={current.level}>{['100', '200', '300', '400', 'EXT'].map((l) => <option key={l}>{l}</option>)}</select></div>
+      <div className="edit-profile-input"><label htmlFor="edit-level">Level</label><select id="edit-level" name="level" defaultValue={current.level}>{['100', '200', '300', '400', '400++', 'EXT'].map((l) => <option key={l}>{l}</option>)}</select></div>
       {field('email', 'Email', user.email, 'email', true)}{field('phone', 'Phone Number', user.phone ?? '', 'tel', true)}
       </div>
       <h2 className="edit-section-title">Account security</h2><p className="edit-section-note">Enter your current password to change your email, or to set a new password.</p>

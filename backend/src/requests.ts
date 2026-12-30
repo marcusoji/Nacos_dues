@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { requireRole, throttle, type App } from './auth';
 import { checkPassword } from './security';
-import { OLD_DUES, SYNC } from './sql';
+import { DELETE_MISTAKEN_CURRENT_DUES, MISTAKEN_CURRENT_DUES, OLD_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from './sql';
 
 export const requests = new Hono<App>();
 const deny = (message: string, status: 403 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
@@ -34,7 +34,7 @@ requests.post('/requests', requireRole('STUDENT', 'SUPER_ADMIN'), async (c) => {
   await throttle(c, 'REQUEST', String(u.id), 20);
   if ((b.type === 'MAINTENANCE_FEE') !== (u.role === 'SUPER_ADMIN')) deny('Not allowed', 403);
   if (b.type === 'OLD_DUE' && !(await db.prepare(`${OLD_DUES} AND d.id=?3`).bind(u.department_id, u.id, b.dueId).first())) deny('That due cannot be requested');
-  if (b.type === 'PROFILE' && b.field === 'level' && !['100', '200', '300', '400', 'EXT'].includes(b.value)) deny('Unknown level');
+  if (b.type === 'PROFILE' && b.field === 'level' && !['100', '200', '300', '400', '400++', 'EXT'].includes(b.value)) deny('Unknown level');
   const { type, ...payload } = b;
   const json = JSON.stringify(payload);
   if (await db.prepare("SELECT 1 FROM requests WHERE type=? AND requested_by=? AND payload=? AND status='PENDING'").bind(type, u.id, json).first()) deny('Already waiting for approval', 409);
@@ -59,6 +59,7 @@ requests.post('/requests/:id/decision', requireRole('TREASURER', 'FIN_SECRETARY'
   if (!b.approve && !b.reason) deny('Give a reason for rejecting');
   const p = JSON.parse(r.payload);
   const work: D1PreparedStatement[] = [];
+  let removedDues: string[] = [];
   if (b.approve && r.type === 'OLD_DUE') work.push(db.prepare('INSERT OR IGNORE INTO obligations(user_id,due_id,level,requested) SELECT id,?,level,1 FROM users WHERE id=?').bind(p.dueId, r.requested_by));
   if (b.approve && r.type === 'MAINTENANCE_FEE') work.push(db.prepare("UPDATE settings SET value=? WHERE key='maintenance_fee_kobo'").bind(String(p.amountKobo)));
   if (b.approve && r.type === 'PROFILE') {
@@ -66,12 +67,23 @@ requests.post('/requests/:id/decision', requireRole('TREASURER', 'FIN_SECRETARY'
       const d = await db.prepare('SELECT id FROM departments WHERE upper(name)=? AND active=1').bind(p.value).first<{ id: number }>();
       if (!d) deny('Unknown department');
       work.push(db.prepare('UPDATE users SET department_id=? WHERE id=?').bind(d!.id, r.requested_by));
-    } else if (p.field === 'level') work.push(db.prepare('UPDATE users SET level=?, level_session_id=(SELECT id FROM academic_sessions WHERE is_current=1) WHERE id=?').bind(p.value, r.requested_by));
+    } else if (p.field === 'level' && p.value === '400++') {
+      const current = await db.prepare('SELECT id FROM academic_sessions WHERE is_current=1').first<{ id: number }>();
+      if (!current) return deny('No current session is set', 409);
+      const previous = await db.prepare(PREVIOUS_SESSION).first<{ id: number }>();
+      if (!previous) return deny('A previous academic session is required for 400++', 409);
+      const { results } = await db.prepare(MISTAKEN_CURRENT_DUES).bind(r.requested_by).all<{ name: string; has_payment: number; has_teller: number }>();
+      const blocked = results.filter((x) => x.has_payment || x.has_teller);
+      if (blocked.length) deny(`This student already has a payment or teller on a current-session due (${blocked.map((x) => x.name).join(', ')}). Resolve it before approving 400++.`, 409);
+      work.push(db.prepare(SET_LEVEL_400_PLUS).bind(r.requested_by));
+      work.push(db.prepare(DELETE_MISTAKEN_CURRENT_DUES).bind(r.requested_by));
+      removedDues = results.map((x) => x.name);
+    } else if (p.field === 'level') work.push(db.prepare(SET_LEVEL_CURRENT).bind(p.value, r.requested_by));
     else work.push(db.prepare('UPDATE users SET matric=? WHERE id=?').bind(p.value, r.requested_by));
     work.push(db.prepare(SYNC));
   }
   await db.batch([...work,
     db.prepare('UPDATE requests SET status=?, decided_by=?, reason=? WHERE id=?').bind(b.approve ? 'APPROVED' : 'REJECTED', u.id, b.reason ?? null, rid),
-    db.prepare('INSERT INTO audit_logs(actor_id,action,target,detail) VALUES(?,?,?,?)').bind(u.id, 'REQUEST_DECISION', String(rid), JSON.stringify(b))]);
+    db.prepare('INSERT INTO audit_logs(actor_id,action,target,detail) VALUES(?,?,?,?)').bind(u.id, 'REQUEST_DECISION', String(rid), JSON.stringify({ ...b, removedDues }))]);
   return c.body(null, 204);
 });

@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fee, grossUp } from '../src/fees';
 import { nextStatus } from '../src/approvals';
 import { base32, codeAt, matchStep } from '../src/totp';
-import { APPROVE_TELLER, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SYNC } from '../src/sql';
+import { APPROVE_TELLER, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from '../src/sql';
 
 const rate = { bps: 150, flat: 10000, waiveBelow: 250000, cap: 200000 };
 assert.equal(grossUp(310000, rate), 324874);
@@ -139,3 +139,17 @@ assert.equal(stuck.has_payment, 0); assert.equal(stuck.has_teller, 1);
 assert.equal((db.prepare(DELETE_MISTAKEN_CURRENT_DUES).run(5) as any).changes, 0);
 assert.ok(db.prepare('SELECT 1 FROM obligations WHERE user_id=5 AND due_id=2').get());
 console.log('400++ CORRECTION SAFETY TEST PASSED');
+
+// A full profile edit can move any student to 400++ and back to the current session.
+db.exec("INSERT INTO users(id,role,full_name,email,level,department_id,password_hash,level_session_id) VALUES(6,'STUDENT','P','p@x.ng','100',1,'x',2)");
+db.exec(SYNC);
+assert.ok(db.prepare('SELECT 1 FROM obligations WHERE user_id=6 AND due_id=2').get());
+assert.equal((db.prepare(SET_LEVEL_400_PLUS).run(6) as any).changes, 1);
+assert.equal((db.prepare(DELETE_MISTAKEN_CURRENT_DUES).run(6) as any).changes, 1);
+assert.equal(level(6), '400');
+assert.equal((db.prepare('SELECT level_session_id FROM users WHERE id=6').get() as any).level_session_id, 1);
+assert.equal((db.prepare('SELECT COUNT(*) n FROM obligations WHERE user_id=6').get() as any).n, 0);
+assert.equal((db.prepare(SET_LEVEL_CURRENT).run('400', 6) as any).changes, 1);
+db.exec(SYNC);
+assert.ok(db.prepare('SELECT 1 FROM obligations WHERE user_id=6 AND due_id=2').get());
+console.log('PROFILE LEVEL CHANGE TEST PASSED');
