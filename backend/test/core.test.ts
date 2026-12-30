@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fee, grossUp } from '../src/fees';
 import { nextStatus } from '../src/approvals';
 import { base32, codeAt, matchStep } from '../src/totp';
-import { APPROVE_TELLER, GRADUATE_TO_EXT, MAKE_CURRENT, SYNC } from '../src/sql';
+import { APPROVE_TELLER, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SYNC } from '../src/sql';
 
 const rate = { bps: 150, flat: 10000, waiveBelow: 250000, cap: 200000 };
 assert.equal(grossUp(310000, rate), 324874);
@@ -114,3 +114,28 @@ assert.equal((db.prepare(GRADUATE_TO_EXT).run(3) as any).changes, 1);
 db.exec(SYNC);
 assert.ok(db.prepare('SELECT 1 FROM obligations WHERE user_id=3 AND due_id=2').get());
 console.log('400++ REGISTRATION TEST PASSED');
+
+// A mistaken current-session 400 can be corrected to 400++ and loses only the dues that registration created.
+db.exec("INSERT INTO users(id,role,full_name,email,level,department_id,password_hash,level_session_id) VALUES(4,'STUDENT','M','m@x.ng','400',1,'x',2)");
+db.exec(SYNC);
+assert.ok(db.prepare('SELECT 1 FROM obligations WHERE user_id=4 AND due_id=2').get());
+assert.equal((db.prepare(PREVIOUS_SESSION).get() as any).id, 1);
+assert.equal((db.prepare(MISTAKEN_CURRENT_DUES).all(4) as any[]).length, 1);
+assert.equal((db.prepare(CORRECT_TO_400_PLUS).run(4) as any).changes, 1);
+assert.equal((db.prepare(DELETE_MISTAKEN_CURRENT_DUES).run(4) as any).changes, 1);
+assert.equal(level(4), '400');
+assert.equal((db.prepare('SELECT level_session_id FROM users WHERE id=4').get() as any).level_session_id, 1);
+assert.equal((db.prepare('SELECT COUNT(*) n FROM obligations WHERE user_id=4').get() as any).n, 0);
+assert.equal((db.prepare(GRADUATE_TO_EXT).run(4) as any).changes, 1);
+console.log('400++ CORRECTION TEST PASSED');
+
+// A teller on a current-session due blocks the cleanup.
+db.exec("INSERT INTO users(id,role,full_name,email,level,department_id,password_hash,level_session_id) VALUES(5,'STUDENT','N','n@x.ng','400',1,'x',2)");
+db.exec(SYNC);
+const ob5 = (db.prepare('SELECT id FROM obligations WHERE user_id=5 AND due_id=2').get() as any).id;
+db.exec(`INSERT INTO teller_requests(id,obligation_id,bank,teller_number,paid_on,amount_kobo,photo_key) VALUES(2,${ob5},'B','T2','2026-10-01',300000,'k')`);
+const stuck = db.prepare(MISTAKEN_CURRENT_DUES).get(5) as any;
+assert.equal(stuck.has_payment, 0); assert.equal(stuck.has_teller, 1);
+assert.equal((db.prepare(DELETE_MISTAKEN_CURRENT_DUES).run(5) as any).changes, 0);
+assert.ok(db.prepare('SELECT 1 FROM obligations WHERE user_id=5 AND due_id=2').get());
+console.log('400++ CORRECTION SAFETY TEST PASSED');

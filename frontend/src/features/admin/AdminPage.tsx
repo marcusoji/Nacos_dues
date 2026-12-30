@@ -291,6 +291,15 @@ function Students() {
     });
     if (value !== null) run(() => api(`students/${r.id}`, { matric: value.trim() || null, active: !!r.active }, 'PATCH'));
   };
+  const correctGraduate = async (r: Row) => {
+    const ok = await confirm({
+      title: 'Correct to 400++?',
+      message: <>Use this when <strong>{r.full_name}</strong> finished 400 level before this session and registered as 400 by mistake. Their unpaid current-session dues will be removed. Earlier dues and payment history stay. A payment or teller on a current-session due will stop the correction.</>,
+      tone: 'danger',
+      confirmLabel: 'Correct to 400++',
+    });
+    if (ok !== null) run(() => api(`students/${r.id}/correct-400-plus`));
+  };
   const levelOptions: FilterOption[] = ['100', '200', '300', '400', 'EXT'];
   if (canSeeGraduated) levelOptions.push(['GRADUATED', 'Graduated / past 400']);
   const levelChoices = levelOptions.map((option) => typeof option === 'string' ? [option, option] as [string, string] : option);
@@ -300,7 +309,7 @@ function Students() {
   const statusColumn: [string, (r: Row) => ReactNode][] = graduated ? [['Status', (r: Row) => <Status value={r.active ? 'ACTIVE' : 'INACTIVE'} />]] : [];
   const actionColumn: [string, (r: Row) => ReactNode] = ['', (r: Row) => me?.role === 'SUPER_ADMIN' && (graduated
     ? <button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => void setActive(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button>
-    : <><button type="button" onClick={() => void correctMatric(r)}>Correct matric</button><button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => void setActive(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button></>)];
+    : <>{r.level === '400' && <button type="button" onClick={() => void correctGraduate(r)}>Correct to 400++</button>}<button type="button" onClick={() => void correctMatric(r)}>Correct matric</button><button type="button" className={r.active ? 'ui-danger' : ''} onClick={() => void setActive(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button></>)];
   const columns: [string, (r: Row) => ReactNode][] = [...baseColumns, ...statusColumn, actionColumn];
   return <section className="students-main"><Header title="Students" text={d.error || (graduated ? 'Past-400 records. These students are not part of the normal student list.' : canSeeGraduated ? 'Registered students. Graduated records are kept separately.' : 'Registered students.')} /><div className="students-print-meta"><span>Academic session</span><strong>{session || 'All sessions'}</strong>{!session && currentSession && <><span>Current</span><strong>{currentSession}</strong></>}<span>Department</span><strong>{departmentLabel}</strong></div><div className="students-container"><div className="student-container-actions"><Search value={q} set={setQ} label="Search students" /><button type="button" className="filter" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}><div><img src="/assets/icons/filter.svg" alt="" /></div><span>Filter</span></button></div>{showFilters && <div className={`${reportStyles.filters} student-filter-panel`}><div className={reportStyles.filterGrid}><label className={reportStyles.field}><span>Level</span><select value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{levelChoices.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label><DepartmentMulti value={department} set={setDepartment} options={departments.data?.departments.map((x) => [String(x.id), x.name] as [string, string]) ?? []} /><label className={reportStyles.field}><span>Academic session</span><select aria-label="Academic session" value={session} onChange={(e) => setSession(e.target.value)}><option value="">All sessions</option>{sessions.data?.sessions.map((x) => <option key={x.id} value={x.label}>{x.label}</option>)}</select></label></div></div>}<Exports path={path} />{note}<Table error={d.error} rows={d.data?.rows} empty={graduated ? 'No graduated students match.' : undefined} columns={columns} /></div></section>;
 }

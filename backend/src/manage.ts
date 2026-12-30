@@ -5,7 +5,7 @@ import { requireRole, type App } from './auth';
 import { APPROVERS, FIRST_STAGE, nextStatus } from './approvals';
 import { paystack } from './paystack';
 import { hashPassword } from './security';
-import { SYNC } from './sql';
+import { CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SYNC } from './sql';
 
 export const manage = new Hono<App>();
 const deny = (message: string, status: 403 | 404 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
@@ -172,6 +172,29 @@ manage.patch('/students/:id', boss, async (c) => {
   const sid = id.parse(c.req.param('id'));
   await c.env.DB.batch([c.env.DB.prepare("UPDATE users SET matric=?, active=? WHERE id=? AND role='STUDENT'").bind(b.matric, +b.active, sid),
     c.env.DB.prepare('DELETE FROM login_sessions WHERE user_id=?').bind(sid), log(c, 'STUDENT_CORRECTED', String(sid), b)]);
+  return c.body(null, 204);
+});
+
+// ---- A graduate registered as 400 by mistake. Move them to 400++ and drop the dues that created.
+manage.post('/students/:id/correct-400-plus', boss, async (c) => {
+  const sid = id.parse(c.req.param('id')), db = c.env.DB;
+  const student = await db.prepare(`SELECT level,level_session_id,(SELECT id FROM academic_sessions WHERE is_current=1) current_session FROM users WHERE id=? AND role='STUDENT'`).bind(sid)
+    .first<{ level: string; level_session_id: number | null; current_session: number | null }>();
+  if (!student) return deny('Student not found', 404);
+  const currentSession = student.current_session;
+  if (!currentSession) return deny('No current session is set', 409);
+  if (student.level !== '400' || (student.level_session_id !== null && student.level_session_id !== currentSession)) return deny('Only a 400 level student on the current session can be corrected to 400++.');
+  const previous = await db.prepare(PREVIOUS_SESSION).first<{ id: number }>();
+  if (!previous) return deny('A previous academic session is required before correcting a student to 400++.');
+  const { results } = await db.prepare(MISTAKEN_CURRENT_DUES).bind(sid).all<{ name: string; has_payment: number; has_teller: number }>();
+  const blocked = results.filter((r) => r.has_payment || r.has_teller);
+  if (blocked.length) return deny(`This student already has a payment or teller on a current-session due (${blocked.map((r) => r.name).join(', ')}). Resolve it before correcting to 400++.`, 409);
+  const corrected = await db.prepare(CORRECT_TO_400_PLUS).bind(sid).run();
+  if (!corrected.meta.changes) return deny('This student could not be corrected. Refresh and try again.', 409);
+  await db.batch([
+    db.prepare(DELETE_MISTAKEN_CURRENT_DUES).bind(sid),
+    log(c, 'STUDENT_CORRECTED_400_PLUS', String(sid), { previousSessionId: previous.id, removedDues: results.map((r) => r.name) }),
+  ]);
   return c.body(null, 204);
 });
 

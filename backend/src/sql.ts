@@ -9,6 +9,21 @@ AND (NOT EXISTS(SELECT 1 FROM due_levels l WHERE l.due_id=d.id) OR EXISTS(SELECT
 // A graduate who asks for a current-session due becomes an extension student. ?1 student.
 export const GRADUATE_TO_EXT = `UPDATE users SET level='EXT', level_session_id=(SELECT id FROM academic_sessions WHERE is_current=1)
   WHERE id=? AND level='400' AND level_session_id<>(SELECT id FROM academic_sessions WHERE is_current=1)`;
+// The latest session before the current one.
+export const PREVIOUS_SESSION = `SELECT id FROM academic_sessions WHERE is_current=0 AND label<(SELECT label FROM academic_sessions WHERE is_current=1) ORDER BY label DESC LIMIT 1`;
+// A mistaken 400 registration becomes 400++. ?1 student.
+export const CORRECT_TO_400_PLUS = `UPDATE users SET level='400', level_session_id=(SELECT id FROM academic_sessions WHERE is_current=0 AND label<(SELECT label FROM academic_sessions WHERE is_current=1) ORDER BY label DESC LIMIT 1)
+  WHERE id=? AND role='STUDENT' AND level='400' AND (level_session_id IS NULL OR level_session_id=(SELECT id FROM academic_sessions WHERE is_current=1))`;
+// Current-session dues created by that registration. ?1 student.
+export const MISTAKEN_CURRENT_DUES = `SELECT o.id,d.name,
+  EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id) has_payment,
+  EXISTS(SELECT 1 FROM teller_requests t WHERE t.obligation_id=o.id) has_teller
+  FROM obligations o JOIN dues d ON d.id=o.due_id
+  WHERE o.user_id=? AND d.session_id=(SELECT id FROM academic_sessions WHERE is_current=1) AND d.legacy=0`;
+// Remove those dues, but never touch one with payment or teller history. ?1 student.
+export const DELETE_MISTAKEN_CURRENT_DUES = `DELETE FROM obligations WHERE user_id=? AND due_id IN (SELECT id FROM dues WHERE session_id=(SELECT id FROM academic_sessions WHERE is_current=1) AND legacy=0)
+  AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=obligations.id)
+  AND NOT EXISTS(SELECT 1 FROM teller_requests t WHERE t.obligation_id=obligations.id)`;
 // Earlier-session dues a student can still ask to pay. ?1 department, ?2 student.
 export const OLD_DUES = `SELECT d.id,d.name,d.amount_kobo,s.label session FROM dues d JOIN academic_sessions s ON s.id=d.session_id
   WHERE d.status='ACTIVE' AND s.label<(SELECT label FROM academic_sessions WHERE is_current=1)
