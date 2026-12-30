@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { requireRole, userDepartments, type App, type User } from './auth';
 import { APPROVERS, FIRST_STAGE, nextStatus } from './approvals';
 import { paystack } from './paystack';
-import { CARRY_FORWARD_CANDIDATES, CARRY_FORWARD_DEPARTMENTS, CARRY_FORWARD_DUE, CARRY_FORWARD_LEVELS, MAKE_CURRENT, PREVIOUS_SESSION_ROW, SYNC } from './sql';
+import { AUTO_CARRY_DEPARTMENTS, AUTO_CARRY_DUES, AUTO_CARRY_LEVELS, CARRY_FORWARD_CANDIDATES, CARRY_FORWARD_DEPARTMENTS, CARRY_FORWARD_DUE, CARRY_FORWARD_LEVELS, MAKE_CURRENT, PREVIOUS_SESSION_ROW, SYNC } from './sql';
 
 export const admin = new Hono<App>();
 const deny = (message: string, status: 403 | 404 | 409 | 422 = 403): never => { throw new HTTPException(status, { message }); };
@@ -14,7 +14,18 @@ const id = z.coerce.number().int().positive();
 
 admin.post('/academic-sessions', requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT'), async (c) => {
   const { label } = z.object({ label: z.string().regex(/^\d{4}\/\d{4}$/) }).parse(await c.req.json());
-  return c.json(await c.env.DB.prepare('INSERT INTO academic_sessions(label) VALUES(?) RETURNING *').bind(label).first(), 201);
+  const db = c.env.DB, u = c.get('user');
+  const current = await db.prepare('SELECT id,label FROM academic_sessions WHERE is_current=1').first<{ id: number; label: string }>();
+  const created = await db.prepare('INSERT INTO academic_sessions(label) VALUES(?) RETURNING *').bind(label).first<{ id: number }>();
+  if (created && current && label > current.label) {
+    const done = await db.batch([
+      db.prepare(AUTO_CARRY_DUES).bind(created.id, u.id, current.id),
+      db.prepare(AUTO_CARRY_DEPARTMENTS).bind(created.id, current.id),
+      db.prepare(AUTO_CARRY_LEVELS).bind(created.id, current.id),
+    ]);
+    if ((done[0]?.meta.changes ?? 0) > 0) await log(db, u, 'DUES_AUTO_CARRIED_FORWARD', String(created.id), { from: current.label, to: label }).run();
+  }
+  return c.json(created, 201);
 });
 admin.post('/academic-sessions/:id/edits', requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT'), async (c) => {
   const sid = id.parse(c.req.param('id'));

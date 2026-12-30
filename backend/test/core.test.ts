@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fee, grossUp } from '../src/fees';
 import { nextStatus } from '../src/approvals';
 import { base32, codeAt, matchStep } from '../src/totp';
-import { APPROVE_TELLER, CARRY_FORWARD_CANDIDATES, CARRY_FORWARD_DEPARTMENTS, CARRY_FORWARD_DUE, CARRY_FORWARD_LEVELS, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAINTENANCE_FEE, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from '../src/sql';
+import { APPROVE_TELLER, AUTO_CARRY_DEPARTMENTS, AUTO_CARRY_DUES, AUTO_CARRY_LEVELS, CARRY_FORWARD_CANDIDATES, CARRY_FORWARD_DEPARTMENTS, CARRY_FORWARD_DUE, CARRY_FORWARD_LEVELS, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAINTENANCE_FEE, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from '../src/sql';
 
 const rate = { bps: 150, flat: 10000, waiveBelow: 250000, cap: 200000 };
 assert.equal(grossUp(310000, rate), 324874);
@@ -204,3 +204,15 @@ assert.deepEqual((db.prepare('SELECT level FROM due_levels WHERE due_id=? ORDER 
 assert.equal(carry(200), 0);
 assert.equal((db.prepare('SELECT COUNT(*) n FROM dues WHERE session_id=3 AND replaces_due_id=200').get() as any).n, 1);
 console.log('CARRY FORWARD TEST PASSED');
+
+// A future session receives every eligible due in one automatic step, still pending.
+db.exec("INSERT INTO academic_sessions(id,label) VALUES(4,'2028/2029')");
+assert.ok((db.prepare(AUTO_CARRY_DUES).run(4, 1, 2) as any).changes > 0);
+db.prepare(AUTO_CARRY_DEPARTMENTS).run(4, 2);
+db.prepare(AUTO_CARRY_LEVELS).run(4, 2);
+const autoDue = db.prepare('SELECT id,status FROM dues WHERE session_id=4 AND replaces_due_id=200').get() as any;
+assert.equal(autoDue.status, 'PENDING_OFFICER');
+assert.deepEqual((db.prepare('SELECT department_id FROM due_departments WHERE due_id=? ORDER BY department_id').all(autoDue.id) as any[]).map((r) => r.department_id), [1, 2]);
+assert.deepEqual((db.prepare('SELECT level FROM due_levels WHERE due_id=? ORDER BY level').all(autoDue.id) as any[]).map((r) => r.level), ['100', '200']);
+assert.equal((db.prepare(AUTO_CARRY_DUES).run(4, 1, 2) as any).changes, 0);
+console.log('AUTO CARRY FORWARD TEST PASSED');
