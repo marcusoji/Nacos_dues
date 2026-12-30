@@ -11,6 +11,31 @@ export const GRADUATE_TO_EXT = `UPDATE users SET level='EXT', level_session_id=(
   WHERE id=? AND level='400' AND level_session_id<>(SELECT id FROM academic_sessions WHERE is_current=1)`;
 // The latest session before the current one.
 export const PREVIOUS_SESSION = `SELECT id FROM academic_sessions WHERE is_current=0 AND label<(SELECT label FROM academic_sessions WHERE is_current=1) ORDER BY label DESC LIMIT 1`;
+export const PREVIOUS_SESSION_ROW = `SELECT id,label FROM academic_sessions WHERE is_current=0 AND label<(SELECT label FROM academic_sessions WHERE is_current=1) ORDER BY label DESC LIMIT 1`;
+// Active dues from the previous session that can be copied into the current session. ?1 source session, ?2 target session, ?3 user's departments ('' for faculty-wide).
+export const CARRY_FORWARD_CANDIDATES = `SELECT d.id,d.name,d.amount_kobo,d.maintenance_override_kobo,d.department_id,d.account_id,a.label account_label,
+  (SELECT group_concat(x.department_id) FROM due_departments x WHERE x.due_id=d.id) department_ids,
+  (SELECT group_concat(dp.name, ', ') FROM due_departments x JOIN departments dp ON dp.id=x.department_id WHERE x.due_id=d.id) department_names,
+  (SELECT group_concat(l.level, ', ') FROM due_levels l WHERE l.due_id=d.id) levels
+  FROM dues d JOIN payout_accounts a ON a.id=d.account_id
+  WHERE d.session_id=?1 AND d.status='ACTIVE' AND d.legacy=0 AND a.status='ACTIVE'
+  AND (?3='' OR EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND instr(','||?3||',', ','||x.department_id||',')>0)
+    OR (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) AND d.department_id IS NOT NULL AND instr(','||?3||',', ','||d.department_id||',')>0))
+  AND NOT EXISTS(SELECT 1 FROM dues n WHERE n.session_id=?2 AND n.replaces_due_id=d.id)
+  ORDER BY d.name`;
+// Copy one due as a pending proposal. ?1 target session, ?2 proposer, ?3 source due, ?4 source session, ?5 target session.
+export const CARRY_FORWARD_DUE = `INSERT INTO dues(name,amount_kobo,maintenance_override_kobo,deadline,session_id,account_id,department_id,status,replaces_due_id,proposed_by)
+  SELECT d.name,d.amount_kobo,d.maintenance_override_kobo,NULL,?,d.account_id,d.department_id,'PENDING_OFFICER',d.id,?
+  FROM dues d JOIN payout_accounts a ON a.id=d.account_id
+  WHERE d.id=? AND d.session_id=? AND d.status='ACTIVE' AND d.legacy=0 AND a.status='ACTIVE'
+  AND NOT EXISTS(SELECT 1 FROM dues n WHERE n.session_id=? AND n.replaces_due_id=d.id)`;
+// Copy the source due's department and level rules onto the copy. ?1 target session, ?2 source due, ?3 source session.
+export const CARRY_FORWARD_DEPARTMENTS = `INSERT OR IGNORE INTO due_departments(due_id,department_id)
+  SELECT n.id,x.department_id FROM dues n JOIN due_departments x ON x.due_id=n.replaces_due_id
+  WHERE n.session_id=? AND n.replaces_due_id=? AND n.replaces_due_id IN(SELECT id FROM dues WHERE session_id=?)`;
+export const CARRY_FORWARD_LEVELS = `INSERT OR IGNORE INTO due_levels(due_id,level)
+  SELECT n.id,x.level FROM dues n JOIN due_levels x ON x.due_id=n.replaces_due_id
+  WHERE n.session_id=? AND n.replaces_due_id=? AND n.replaces_due_id IN(SELECT id FROM dues WHERE session_id=?)`;
 // Any student profile can be moved to 400++. ?1 student.
 export const SET_LEVEL_400_PLUS = `UPDATE users SET level='400', level_session_id=(SELECT id FROM academic_sessions WHERE is_current=0 AND label<(SELECT label FROM academic_sessions WHERE is_current=1) ORDER BY label DESC LIMIT 1)
   WHERE id=? AND role='STUDENT'`;

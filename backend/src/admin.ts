@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { requireRole, userDepartments, type App, type User } from './auth';
 import { APPROVERS, FIRST_STAGE, nextStatus } from './approvals';
 import { paystack } from './paystack';
-import { MAKE_CURRENT, SYNC } from './sql';
+import { CARRY_FORWARD_CANDIDATES, CARRY_FORWARD_DEPARTMENTS, CARRY_FORWARD_DUE, CARRY_FORWARD_LEVELS, MAKE_CURRENT, PREVIOUS_SESSION_ROW, SYNC } from './sql';
 
 export const admin = new Hono<App>();
 const deny = (message: string, status: 403 | 404 | 409 | 422 = 403): never => { throw new HTTPException(status, { message }); };
@@ -101,6 +101,38 @@ admin.post('/dues', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN'), as
     ...b.levels.map((l) => db.prepare('INSERT INTO due_levels VALUES(?,?)').bind(due!.id, l)),
     log(db, u, 'DUE_PROPOSED', String(due!.id), { ...b, departmentIds: selected })]);
   return c.json(due, 201);
+});
+
+const carryForwardTarget = async (db: D1Database) => {
+  const target = await db.prepare('SELECT id,label FROM academic_sessions WHERE is_current=1').first<{ id: number; label: string }>();
+  const source = target ? await db.prepare(PREVIOUS_SESSION_ROW).first<{ id: number; label: string }>() : null;
+  return { target, source };
+};
+admin.get('/dues/carry-forward', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN'), async (c) => {
+  const db = c.env.DB, { target, source } = await carryForwardTarget(db);
+  if (!target || !source) return c.json({ from: source, to: target, dues: [] });
+  const { results } = await db.prepare(CARRY_FORWARD_CANDIDATES).bind(source.id, target.id, userDepartments(c.get('user')).join(',')).all();
+  return c.json({ from: source, to: target, dues: results });
+});
+// Copy selected dues from the previous session into the current one as pending proposals.
+admin.post('/dues/carry-forward', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN'), async (c) => {
+  const b = z.object({ dueIds: z.array(id).min(1).max(200) }).parse(await c.req.json());
+  const db = c.env.DB, u = c.get('user'), { target, source } = await carryForwardTarget(db);
+  if (!target) return deny('Make a session current first', 409);
+  if (!source) return deny('There is no previous session to carry dues from', 409);
+  const { results } = await db.prepare(CARRY_FORWARD_CANDIDATES).bind(source.id, target.id, userDepartments(u).join(',')).all<{ id: number }>();
+  const available = new Set(results.map((d) => d.id));
+  const selected = [...new Set(b.dueIds)];
+  if (selected.some((dueId) => !available.has(dueId))) deny('Some selected dues are no longer available to carry forward', 409);
+  const work = selected.flatMap((dueId) => [
+    db.prepare(CARRY_FORWARD_DUE).bind(target.id, u.id, dueId, source.id, target.id),
+    db.prepare(CARRY_FORWARD_DEPARTMENTS).bind(target.id, dueId, source.id),
+    db.prepare(CARRY_FORWARD_LEVELS).bind(target.id, dueId, source.id),
+  ]);
+  work.push(log(db, u, 'DUES_CARRIED_FORWARD', String(target.id), { from: source.label, to: target.label, dueIds: selected }));
+  const done = await db.batch(work);
+  const carried = selected.filter((_, i) => (done[i * 3]?.meta.changes ?? 0) > 0).length;
+  return c.json({ carried, status: FIRST_STAGE }, 201);
 });
 
 // Another officer, then the presidents (see approvals.ts).

@@ -569,9 +569,11 @@ function DuesAndSessions() {
   const dues = useData<{ dues: Row[]; pendingEdits: Row[] }>('dues');
   const sessionEdits = useData<{ edits: Row[] }>(is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') ? 'session-edits' : null);
   const proposer = is(me?.role, 'TREASURER', 'FIN_SECRETARY');
+  const canProposeDues = proposer || me?.role === 'SUPER_ADMIN';
   const canViewAccounts = !!me && me.role !== 'DEPT_ADVISOR';
   const accounts = useData<{ accounts: Row[] }>(canViewAccounts ? 'payout-accounts' : null); const banks = useData<{ banks: Row[] }>(proposer ? 'banks' : null);
-  const { run, note } = useAction(() => Promise.all([sessions.reload(), dues.reload(), accounts.reload(), sessionEdits.reload()]));
+  const carry = useData<{ from: Row | null; to: Row | null; dues: Row[] }>(canProposeDues ? 'dues/carry-forward' : null);
+  const { run, note } = useAction(() => Promise.all([sessions.reload(), dues.reload(), accounts.reload(), sessionEdits.reload(), carry.reload()]));
   const active = accounts.data?.accounts.filter((a) => a.status === 'ACTIVE') ?? [];
   const current = sessions.data?.sessions.find((s) => s.is_current);
   const allDues = dues.data?.dues ?? [];
@@ -596,19 +598,20 @@ function DuesAndSessions() {
       return <div className="academic-sessions-date" key={r.id}>
       <div className="academic-sessions-date-left"><div><img src={`/assets/icons/date-${r.is_current ? 'active' : 'inactive'}-icon.svg`} alt="" /></div><div className="session-copy"><p>{r.label}</p><span className="session-note">{r.is_current ? 'Current session' : r.promoted_at ? `Promoted ${fmtDate(r.promoted_at)}` : 'Not started yet'}</span></div></div>
       <div className="session-actions">
-        {r.is_current ? <span className="current">Current</span> : !r.promoted_at && is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <button type="button" className="make-current" onClick={() => void (async () => { const ok = await confirm({ title: `Make ${r.label} current?`, message: 'Students move up a level and this cannot be undone. Current-session dues and reports stay empty until you add dues for this session. Only do this when the new session has officially started.', tone: 'danger', confirmLabel: 'Make current' }); if (ok !== null) run(() => api(`academic-sessions/${r.id}/current`, { confirm: true })); })()}>Make Current</button>}
+        {r.is_current ? <span className="current">Current</span> : !r.promoted_at && is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <button type="button" className="make-current" onClick={() => void (async () => { const ok = await confirm({ title: `Make ${r.label} current?`, message: 'Students move up a level and this cannot be undone. Current-session dues stay empty until the treasurer or financial secretary carries dues forward or adds new ones. Only do this when the new session has officially started.', tone: 'danger', confirmLabel: 'Make current' }); if (ok !== null) run(() => api(`academic-sessions/${r.id}/current`, { confirm: true })); })()}>Make Current</button>}
         {!!r.is_current && is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && !pending && <button type="button" className="edit-session" onClick={() => void editSession(r)}>Edit</button>}
         {pending && <div className="session-pending"><Status value="PENDING_FACULTY" /><span className="session-pending-copy">{pending.previous_label} → {pending.proposed_label}</span>{me?.role === 'FACULTY_PRESIDENT' && <Decide path={`session-edits/${pending.id}/decision`} run={run} message="This updates the current academic session label everywhere it is used." />}</div>}
       </div>
     </div>;
     })}</div>
       {is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') && <Form label="Add session" fields={[['label', 'Session (2026/2027)']]} onSubmit={(v) => run(() => api('academic-sessions', v))} />}</div></div>
-    <div className="dues-and-session-card"><div className="dues-and-session-card-header-top"><div className="dues-and-session-card-header"><h2>Dues</h2><p>{showAll || !current ? 'Every session\'s dues, including drafts and approvals' : `Only dues for the current session (${current.label}) are visible`}</p></div><div className="dues-head-actions">{!!otherSessions && <button type="button" className="dues-filter" aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Show current only' : `Show older dues (${otherSessions})`}</button>}{(proposer || me?.role === 'SUPER_ADMIN') && <button type="button" onClick={() => setAdding(!adding)}>Add Dues</button>}</div></div><div className="dues-and-session-card-info">
+    <div className="dues-and-session-card"><div className="dues-and-session-card-header-top"><div className="dues-and-session-card-header"><h2>Dues</h2><p>{showAll || !current ? 'Every session\'s dues, including drafts and approvals' : `Only dues for the current session (${current.label}) are visible`}</p></div><div className="dues-head-actions">{!!otherSessions && <button type="button" className="dues-filter" aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Show current only' : `Show older dues (${otherSessions})`}</button>}{canProposeDues && <button type="button" onClick={() => setAdding(!adding)}>Add Dues</button>}</div></div><div className="dues-and-session-card-info">
       {dues.error ? <p role="status" className="ui-note">{dues.error}</p> : visibleDues.length ? visibleDues.map((r) => <div className="dues-date" key={r.id}>
         <div className="dues-left"><div><img src={`/assets/icons/${r.status === 'ACTIVE' ? 'wallet-active-icon.svg' : 'wallet-inactive.svg'}`} alt="" /></div><div className="due-copy"><p className="due-name">{r.name}</p><div className="due-meta"><Status value={r.status} />{r.session_label && <span>{r.session_label}</span>}{r.reason && <span>{r.reason}</span>}{r.deadline && <span>Due {fmtDate(r.deadline)}</span>}</div></div></div>
         <div className="due-right"><p className="dues-amount">{naira(r.amount_kobo)}</p><DueActions due={r} me={me} proposer={proposer} accounts={accounts.data?.accounts ?? []} run={run} /></div>
       </div>) : <p className="ui-note" role="status">No dues {current && !showAll ? `for ${current.label}` : 'yet'}. Add one to get started.</p>}
-      {!!dues.data?.pendingEdits.length && <div className="pending-changes"><h3>Pending changes</h3><Table error={dues.error} rows={dues.data.pendingEdits} columns={[...cols(['Due ID', 'due_id']), ['Change', (r) => <span className="cell-wrap">{changeText(r.changes)}</span>], ...cols(['Status', 'status']), ['', (r) => canDecide(me, r.status, r.department_id, r.proposed_by, r.department_ids) && <Decide path={`due-edits/${r.id}/decision`} run={run} />]]} /></div>}
+      {!!carry.data?.dues.length && <CarryForward key={`${carry.data.from?.id}-${carry.data.dues.map((d) => d.id).join(',')}`} data={carry.data} run={run} />}
+      {!!dues.data?.pendingEdits.length && <div className="pending-changes"><h3>Pending due changes</h3><p className="pending-changes-help">A proposed edit does not change the due until every approval stage is complete. Advisors can follow progress here.</p><Table error={dues.error} rows={dues.data.pendingEdits} columns={[['Due', (r) => <span className="pending-change-due"><strong>{r.due_name}</strong><small>{r.session_label}{r.due_status ? ` · ${r.due_status === 'ACTIVE' ? 'Active' : 'Inactive'}` : ''} · #{r.due_id}</small></span>], ['Requested by', (r) => <span className="cell-strong">{r.proposed_by_name || `Admin #${r.proposed_by}`}</span>], ['What will change', (r) => <PendingChanges raw={r.changes} row={r} accounts={accounts.data?.accounts ?? []} />], ['Waiting on', (r) => <span className="pending-stage"><Status value={r.status} /><small>{stageHelp(r.status)}</small></span>], ['', (r) => canDecide(me, r.status, r.department_id, r.proposed_by, r.department_ids) && <Decide path={`due-edits/${r.id}/decision`} run={run} />]]} /></div>}
       {adding && <DueForm sessions={sessions.data?.sessions ?? []} accounts={active} run={run} me={me} />}</div></div>
     {canViewAccounts && <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Payout Accounts</h2><p>Where each due is paid</p></div><div className="dues-and-session-card-info"><Table error={accounts.error} rows={accounts.data?.accounts} columns={[['Label', (r) => <span className="payout-label"><span className="payout-icon" aria-hidden>{DASH_ICONS.payment}</span>{r.label}</span>], ...cols(['Name', 'account_name'], ['Number', 'account_number'], ['Status', 'status'], ['Retiring', 'retire_status'], ['Reason', 'reason']), ['', (r) => <>{canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`payout-accounts/${r.id}/decision`} run={run} />}{canDecide(me, r.retire_status, r.department_id, r.retire_by) && <Decide path={`payout-accounts/${r.id}/retire/decision`} run={run} />}{proposer && r.status === 'ACTIVE' && !r.retire_status && <button type="button" onClick={() => void (async () => { const ok = await confirm({ title: 'Retire this payout account?', message: <>New payments will stop using <strong>{r.label}</strong>. This goes through the normal approval steps.</>, tone: 'danger', confirmLabel: 'Propose retirement' }); if (ok !== null) run(() => api(`payout-accounts/${r.id}/retire`)); })()}>Retire</button>}</>]]} />
       {proposer && <Form label="Add account" fields={[['label', 'Label'], ['bankCode', 'Bank', banks.data?.banks.map((b) => [b.code, b.name] as [string, string]) ?? []], ['accountNumber', 'Account number']]} onSubmit={(v) => void (async () => { const found = await apiClient.request<{ account_name: string }>(`banks/resolve?bankCode=${v.bankCode}&accountNumber=${v.accountNumber}`); const ok = await confirm({ title: 'Is this the right bank account?', message: <>The bank returned <strong>{found.account_name}</strong> for {v.accountNumber}. Money paid to this due will settle into this account.</>, tone: 'edit', confirmLabel: 'Add account' }); if (ok !== null) run(() => api('payout-accounts', v)); })()} />}</div></div>}</div></section>;
@@ -683,8 +686,55 @@ function Administrators() {
     const ok = await confirm({ title: 'Reset two-factor authentication?', message: <>The next sign-in for <strong>{r.full_name}</strong> will not ask for an authenticator code until they set it up again.</>, tone: 'danger', confirmLabel: 'Reset 2FA' });
     if (ok !== null) run(() => api(`admins/${r.id}/reset-two-factor`));
   };
-  return <section><div className="page-header"><h1>Administrators</h1><div className="admin-page-title"><p>{d.error || (canEdit ? 'Who has elevated access to this system' : 'Read-only list of administrators and their scopes')}</p>{canEdit && <button type="button" onClick={() => setAdding(!adding)}>Add Admin</button>}</div></div>{note}<Table error={d.error} rows={d.data?.admins} columns={[...cols(['Name', 'full_name'], ['Email', 'email']), ['Role', (r) => canEditRow(r) ? <RoleScope key={`${r.role}-${r.department_ids}-${r.department_id}`} admin={r} departments={depts.slice(1)} roles={roleOptions} save={(role, departmentIds) => void saveScope(r, role, departmentIds)} /> : <span className="cell-strong">{roleLabel(r.role)}{adminDepartmentIds(r).length ? ` · ${departmentNames(r)}` : ''}</span>], ['2FA', (r) => <span className="admin-2fa"><Status value={r.two_factor ? 'ACTIVE' : 'INACTIVE'} />{canEditRow(r) && <button type="button" onClick={() => void resetTwoFactor(r)}>{r.two_factor ? 'Reset' : 'Clear'}</button>}</span>], ['', (r) => r.id === me?.id ? <span className="cell-muted">You</span> : canEditRow(r) ? <button type="button" onClick={() => void toggleAdmin(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button> : <span className="cell-muted">{canEdit && r.role === 'SUPER_ADMIN' ? 'Protected' : 'Read only'}</span>]]} />
+  return <section><div className="page-header"><h1>Administrators</h1><div className="admin-page-title"><p>{d.error || (canEdit ? 'Who has elevated access. Treasurer and financial secretary have the same powers; ticking departments makes them departmental instead of faculty-wide.' : 'Read-only list of administrators and their scopes')}</p>{canEdit && <button type="button" onClick={() => setAdding(!adding)}>Add Admin</button>}</div></div>{note}<Table error={d.error} rows={d.data?.admins} columns={[...cols(['Name', 'full_name'], ['Email', 'email']), ['Role', (r) => canEditRow(r) ? <RoleScope key={`${r.role}-${r.department_ids}-${r.department_id}`} admin={r} departments={depts.slice(1)} roles={roleOptions} save={(role, departmentIds) => void saveScope(r, role, departmentIds)} /> : <span className="cell-strong">{roleLabel(r.role)}{adminDepartmentIds(r).length ? ` · ${departmentNames(r)}` : ''}</span>], ['2FA', (r) => <span className="admin-2fa"><Status value={r.two_factor ? 'ACTIVE' : 'INACTIVE'} />{canEditRow(r) && <button type="button" onClick={() => void resetTwoFactor(r)}>{r.two_factor ? 'Reset' : 'Clear'}</button>}</span>], ['', (r) => r.id === me?.id ? <span className="cell-muted">You</span> : canEditRow(r) ? <button type="button" onClick={() => void toggleAdmin(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button> : <span className="cell-muted">{canEdit && r.role === 'SUPER_ADMIN' ? 'Protected' : 'Read only'}</span>]]} />
     {adding && canEdit && <AddAdmin departments={depts.slice(1)} roles={roleOptions} onCreate={(v) => run(() => api('admins', v))} />}</section>;
+}
+function CarryForward({ data, run }: { data: { from: Row | null; to: Row | null; dues: Row[] }; run: (w: () => Promise<unknown>) => void }) {
+  const [open, setOpen] = useState(false); const [picked, setPicked] = useState<number[]>(() => data.dues.map((d) => d.id)); const confirm = useConfirm();
+  const toggle = (id: number) => setPicked((ids) => ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  const submit = async () => {
+    const ok = await confirm({
+      title: 'Carry these dues forward?',
+      message: <>{picked.length} {picked.length === 1 ? 'due' : 'dues'} will be copied from <strong>{data.from?.label}</strong> into <strong>{data.to?.label}</strong>. The copies start as pending, so they still need the normal officer, department and faculty approvals before students can pay them.</>,
+      tone: 'edit',
+      confirmLabel: 'Carry forward',
+    });
+    if (ok !== null) { setOpen(false); run(() => api('dues/carry-forward', { dueIds: picked })); }
+  };
+  return <div className="carry-forward">
+    <div className="carry-forward-head">
+      <div><h3>Carry forward from {data.from?.label}</h3><p>These active dues can be copied into {data.to?.label}. Pick the ones that should continue, then review the amounts and scope before the normal approvals.</p></div>
+      <button type="button" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Review dues'}</button>
+    </div>
+    {open && <div className="carry-forward-open">
+      <div className="carry-forward-list">{data.dues.map((d) => <label className="carry-forward-item" key={d.id}>
+        <input type="checkbox" checked={picked.includes(d.id)} onChange={() => toggle(d.id)} />
+        <span className="carry-forward-copy"><strong>{d.name}</strong><small>{dueScope(d)} · {d.levels || 'All levels'} · {d.account_label || `Account #${d.account_id}`}</small></span>
+        <span className="carry-forward-amount">{naira(d.amount_kobo)}</span>
+      </label>)}</div>
+      <div className="carry-forward-actions"><span>{picked.length} of {data.dues.length} selected</span><button type="button" disabled={!picked.length} onClick={() => void submit()}>Carry forward selected</button></div>
+    </div>}
+  </div>;
+}
+const dueScope = (d: Row) => String(d.department_names || (d.department_id ? `Department #${d.department_id}` : 'Whole faculty'));
+const accountLabel = (accounts: Row[], id: unknown) => accounts.find((a) => a.id === Number(id))?.label ?? (id ? `Account #${id}` : 'None');
+const stageHelp = (status: string) => status === 'PENDING_OFFICER' ? 'Another officer must approve first'
+  : status === 'PENDING_DEPT' ? 'Departmental president must approve next'
+  : status === 'PENDING_FACULTY' ? 'Faculty president gives final approval'
+  : status === 'APPROVED' ? 'Change applied' : status === 'REJECTED' ? 'Change rejected' : '';
+function PendingChanges({ raw, row, accounts }: { raw: string; row: Row; accounts: Row[] }) {
+  let changes: Row = {};
+  try { changes = JSON.parse(raw || '{}'); } catch { return <span className="cell-wrap">{raw}</span>; }
+  const items: [string, string, string][] = [];
+  if (changes.name !== undefined) items.push(['Name', String(row.due_name ?? ''), String(changes.name)]);
+  if (changes.amountKobo !== undefined) items.push(['Amount', naira(row.due_amount_kobo), naira(changes.amountKobo)]);
+  if (changes.deadline !== undefined) items.push(['Deadline', row.due_deadline ? fmtDate(row.due_deadline) : 'No deadline', changes.deadline ? fmtDate(changes.deadline) : 'No deadline']);
+  if (changes.accountId !== undefined) items.push(['Payout account', row.due_account_label || accountLabel(accounts, row.due_account_id), accountLabel(accounts, changes.accountId)]);
+  if (changes.maintenanceKobo !== undefined) items.push(['Maintenance fee', row.due_maintenance_kobo == null ? 'Default' : naira(row.due_maintenance_kobo), changes.maintenanceKobo == null ? 'Default' : naira(changes.maintenanceKobo)]);
+  if (changes.active !== undefined) items.push(['Status', row.due_status === 'ACTIVE' ? 'Active' : 'Inactive', changes.active ? 'Active' : 'Inactive']);
+  const known = new Set(['name', 'amountKobo', 'deadline', 'accountId', 'maintenanceKobo', 'active']);
+  for (const [k, v] of Object.entries(changes)) if (!known.has(k)) items.push([humanize(k), 'Current', String(v)]);
+  return <span className="pending-change-values">{items.map(([label, from, to], i) => <span className="pending-change-value" key={`${label}-${i}`}><span className="pending-change-label">{label}</span><span className="pending-change-old">{from}</span><span className="pending-change-arrow" aria-hidden>→</span><span className="pending-change-new">{to}</span></span>)}</span>;
 }
 const changeText = (raw: string) => {
   try {

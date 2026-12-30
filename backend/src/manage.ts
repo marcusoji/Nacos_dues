@@ -146,9 +146,12 @@ manage.get('/dues', staff, async (c) => {
       EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=dues.id AND instr(','||?1||',', ','||x.department_id||',')>0)
       OR (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=dues.id) AND (dues.department_id IS NULL OR instr(','||?1||',', ','||dues.department_id||',')>0)))
     ORDER BY dues.id DESC`).bind(d).all();
-  const edits = await c.env.DB.prepare(`SELECT e.*,d.department_id,
+  const edits = await c.env.DB.prepare(`SELECT e.*,d.department_id,d.name due_name,d.amount_kobo due_amount_kobo,d.deadline due_deadline,
+    d.account_id due_account_id,d.maintenance_override_kobo due_maintenance_kobo,d.status due_status,s.label session_label,
+    (SELECT full_name FROM users WHERE id=e.proposed_by) proposed_by_name,
     (SELECT group_concat(department_id) FROM due_departments x WHERE x.due_id=d.id) department_ids
-    FROM due_edits e JOIN dues d ON d.id=e.due_id WHERE e.status LIKE 'PENDING%' AND (?1='' OR
+    FROM due_edits e JOIN dues d ON d.id=e.due_id JOIN academic_sessions s ON s.id=d.session_id
+    WHERE e.status LIKE 'PENDING%' AND (?1='' OR
       EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND instr(','||?1||',', ','||x.department_id||',')>0)
       OR (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) AND (d.department_id IS NULL OR instr(','||?1||',', ','||d.department_id||',')>0)))`).bind(d).all();
   return c.json({ dues: dues.results, pendingEdits: edits.results });

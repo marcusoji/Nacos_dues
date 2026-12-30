@@ -747,6 +747,189 @@
     font-size: 1rem;
 }
 
+.adminShell :global(.pending-changes-help) {
+    max-width: 52rem;
+    color: #6b776f;
+    font-size: 0.76rem;
+    line-height: 1.55;
+}
+
+.adminShell :global(.pending-change-due),
+.adminShell :global(.pending-stage) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+}
+
+.adminShell :global(.pending-change-due strong) {
+    color: #14311f;
+    font-size: 0.8rem;
+}
+
+.adminShell :global(.pending-change-due small),
+.adminShell :global(.pending-stage small) {
+    color: #6b776f;
+    font-size: 0.68rem;
+    line-height: 1.35;
+}
+
+.adminShell :global(.pending-change-values) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 17rem;
+}
+
+.adminShell :global(.pending-change-value) {
+    display: grid;
+    grid-template-columns: 6.6rem minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.35rem;
+    font-size: 0.72rem;
+}
+
+.adminShell :global(.pending-change-label) {
+    color: #6b776f;
+    font-weight: 700;
+}
+
+.adminShell :global(.pending-change-old) {
+    color: #8a4b4b;
+    overflow-wrap: anywhere;
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+}
+
+.adminShell :global(.pending-change-arrow) {
+    color: #9aa69f;
+}
+
+.adminShell :global(.pending-change-new) {
+    color: #146c3a;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.adminShell :global(.carry-forward) {
+    margin: 0.85rem 0;
+    padding: 0.9rem 1rem;
+    border: 1px solid #bfe3cd;
+    border-radius: 0.9rem;
+    background: #f3fbf6;
+}
+
+.adminShell :global(.carry-forward-head) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.adminShell :global(.carry-forward-head h3) {
+    margin-bottom: 0.2rem;
+    color: #14311f;
+    font-family: var(--font-heading);
+    font-size: 1rem;
+}
+
+.adminShell :global(.carry-forward-head p) {
+    max-width: 50rem;
+    color: #52645a;
+    font-size: 0.78rem;
+    line-height: 1.55;
+}
+
+.adminShell :global(.carry-forward-head button),
+.adminShell :global(.carry-forward-actions button) {
+    min-height: 2.1rem;
+    padding: 0.3rem 0.85rem;
+    border: 1px solid var(--color-primary);
+    border-radius: 999px;
+    background: var(--color-primary);
+    color: #fff;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.adminShell :global(.carry-forward-head button) {
+    background: #fff;
+    color: var(--color-primary-dark);
+}
+
+.adminShell :global(.carry-forward-actions button:disabled) {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.adminShell :global(.carry-forward-open) {
+    margin-top: 0.8rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #dcece2;
+}
+
+.adminShell :global(.carry-forward-list) {
+    display: grid;
+    gap: 0.45rem;
+    max-height: 21rem;
+    overflow: auto;
+    padding-right: 0.2rem;
+}
+
+.adminShell :global(.carry-forward-item) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid #e1ece5;
+    border-radius: 0.7rem;
+    background: #fff;
+    cursor: pointer;
+}
+
+.adminShell :global(.carry-forward-copy) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.16rem;
+    min-width: 0;
+}
+
+.adminShell :global(.carry-forward-copy strong) {
+    color: #14311f;
+    font-size: 0.8rem;
+}
+
+.adminShell :global(.carry-forward-copy small) {
+    color: #6b776f;
+    font-size: 0.7rem;
+    line-height: 1.4;
+}
+
+.adminShell :global(.carry-forward-amount) {
+    color: #14311f;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.adminShell :global(.carry-forward-actions) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.75rem;
+}
+
+.adminShell :global(.carry-forward-actions span) {
+    color: #5c665f;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
 .adminShell :global(.payout-label) {
     display: inline-flex;
     align-items: center;

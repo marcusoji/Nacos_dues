@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fee, grossUp } from '../src/fees';
 import { nextStatus } from '../src/approvals';
 import { base32, codeAt, matchStep } from '../src/totp';
-import { APPROVE_TELLER, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAINTENANCE_FEE, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from '../src/sql';
+import { APPROVE_TELLER, CARRY_FORWARD_CANDIDATES, CARRY_FORWARD_DEPARTMENTS, CARRY_FORWARD_DUE, CARRY_FORWARD_LEVELS, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAINTENANCE_FEE, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from '../src/sql';
 
 const rate = { bps: 150, flat: 10000, waiveBelow: 250000, cap: 200000 };
 assert.equal(grossUp(310000, rate), 324874);
@@ -178,3 +178,29 @@ assert.equal((db.prepare(SET_LEVEL_CURRENT).run('400', 6) as any).changes, 1);
 db.exec(SYNC);
 assert.ok(db.prepare('SELECT 1 FROM obligations WHERE user_id=6 AND due_id=2').get());
 console.log('PROFILE LEVEL CHANGE TEST PASSED');
+
+// Active dues from the previous session can be copied into the new session once, keeping scope and levels.
+db.exec("INSERT INTO academic_sessions(id,label) VALUES(3,'2027/2028')");
+db.exec("INSERT INTO dues(id,name,amount_kobo,session_id,account_id,status,proposed_by,department_id) VALUES(200,'Carry me',500000,2,1,'ACTIVE',1,NULL)");
+db.exec('INSERT INTO due_departments(due_id,department_id) VALUES(200,1),(200,2)');
+db.exec("INSERT INTO due_levels(due_id,level) VALUES(200,'100'),(200,'200')");
+const candidates = db.prepare(CARRY_FORWARD_CANDIDATES).all(2, 3, '') as any[];
+const carryMe = candidates.find((d) => d.id === 200);
+assert.ok(carryMe); assert.equal(carryMe.department_ids, '1,2'); assert.ok(carryMe.department_names.includes('Computer Science')); assert.ok(carryMe.levels.includes('200'));
+assert.ok((db.prepare(CARRY_FORWARD_CANDIDATES).all(2, 3, '2') as any[]).find((d) => d.id === 200));
+assert.ok(!(db.prepare(CARRY_FORWARD_CANDIDATES).all(2, 3, '3') as any[]).find((d) => d.id === 200));
+const carry = (dueId: number) => {
+  const inserted = (db.prepare(CARRY_FORWARD_DUE).run(3, 1, dueId, 2, 3) as any).changes;
+  db.prepare(CARRY_FORWARD_DEPARTMENTS).run(3, dueId, 2);
+  db.prepare(CARRY_FORWARD_LEVELS).run(3, dueId, 2);
+  return inserted;
+};
+assert.equal(carry(200), 1);
+const carriedDue = db.prepare('SELECT id,status,deadline,amount_kobo,proposed_by,department_id FROM dues WHERE session_id=3 AND replaces_due_id=200').get() as any;
+assert.equal(carriedDue.status, 'PENDING_OFFICER'); assert.equal(carriedDue.deadline, null);
+assert.equal(carriedDue.amount_kobo, 500000); assert.equal(carriedDue.proposed_by, 1); assert.equal(carriedDue.department_id, null);
+assert.deepEqual((db.prepare('SELECT department_id FROM due_departments WHERE due_id=? ORDER BY department_id').all(carriedDue.id) as any[]).map((r) => r.department_id), [1, 2]);
+assert.deepEqual((db.prepare('SELECT level FROM due_levels WHERE due_id=? ORDER BY level').all(carriedDue.id) as any[]).map((r) => r.level), ['100', '200']);
+assert.equal(carry(200), 0);
+assert.equal((db.prepare('SELECT COUNT(*) n FROM dues WHERE session_id=3 AND replaces_due_id=200').get() as any).n, 1);
+console.log('CARRY FORWARD TEST PASSED');
