@@ -8,6 +8,7 @@ import { PAGE_ROLES } from '../../lib/adminAccess';
 import { ReportDocument } from '../../components/print/ReportDocument';
 import { AdminVerifyReceiptPage } from './verify-receipt/AdminVerifyReceiptPage';
 import { StudentProfileDialog } from './StudentProfileDialog';
+import { AddAdminDialog } from './AddAdminDialog';
 import styles from './AdminPages.module.css';
 import reportStyles from './Report.module.css';
 
@@ -650,17 +651,6 @@ function RoleScope({ admin, departments, roles, save }: { admin: Row; department
     {needs && <span className={styles["dept-check-list"]} aria-label={`Departments for ${admin.full_name}`}>{optional && <small>{deptIds.length ? 'Departmental dues only' : 'Faculty dues only'}</small>}{departments.map(([v, t]) => <label key={v}><input type="checkbox" checked={deptIds.includes(Number(v))} onChange={() => toggle(Number(v))} />{t}</label>)}</span>}
     {changed && <button type="button" className="ui-btn" disabled={departmental && !deptIds.length} onClick={() => save(role, needs ? deptIds : [])}>Save</button>}</span>;
 }
-function AddAdmin({ departments, roles, onCreate }: { departments: [string, string][]; roles: [string, string][]; onCreate: (v: Record<string, unknown>) => void }) {
-  const [role, setRole] = useState('TREASURER'); const [deptIds, setDeptIds] = useState<number[]>([]);
-  const departmental = role.startsWith('DEPT_'); const optional = role === 'TREASURER' || role === 'FIN_SECRETARY'; const needs = departmental || optional;
-  const toggle = (id: number) => setDeptIds(deptIds.includes(id) ? deptIds.filter((x) => x !== id) : [...deptIds, id]);
-  return <form className="ui-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); onCreate({ fullName: f.get('fullName'), email: f.get('email'), role, temporaryPassword: f.get('temporaryPassword'), departmentIds: needs ? deptIds : [] }); }}>
-    <label>Full name <input name="fullName" required /></label><label>Email <input name="email" type="email" required /></label>
-    <label>Role <select value={role} onChange={(e) => setRole(e.target.value)}>{roles.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
-    {needs && <fieldset><legend>{optional ? 'Departments (leave empty for faculty dues only)' : 'Departments (tick one or more)'}</legend>{departments.map(([v, t]) => <label key={v}><input type="checkbox" checked={deptIds.includes(Number(v))} onChange={() => toggle(Number(v))} />{t}</label>)}</fieldset>}
-    <label>Temporary password (12+ characters) <input name="temporaryPassword" type="password" minLength={12} required /></label>
-    <button type="submit" disabled={departmental && !deptIds.length}>Save admin</button></form>;
-}
 function Administrators() {
   const me = useMe();
   const d = useData<{ admins: Row[] }>('admins'); const departments = useData<{ departments: Row[] }>('departments'); const { run, note } = useAction(d.reload);
@@ -688,7 +678,7 @@ function Administrators() {
     if (ok !== null) run(() => api(`admins/${r.id}/reset-two-factor`));
   };
   return <section><div className="page-header"><h1>Administrators</h1><div className="admin-page-title"><p>{d.error || (canEdit ? 'Who has elevated access. Treasurer and financial secretary have the same powers. With no department they handle faculty dues only; with departments they handle those departmental dues only.' : 'Read-only list of administrators and their scopes')}</p>{canEdit && <button type="button" onClick={() => setAdding(!adding)}>Add Admin</button>}</div></div>{note}<Table error={d.error} rows={d.data?.admins} columns={[...cols(['Name', 'full_name'], ['Email', 'email']), ['Role', (r) => canEditRow(r) ? <RoleScope key={`${r.role}-${r.department_ids}-${r.department_id}`} admin={r} departments={depts.slice(1)} roles={roleOptions} save={(role, departmentIds) => void saveScope(r, role, departmentIds)} /> : <span className="cell-strong">{roleLabel(r.role)}{adminDepartmentIds(r).length ? ` · ${departmentNames(r)}` : ''}</span>], ['2FA', (r) => <span className="admin-2fa"><Status value={r.two_factor ? 'ACTIVE' : 'INACTIVE'} />{canEditRow(r) && <button type="button" onClick={() => void resetTwoFactor(r)}>{r.two_factor ? 'Reset' : 'Clear'}</button>}</span>], ['', (r) => r.id === me?.id ? <span className="cell-muted">You</span> : canEditRow(r) ? <button type="button" onClick={() => void toggleAdmin(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button> : <span className="cell-muted">{canEdit && r.role === 'SUPER_ADMIN' ? 'Protected' : 'Read only'}</span>]]} />
-    {adding && canEdit && <AddAdmin departments={depts.slice(1)} roles={roleOptions} onCreate={(v) => run(() => api('admins', v))} />}</section>;
+    {adding && canEdit && <AddAdminDialog departments={(departments.data?.departments ?? []) as { id: number; name: string }[]} roles={roleOptions} onClose={() => setAdding(false)} onCreated={() => { setAdding(false); void d.reload(); }} />}</section>;
 }
 function CarryForward({ data, run }: { data: { from: Row | null; to: Row | null; dues: Row[] }; run: (w: () => Promise<unknown>) => void }) {
   const [open, setOpen] = useState(false); const [picked, setPicked] = useState<number[]>(() => data.dues.map((d) => d.id)); const confirm = useConfirm();
