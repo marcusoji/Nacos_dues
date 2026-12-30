@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { requireRole, type App, type User } from './auth';
+import { requireRole, userDepartments, type App, type User } from './auth';
 import { APPROVERS, FIRST_STAGE, nextStatus } from './approvals';
 import { paystack } from './paystack';
 import { MAKE_CURRENT, SYNC } from './sql';
@@ -84,16 +84,22 @@ admin.post('/dues', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN'), as
   const b = z.object({ name: z.string().min(3), amountKobo: z.number().int().min(10000), sessionId: id, accountId: id, departmentId: id.nullable().default(null),
     departmentIds: z.array(id).default([]), levels: z.array(z.enum(['100', '200', '300', '400', 'EXT'])).default([]), deadline: z.string().date().optional() }).parse(await c.req.json());
   const u = c.get('user'), db = c.env.DB;
-  // One department ticked makes it departmental; two or more (or none) is faculty wide.
-  const dept = u.department_id ?? b.departmentId ?? (b.departmentIds.length === 1 ? b.departmentIds[0] : null);
+  const allowed = userDepartments(u);
+  let selected = [...new Set(b.departmentIds.length ? b.departmentIds : (b.departmentId ? [b.departmentId] : []))];
+  if (allowed.length) {
+    if (selected.some((d) => !allowed.includes(d))) deny('Choose only the departments you handle', 403);
+    if (!selected.length) selected = allowed;
+  }
+  // One department is departmental; two or more are merged and still need departmental approval.
+  const dept = selected.length === 1 ? selected[0] : null;
   const account = await db.prepare("SELECT department_id FROM payout_accounts WHERE id=? AND status='ACTIVE'").bind(b.accountId).first<{ department_id: number | null }>();
-  if (!account || (account.department_id && account.department_id !== dept)) deny('Choose an active account that belongs to this due', 422);
+  if (!account || (account.department_id && !selected.includes(account.department_id))) deny('Choose an active account that belongs to this due', 422);
   const due = await db.prepare('INSERT INTO dues(name,amount_kobo,deadline,session_id,account_id,department_id,status,proposed_by) VALUES(?,?,?,?,?,?,?,?) RETURNING id')
     .bind(b.name, b.amountKobo, b.deadline ?? null, b.sessionId, b.accountId, dept, FIRST_STAGE, u.id).first<{ id: number }>();
   await db.batch([
-    ...(dept ? [dept] : b.departmentIds).map((d) => db.prepare('INSERT INTO due_departments VALUES(?,?)').bind(due!.id, d)),
+    ...selected.map((d) => db.prepare('INSERT INTO due_departments VALUES(?,?)').bind(due!.id, d)),
     ...b.levels.map((l) => db.prepare('INSERT INTO due_levels VALUES(?,?)').bind(due!.id, l)),
-    log(db, u, 'DUE_PROPOSED', String(due!.id), b)]);
+    log(db, u, 'DUE_PROPOSED', String(due!.id), { ...b, departmentIds: selected })]);
   return c.json(due, 201);
 });
 
@@ -104,7 +110,10 @@ for (const [path, table] of [['dues', 'dues'], ['payout-accounts', 'payout_accou
     if (!b.approve && !b.reason) deny('Give a reason for rejecting', 422);
     const u = c.get('user'), db = c.env.DB, rid = id.parse(c.req.param('id'));
     const row = await db.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(rid).first<Record<string, any>>();
-    const next = row ? nextStatus(row.status, u, row as { department_id: number | null; proposed_by: number }, b.approve) : null;
+    const deptIds = row && table === 'dues'
+      ? (await db.prepare('SELECT department_id FROM due_departments WHERE due_id=?').bind(rid).all<{ department_id: number }>()).results.map((d) => d.department_id)
+      : row?.department_id ? [row.department_id] : [];
+    const next = row ? nextStatus(row.status, u, { department_id: row.department_id, department_ids: deptIds, proposed_by: row.proposed_by }, b.approve) : null;
     if (!next) deny('Nothing here for you to approve');
     const stage = row!.status as string;
     if (next === 'ACTIVE' && table === 'payout_accounts') {

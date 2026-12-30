@@ -10,6 +10,7 @@ export type SessionUser = {
   matric: string | null;
   level: string | null;
   department_id: number | null;
+  department_ids: number[];
   role: string;
   two_factor: boolean;
   must_change_password: number;

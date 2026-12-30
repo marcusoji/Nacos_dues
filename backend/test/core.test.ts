@@ -61,10 +61,10 @@ const u1 = db.prepare('SELECT level,department_id FROM users WHERE id=1').get() 
 const due1 = db.prepare('SELECT d.name,s.label FROM obligations o JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id WHERE o.user_id=1 LIMIT 1').get() as any;
 for (let mask = 0; mask < 16; mask++) {
   const [session, level, dept, due] = [due1.label, u1.level, String(u1.department_id), due1.name].map((v, i) => (mask & (1 << i) ? v : ''));
-  assert.ok(db.prepare(query('summary')).all(null, session, level, dept, due).length, `summary ${mask}`);
-  assert.ok(db.prepare(query('students')).all(null, level, '%%', dept, due, session).length, `students ${mask}`);
+  assert.ok(db.prepare(query('summary')).all('', session, level, dept, due).length, `summary ${mask}`);
+  assert.ok(db.prepare(query('students')).all('', level, '%%', dept, due, session).length, `students ${mask}`);
 }
-assert.equal(db.prepare(query('students')).all(null, '', '%%', '', '', '1999/2000').length, 0);
+assert.equal(db.prepare(query('students')).all('', '', '%%', '', '', '1999/2000').length, 0);
 console.log('FILTER TEST PASSED (16 combinations)');
 
 const tr = { id: 1, role: 'TREASURER', department_id: 1 }, fs = { id: 2, role: 'FIN_SECRETARY', department_id: null };
@@ -77,7 +77,28 @@ assert.equal(nextStatus('PENDING_DEPT', fp, dep, true), null); // no skipping
 assert.equal(nextStatus('PENDING_DEPT', dp, dep, true), 'PENDING_FACULTY');
 assert.equal(nextStatus('PENDING_FACULTY', fp, dep, true), 'ACTIVE');
 assert.equal(nextStatus('PENDING_FACULTY', fp, dep, false), 'REJECTED');
+// A merged due for two departments: either department's president can approve it, then faculty.
+const merged = { department_id: null, department_ids: [1, 2], proposed_by: 5 };
+const trMerged = { id: 5, role: 'TREASURER', department_id: 1, department_ids: [1, 2] };
+const fsMerged = { id: 6, role: 'FIN_SECRETARY', department_id: 2, department_ids: [2] };
+const dpMerged = { id: 7, role: 'DEPT_PRESIDENT', department_id: 2, department_ids: [2] };
+const dpOther = { id: 8, role: 'DEPT_PRESIDENT', department_id: 3, department_ids: [3] };
+assert.equal(nextStatus('PENDING_OFFICER', trMerged, merged, true), null); // own request
+assert.equal(nextStatus('PENDING_OFFICER', fsMerged, merged, true), 'PENDING_DEPT');
+assert.equal(nextStatus('PENDING_DEPT', dpMerged, merged, true), 'PENDING_FACULTY');
+assert.equal(nextStatus('PENDING_DEPT', dpOther, merged, true), null);
+assert.equal(nextStatus('PENDING_FACULTY', fp, merged, true), 'ACTIVE');
 console.log('APPROVAL TEST PASSED');
+
+// A merged due is visible to each department in it, and hidden from others.
+db.exec("INSERT INTO dues(id,name,amount_kobo,session_id,account_id,status,proposed_by,department_id) VALUES(99,'Merged',300000,1,1,'PENDING_FACULTY',1,NULL)");
+db.exec('INSERT INTO due_departments(due_id,department_id) VALUES(99,1),(99,2)');
+const duesQuery = manage.split("manage.get('/dues'")[1].split('prepare(`')[1].split('`)')[0];
+const mergedRows = (depts: string) => (db.prepare(duesQuery).all(depts) as any[]).map((r) => r.id);
+assert.ok(mergedRows('1').includes(99)); assert.ok(mergedRows('2').includes(99)); assert.ok(!mergedRows('3').includes(99));
+assert.deepEqual((db.prepare(duesQuery).all('1,2') as any[]).find((r) => r.id === 99).department_ids.split(',').sort(), ['1', '2']);
+db.exec('DELETE FROM due_departments WHERE due_id=99'); db.exec('DELETE FROM dues WHERE id=99');
+console.log('MULTI-DEPARTMENT SCOPE TEST PASSED');
 
 // A second success on the same due is refused by the database.
 assert.throws(() => db.exec(`INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,status) VALUES('again',${ob},'PAYSTACK',1,1,0,0,'SUCCESSFUL')`), /UNIQUE/);
@@ -99,8 +120,8 @@ assert.equal(nextStatus('PENDING_OFFICER', tr, other, true), null);
 assert.equal(nextStatus('PENDING_DEPT', dp, other, true), null);
 // Tellers are hidden from officers of other departments.
 const list = readFileSync('src/tellers.ts', 'utf8').split('const LIST = `')[1].split('`')[0];
-assert.equal(db.prepare(list).all('TREASURER', 99, 2).length, 0);
-assert.ok(db.prepare(list).all('TREASURER', 99, 1).length);
+assert.equal(db.prepare(list).all('TREASURER', 99, '2').length, 0);
+assert.ok(db.prepare(list).all('TREASURER', 99, '1').length);
 console.log('SCOPE TEST PASSED');
 
 // Only a 400 student from an earlier session becomes EXT.

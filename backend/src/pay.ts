@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { requireRole, throttle, type App } from './auth';
+import { requireRole, throttle, userDepartments, type App } from './auth';
 import { grossUp } from './fees';
 import { paystack } from './paystack';
 import { GRADUATE_TO_EXT, SYNC } from './sql';
@@ -87,7 +87,7 @@ export async function settle(env: App['Bindings'], reference: string) {
 pay.post('/payments/:reference/check', requireRole('STUDENT', 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY'), async (c) => {
   const u = c.get('user'), ref = c.req.param('reference');
   const row = await c.env.DB.prepare('SELECT o.user_id,x.department_id FROM payments p JOIN obligations o ON o.id=p.obligation_id JOIN users x ON x.id=o.user_id WHERE p.reference=?').bind(ref).first<{ user_id: number; department_id: number }>();
-  if (!row || (u.role === 'STUDENT' && row.user_id !== u.id) || (u.role !== 'STUDENT' && u.department_id && u.department_id !== row.department_id)) deny('Payment not found', 404);
+  if (!row || (u.role === 'STUDENT' && row.user_id !== u.id) || (u.role !== 'STUDENT' && userDepartments(u).length && !userDepartments(u).includes(row.department_id))) deny('Payment not found', 404);
   return c.json({ status: await settle(c.env, ref) });
 });
 // The student writes a letter; the account that received the money pays back the due amount only
@@ -96,7 +96,7 @@ pay.post('/payments/:reference/refunded', requireRole('SUPER_ADMIN', 'TREASURER'
   const ref = c.req.param('reference'), u = c.get('user');
   const { letter } = (await c.req.json()) as { letter?: string };
   if (!letter?.trim()) deny('Enter the reference or date of the student\'s letter');
-  const r = await c.env.DB.prepare("UPDATE payments SET status='REFUNDED' WHERE reference=?1 AND status='DUPLICATE' AND (?2 IS NULL OR obligation_id IN(SELECT o.id FROM obligations o JOIN users x ON x.id=o.user_id WHERE x.department_id=?2))").bind(ref, u.department_id).run();
+  const r = await c.env.DB.prepare("UPDATE payments SET status='REFUNDED' WHERE reference=?1 AND status='DUPLICATE' AND (?2='' OR obligation_id IN(SELECT o.id FROM obligations o JOIN users x ON x.id=o.user_id WHERE instr(','||?2||',', ','||x.department_id||',')>0))").bind(ref, userDepartments(u).join(',')).run();
   if (!r.meta.changes) deny('Only a flagged second payment can be marked refunded');
   await c.env.DB.prepare("INSERT INTO audit_logs(actor_id,action,target,detail) SELECT ?,?,reference,json_object('letter',?,'refundKobo',due_kobo) FROM payments WHERE reference=?").bind(u.id, 'REFUND_RECORDED', letter!.trim().slice(0, 200), ref).run();
   return c.body(null, 204);

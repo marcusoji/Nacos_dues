@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { requireRole, throttle, type App } from './auth';
+import { requireRole, throttle, userDepartments, type App } from './auth';
 import { checkPassword } from './security';
 import { DELETE_MISTAKEN_CURRENT_DUES, MISTAKEN_CURRENT_DUES, OLD_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from './sql';
 
@@ -46,8 +46,9 @@ requests.get('/requests', requireRole(), async (c) => {
   const u = c.get('user');
   const mine = u.role === 'STUDENT' || u.role === 'SUPER_ADMIN' && c.req.query('mine') === '1';
   const types = Object.keys(DECIDERS).filter((t) => DECIDERS[t].includes(u.role));
+  const deptIds = userDepartments(u);
   const { results } = await c.env.DB.prepare(`SELECT r.*,x.full_name,x.matric,x.department_id FROM requests r JOIN users x ON x.id=r.requested_by ORDER BY r.id DESC LIMIT 500`).all<any>();
-  return c.json({ requests: results.filter((r) => (mine ? r.requested_by === u.id : types.includes(r.type) && (!u.department_id || r.department_id === u.department_id))) });
+  return c.json({ requests: results.filter((r) => (mine ? r.requested_by === u.id : types.includes(r.type) && (!deptIds.length || deptIds.includes(r.department_id)))) });
 });
 
 requests.post('/requests/:id/decision', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN', 'FACULTY_PRESIDENT'), async (c) => {
@@ -55,7 +56,7 @@ requests.post('/requests/:id/decision', requireRole('TREASURER', 'FIN_SECRETARY'
   const u = c.get('user'), db = c.env.DB, rid = Number(c.req.param('id'));
   const r = await db.prepare('SELECT r.*,x.department_id FROM requests r JOIN users x ON x.id=r.requested_by WHERE r.id=?').bind(rid).first<any>();
   if (!r || r.status !== 'PENDING') return deny('This request is not waiting for review', 409);
-  if (!DECIDERS[r.type].includes(u.role) || r.requested_by === u.id || (u.department_id && u.department_id !== r.department_id)) deny('Not allowed', 403);
+  if (!DECIDERS[r.type].includes(u.role) || r.requested_by === u.id || (userDepartments(u).length && !userDepartments(u).includes(r.department_id))) deny('Not allowed', 403);
   if (!b.approve && !b.reason) deny('Give a reason for rejecting');
   const p = JSON.parse(r.payload);
   const work: D1PreparedStatement[] = [];

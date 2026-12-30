@@ -6,7 +6,13 @@ import { checkPassword, hashPassword, sha, token } from './security';
 import { SYNC } from './sql';
 import { base32, matchStep, newSecret } from './totp';
 
-export type User = { id: number; role: string; full_name: string; email: string; matric: string | null; level: string | null; department_id: number | null; password_hash: string; must_change_password: number; active: number; totp_secret: string | null; totp_pending: string | null; totp_last_step: number };
+export type User = { id: number; role: string; full_name: string; email: string; matric: string | null; level: string | null; department_id: number | null; department_ids: number[]; password_hash: string; must_change_password: number; active: number; totp_secret: string | null; totp_pending: string | null; totp_last_step: number };
+export const userDepartments = (u: Pick<User, 'department_id' | 'department_ids'>): number[] =>
+  u.department_ids?.length ? u.department_ids : u.department_id === null ? [] : [u.department_id];
+async function withDepartments(db: D1Database, user: User): Promise<User> {
+  const { results } = await db.prepare('SELECT department_id FROM user_departments WHERE user_id=?').bind(user.id).all<{ department_id: number }>();
+  return { ...user, department_ids: results.map((r) => r.department_id) };
+}
 export type App = { Bindings: { DB: D1Database; TELLERS: R2Bucket; APP_URL: string; MAIL_FROM: string; RESEND_API_KEY: string; PAYSTACK_SECRET_KEY: string; API_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> } }; Variables: { user: User } };
 type C = Context<App>;
 const fail = (status: 401 | 403 | 422 | 429, message: string): never => { throw new HTTPException(status, { message }); };
@@ -19,15 +25,16 @@ export const requireRole = (...roles: string[]): MiddlewareHandler<App> => async
   if (!user) return fail(401, 'Please log in');
   if (roles.length && !roles.includes(user.role)) fail(403, 'Not allowed');
   if (user.must_change_password && !/\/auth\/(me|password|logout)$/.test(c.req.path)) fail(403, 'Change your temporary password first');
-  c.set('user', user);
+  c.set('user', await withDepartments(c.env.DB, user));
   await next();
 };
 
 async function start(c: C, user: User) {
   const t = token(), ttl = 8 * 3600;
-  await c.env.DB.prepare('INSERT INTO login_sessions VALUES(?,?,?)').bind(sha(t), user.id, Date.now() + ttl * 1000).run();
+  const scoped = await withDepartments(c.env.DB, user);
+  await c.env.DB.prepare('INSERT INTO login_sessions VALUES(?,?,?)').bind(sha(t), scoped.id, Date.now() + ttl * 1000).run();
   setCookie(c, 'sid', t, { httpOnly: true, sameSite: 'Lax', secure: secure(c), path: '/', maxAge: ttl });
-  return c.json({ user: publicUser(user) });
+  return c.json({ user: publicUser(scoped) });
 }
 
 /** Counts this attempt and refuses it if over the limit. Call the result to forgive it (after a success). */

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { requireRole, throttle, type App } from './auth';
+import { requireRole, throttle, userDepartments, type App } from './auth';
 import { APPROVE_TELLER, GRADUATE_TO_EXT, OLD_DUES, SYNC } from './sql';
 
 export const tellers = new Hono<App>();
@@ -91,16 +91,16 @@ tellers.post('/teller-requests/legacy', requireRole('STUDENT'), async (c) => {
 // Students see their own; officers see their scope.
 const LIST = `SELECT t.id,t.bank,t.teller_number,t.paid_on,t.amount_kobo,t.status,t.reason,t.notes,t.photo_key,t.legacy,u.full_name,u.matric,COALESCE(t.legacy_due,d.name) due,COALESCE(t.legacy_session,s.label) session
   FROM teller_requests t JOIN obligations o ON o.id=t.obligation_id JOIN users u ON u.id=o.user_id JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id
-  WHERE (?1='STUDENT' AND u.id=?2 OR ?1<>'STUDENT' AND (?3 IS NULL OR u.department_id=?3))`;
+  WHERE (?1='STUDENT' AND u.id=?2 OR ?1<>'STUDENT' AND (?3='' OR instr(','||?3||',', ','||u.department_id||',')>0))`;
 const readers = requireRole('STUDENT', 'SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'FACULTY_ADVISOR');
 tellers.get('/teller-requests', readers, async (c) => {
   const u = c.get('user');
-  const { results } = await c.env.DB.prepare(`${LIST} ORDER BY t.id DESC LIMIT 200`).bind(u.role, u.id, u.department_id).all<Record<string, unknown>>();
+  const { results } = await c.env.DB.prepare(`${LIST} ORDER BY t.id DESC LIMIT 200`).bind(u.role, u.id, userDepartments(u).join(',')).all<Record<string, unknown>>();
   return c.json({ requests: results.map(({ photo_key, ...r }) => r) });
 });
 tellers.get('/teller-requests/:id/photo', readers, async (c) => {
   const u = c.get('user');
-  const row = await c.env.DB.prepare(`${LIST} AND t.id=?4`).bind(u.role, u.id, u.department_id, Number(c.req.param('id'))).first<{ photo_key: string }>();
+  const row = await c.env.DB.prepare(`${LIST} AND t.id=?4`).bind(u.role, u.id, userDepartments(u).join(','), Number(c.req.param('id'))).first<{ photo_key: string }>();
   const file = row && (await c.env.TELLERS.get(row.photo_key));
   if (!file) return deny('Photo not found', 404);
   return c.body(await file.arrayBuffer(), 200, { 'Content-Type': file.httpMetadata?.contentType ?? 'image/jpeg', 'Cache-Control': 'private, no-store' });
@@ -109,7 +109,7 @@ tellers.get('/teller-requests/:id/photo', readers, async (c) => {
 tellers.post('/teller-requests/:id/decision', officer, async (c) => {
   const b = z.object({ approve: z.boolean(), reason: z.string().trim().optional() }).parse(await c.req.json());
   const u = c.get('user'), db = c.env.DB, rid = Number(c.req.param('id'));
-  const row = await db.prepare(`${LIST} AND t.id=?4`).bind(u.role, u.id, u.department_id, rid).first<{ status: string; session: string }>();
+  const row = await db.prepare(`${LIST} AND t.id=?4`).bind(u.role, u.id, userDepartments(u).join(','), rid).first<{ status: string; session: string }>();
   if (!row || row.status !== 'PENDING') return deny('This request is not waiting for review', 409);
   const audit = db.prepare('INSERT INTO audit_logs(actor_id,action,target,detail) VALUES(?,?,?,?)').bind(u.id, 'TELLER_DECISION', String(rid), JSON.stringify(b));
   if (!b.approve) {
