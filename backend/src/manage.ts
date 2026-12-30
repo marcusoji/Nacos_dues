@@ -5,7 +5,7 @@ import { requireRole, type App } from './auth';
 import { APPROVERS, FIRST_STAGE, nextStatus } from './approvals';
 import { paystack } from './paystack';
 import { hashPassword } from './security';
-import { CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from './sql';
+import { CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, MAINTENANCE_FEE, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from './sql';
 
 export const manage = new Hono<App>();
 const deny = (message: string, status: 403 | 404 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
@@ -40,6 +40,10 @@ async function plan400Plus(c: Context<App>, sid: number) {
 }
 
 // ---- Public settings and departments
+manage.get('/settings/maintenance', requireRole(...STAFF), async (c) => {
+  const fee = await c.env.DB.prepare(MAINTENANCE_FEE).first<{ value: string }>();
+  return c.json({ maintenanceKobo: Number(fee?.value ?? 0) });
+});
 manage.get('/settings', async (c) => c.json({ settings: (await c.env.DB.prepare("SELECT key,value FROM settings WHERE key IN('association_name','contact_phones','support_email')").all()).results }));
 manage.get('/departments', async (c) => c.json({ departments: (await c.env.DB.prepare('SELECT id,name FROM departments WHERE active=1 ORDER BY name').all()).results }));
 const editors = requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT');

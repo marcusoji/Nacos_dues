@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fee, grossUp } from '../src/fees';
 import { nextStatus } from '../src/approvals';
 import { base32, codeAt, matchStep } from '../src/totp';
-import { APPROVE_TELLER, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from '../src/sql';
+import { APPROVE_TELLER, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAINTENANCE_FEE, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from '../src/sql';
 
 const rate = { bps: 150, flat: 10000, waiveBelow: 250000, cap: 200000 };
 assert.equal(grossUp(310000, rate), 324874);
@@ -42,6 +42,10 @@ for (const f of readdirSync('src')) for (const m of readFileSync(`src/${f}`, 'ut
 }
 assert.ok(checked > 40);
 console.log(`SQL CHECK PASSED (${checked} statements)`);
+
+db.exec("INSERT OR REPLACE INTO settings(key,value) VALUES('maintenance_fee_kobo','15000')");
+assert.equal((db.prepare(MAINTENANCE_FEE).get() as any).value, '15000');
+console.log('MAINTENANCE FEE TEST PASSED');
 
 const secret = Buffer.from('12345678901234567890').toString('hex');
 assert.equal(codeAt(secret, 1), '287082');

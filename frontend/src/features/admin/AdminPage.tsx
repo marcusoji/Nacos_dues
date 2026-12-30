@@ -679,8 +679,9 @@ const REQUEST_SECTIONS = [
 function Settings() {
   const me = useMe(); const editor = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT'); const confirm = useConfirm();
   const requests = useData<{ requests: Row[] }>('requests'); const departments = useData<{ departments: Row[] }>(editor ? 'departments/all' : null);
-  const contacts = useData<{ settings: Row[] }>('settings'); const { run, note } = useAction(() => Promise.all([requests.reload(), departments.reload(), contacts.reload()]));
-  const fee = contacts.data?.settings.find((s) => s.key === 'maintenance_fee_kobo');
+  const contacts = useData<{ settings: Row[] }>('settings'); const feeData = useData<{ maintenanceKobo: number }>('settings/maintenance');
+  const { run, note } = useAction(() => Promise.all([requests.reload(), departments.reload(), contacts.reload(), feeData.reload()]));
+  const fee = feeData.data?.maintenanceKobo;
   const sections = REQUEST_SECTIONS.filter((s) => is(me?.role, ...s.roles));
   const renameDepartment = async (r: Row) => {
     const name = await confirm({ title: 'Rename this department?', message: 'The new name appears on student records, dues and reports.', tone: 'edit', confirmLabel: 'Save name', input: { label: 'Department name', initial: r.name, required: true } });
@@ -700,7 +701,7 @@ function Settings() {
       </section>
       <section className="settings-card">
         <div className="settings-card-head"><h2>Maintenance fee</h2><p>Added to every Paystack payment. A change needs faculty president approval.</p></div>
-        {fee && <p className="settings-current">Current fee <strong>{naira(Number(fee.value))}</strong></p>}
+        {fee !== undefined ? <p className="settings-current">Current fee <strong>{naira(fee)}</strong></p> : <p className="settings-muted">{feeData.error || 'Loading current fee…'}</p>}
         {me?.role === 'SUPER_ADMIN' ? <Form label="Propose change" fields={[['amount', 'Amount (₦)', 'number']]} onSubmit={(v) => void (async () => { const ok = await confirm({ title: 'Propose this maintenance fee?', message: <>This fee is added to every Paystack payment after the faculty president approves <strong>{naira(kobo(v.amount))}</strong>.</>, tone: 'edit', confirmLabel: 'Send proposal' }); if (ok !== null) run(() => api('requests', { type: 'MAINTENANCE_FEE', amountKobo: kobo(v.amount) })); })()} /> : <p className="settings-muted">Only a super admin can propose a change.</p>}
       </section>
     </div>

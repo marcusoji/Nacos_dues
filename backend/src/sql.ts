@@ -19,6 +19,7 @@ export const CORRECT_TO_400_PLUS = `UPDATE users SET level='400', level_session_
   WHERE id=? AND role='STUDENT' AND level='400' AND (level_session_id IS NULL OR level_session_id=(SELECT id FROM academic_sessions WHERE is_current=1))`;
 // Put a student on the current session at the given level. ?1 level, ?2 student.
 export const SET_LEVEL_CURRENT = `UPDATE users SET level=?, level_session_id=(SELECT id FROM academic_sessions WHERE is_current=1) WHERE id=? AND role='STUDENT'`;
+export const MAINTENANCE_FEE = `SELECT value FROM settings WHERE key='maintenance_fee_kobo'`;
 // Current-session dues created by that registration. ?1 student.
 export const MISTAKEN_CURRENT_DUES = `SELECT o.id,d.name,
   EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id) has_payment,
