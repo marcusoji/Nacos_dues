@@ -12,15 +12,22 @@ export const GRADUATE_TO_EXT = `UPDATE users SET level='EXT', level_session_id=(
 // The latest session before the current one.
 export const PREVIOUS_SESSION = `SELECT id FROM academic_sessions WHERE is_current=0 AND label<(SELECT label FROM academic_sessions WHERE is_current=1) ORDER BY label DESC LIMIT 1`;
 export const PREVIOUS_SESSION_ROW = `SELECT id,label FROM academic_sessions WHERE is_current=0 AND label<(SELECT label FROM academic_sessions WHERE is_current=1) ORDER BY label DESC LIMIT 1`;
-// Active dues from the previous session that can be copied into the current session. ?1 source session, ?2 target session, ?3 user's departments ('' for faculty-wide).
+// Active dues from the previous session that can be copied into the current session. ?1 source session, ?2 target session, ?3 user's departments, ?4 strict officer scope.
 export const CARRY_FORWARD_CANDIDATES = `SELECT d.id,d.name,d.amount_kobo,d.maintenance_override_kobo,d.department_id,d.account_id,a.label account_label,
   (SELECT group_concat(x.department_id) FROM due_departments x WHERE x.due_id=d.id) department_ids,
   (SELECT group_concat(dp.name, ', ') FROM due_departments x JOIN departments dp ON dp.id=x.department_id WHERE x.due_id=d.id) department_names,
   (SELECT group_concat(l.level, ', ') FROM due_levels l WHERE l.due_id=d.id) levels
   FROM dues d JOIN payout_accounts a ON a.id=d.account_id
   WHERE d.session_id=?1 AND d.status='ACTIVE' AND d.legacy=0 AND a.status='ACTIVE'
-  AND (?3='' OR EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND instr(','||?3||',', ','||x.department_id||',')>0)
-    OR (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) AND d.department_id IS NOT NULL AND instr(','||?3||',', ','||d.department_id||',')>0))
+  AND (
+    (?4=1 AND (
+      (?3='' AND NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) AND d.department_id IS NULL)
+      OR (?3<>'' AND (EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND instr(','||?3||',', ','||x.department_id||',')>0)
+        OR (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) AND d.department_id IS NOT NULL AND instr(','||?3||',', ','||d.department_id||',')>0)))
+    ))
+    OR (?4=0 AND (?3='' OR EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND instr(','||?3||',', ','||x.department_id||',')>0)
+      OR (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) AND d.department_id IS NOT NULL AND instr(','||?3||',', ','||d.department_id||',')>0)))
+  )
   AND NOT EXISTS(SELECT 1 FROM dues n WHERE n.session_id=?2 AND n.replaces_due_id=d.id)
   ORDER BY d.name`;
 // Copy every eligible due when a future session is created. ?1 target session, ?2 proposer, ?3 source session.

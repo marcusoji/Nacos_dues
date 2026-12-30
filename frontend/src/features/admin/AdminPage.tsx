@@ -475,13 +475,14 @@ function StudentRegister({ rows, error }: { rows?: Row[]; error?: string }) {
 function DueForm({ sessions, accounts, run, me }: { sessions: Row[]; accounts: Row[]; run: (w: () => Promise<unknown>) => void; me: Me['user'] | undefined }) {
   const departments = useData<{ departments: Row[] }>('departments');
   const allowed = departmentIds(me);
+  const facultyOfficer = is(me?.role, 'TREASURER', 'FIN_SECRETARY') && !allowed.length;
   const options = allowed.length ? (departments.data?.departments ?? []).filter((d) => allowed.includes(d.id)) : departments.data?.departments ?? [];
   const confirm = useConfirm();
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const account = accounts.find((a) => a.id === Number(f.get('accountId')));
-    const body = { name: f.get('name'), amountKobo: kobo(String(f.get('amount'))), sessionId: Number(f.get('sessionId')), accountId: account?.id, departmentId: account?.department_id ?? null, departmentIds: f.getAll('departments').map(Number), levels: f.getAll('levels'), deadline: f.get('deadline') || undefined };
+    const body = { name: f.get('name'), amountKobo: kobo(String(f.get('amount'))), sessionId: Number(f.get('sessionId')), accountId: account?.id, departmentId: account?.department_id ?? null, departmentIds: facultyOfficer ? [] : f.getAll('departments').map(Number), levels: f.getAll('levels'), deadline: f.get('deadline') || undefined };
     const session = sessions.find((s) => s.id === body.sessionId);
     const ok = await confirm({ title: 'Add this due?', message: <>Add <strong>{String(body.name)}</strong> for {session?.label ?? 'the selected session'}. {session?.is_current ? 'It will go through the normal approval steps before students can pay it.' : 'This is an earlier session, so students request it individually and its payments do not count toward current totals.'}</>, tone: 'edit', confirmLabel: 'Add due' });
     if (ok !== null) run(() => api('dues', body));
@@ -490,7 +491,7 @@ function DueForm({ sessions, accounts, run, me }: { sessions: Row[]; accounts: R
     <label>Name <input name="name" required /></label><label>Amount (₦) <input name="amount" type="number" step="0.01" required /></label>
     <label>Session <select name="sessionId">{sessions.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label><label>Account <select name="accountId">{accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
     <label>Deadline (optional) <input name="deadline" type="date" /></label>
-    <fieldset><legend>Departments (none ticked means all your departments. Tick two or more for a merged due, which needs departmental then faculty approval.)</legend>{options.map((d) => <label key={d.id}><input type="checkbox" name="departments" value={d.id} />{d.name}</label>)}</fieldset>
+    {!facultyOfficer && <fieldset><legend>Departments (none ticked means all your departments. Tick two or more for a merged due, which needs departmental then faculty approval.)</legend>{options.map((d) => <label key={d.id}><input type="checkbox" name="departments" value={d.id} />{d.name}</label>)}</fieldset>}
     <fieldset><legend>Levels (none ticked means all)</legend>{['100', '200', '300', '400', 'EXT'].map((l) => <label key={l}><input type="checkbox" name="levels" value={l} />{l}</label>)}</fieldset>
     <button type="submit">Save due</button></form>;
 }
@@ -646,7 +647,7 @@ function RoleScope({ admin, departments, roles, save }: { admin: Row; department
   const changed = role !== admin.role || deptIds.join(',') !== initial.join(',');
   const toggle = (id: number) => setDeptIds(deptIds.includes(id) ? deptIds.filter((x) => x !== id) : [...deptIds, id]);
   return <span className="ui-actions"><select aria-label={`Role for ${admin.full_name}`} value={role} onChange={(e) => setRole(e.target.value)}>{roles.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
-    {needs && <span className={styles["dept-check-list"]} aria-label={`Departments for ${admin.full_name}`}>{departments.map(([v, t]) => <label key={v}><input type="checkbox" checked={deptIds.includes(Number(v))} onChange={() => toggle(Number(v))} />{t}</label>)}</span>}
+    {needs && <span className={styles["dept-check-list"]} aria-label={`Departments for ${admin.full_name}`}>{optional && <small>{deptIds.length ? 'Departmental dues only' : 'Faculty dues only'}</small>}{departments.map(([v, t]) => <label key={v}><input type="checkbox" checked={deptIds.includes(Number(v))} onChange={() => toggle(Number(v))} />{t}</label>)}</span>}
     {changed && <button type="button" className="ui-btn" disabled={departmental && !deptIds.length} onClick={() => save(role, needs ? deptIds : [])}>Save</button>}</span>;
 }
 function AddAdmin({ departments, roles, onCreate }: { departments: [string, string][]; roles: [string, string][]; onCreate: (v: Record<string, unknown>) => void }) {
@@ -656,7 +657,7 @@ function AddAdmin({ departments, roles, onCreate }: { departments: [string, stri
   return <form className="ui-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); onCreate({ fullName: f.get('fullName'), email: f.get('email'), role, temporaryPassword: f.get('temporaryPassword'), departmentIds: needs ? deptIds : [] }); }}>
     <label>Full name <input name="fullName" required /></label><label>Email <input name="email" type="email" required /></label>
     <label>Role <select value={role} onChange={(e) => setRole(e.target.value)}>{roles.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
-    {needs && <fieldset><legend>Departments (tick one or more)</legend>{departments.map(([v, t]) => <label key={v}><input type="checkbox" checked={deptIds.includes(Number(v))} onChange={() => toggle(Number(v))} />{t}</label>)}</fieldset>}
+    {needs && <fieldset><legend>{optional ? 'Departments (leave empty for faculty dues only)' : 'Departments (tick one or more)'}</legend>{departments.map(([v, t]) => <label key={v}><input type="checkbox" checked={deptIds.includes(Number(v))} onChange={() => toggle(Number(v))} />{t}</label>)}</fieldset>}
     <label>Temporary password (12+ characters) <input name="temporaryPassword" type="password" minLength={12} required /></label>
     <button type="submit" disabled={departmental && !deptIds.length}>Save admin</button></form>;
 }
@@ -686,7 +687,7 @@ function Administrators() {
     const ok = await confirm({ title: 'Reset two-factor authentication?', message: <>The next sign-in for <strong>{r.full_name}</strong> will not ask for an authenticator code until they set it up again.</>, tone: 'danger', confirmLabel: 'Reset 2FA' });
     if (ok !== null) run(() => api(`admins/${r.id}/reset-two-factor`));
   };
-  return <section><div className="page-header"><h1>Administrators</h1><div className="admin-page-title"><p>{d.error || (canEdit ? 'Who has elevated access. Treasurer and financial secretary have the same powers; ticking departments makes them departmental instead of faculty-wide.' : 'Read-only list of administrators and their scopes')}</p>{canEdit && <button type="button" onClick={() => setAdding(!adding)}>Add Admin</button>}</div></div>{note}<Table error={d.error} rows={d.data?.admins} columns={[...cols(['Name', 'full_name'], ['Email', 'email']), ['Role', (r) => canEditRow(r) ? <RoleScope key={`${r.role}-${r.department_ids}-${r.department_id}`} admin={r} departments={depts.slice(1)} roles={roleOptions} save={(role, departmentIds) => void saveScope(r, role, departmentIds)} /> : <span className="cell-strong">{roleLabel(r.role)}{adminDepartmentIds(r).length ? ` · ${departmentNames(r)}` : ''}</span>], ['2FA', (r) => <span className="admin-2fa"><Status value={r.two_factor ? 'ACTIVE' : 'INACTIVE'} />{canEditRow(r) && <button type="button" onClick={() => void resetTwoFactor(r)}>{r.two_factor ? 'Reset' : 'Clear'}</button>}</span>], ['', (r) => r.id === me?.id ? <span className="cell-muted">You</span> : canEditRow(r) ? <button type="button" onClick={() => void toggleAdmin(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button> : <span className="cell-muted">{canEdit && r.role === 'SUPER_ADMIN' ? 'Protected' : 'Read only'}</span>]]} />
+  return <section><div className="page-header"><h1>Administrators</h1><div className="admin-page-title"><p>{d.error || (canEdit ? 'Who has elevated access. Treasurer and financial secretary have the same powers. With no department they handle faculty dues only; with departments they handle those departmental dues only.' : 'Read-only list of administrators and their scopes')}</p>{canEdit && <button type="button" onClick={() => setAdding(!adding)}>Add Admin</button>}</div></div>{note}<Table error={d.error} rows={d.data?.admins} columns={[...cols(['Name', 'full_name'], ['Email', 'email']), ['Role', (r) => canEditRow(r) ? <RoleScope key={`${r.role}-${r.department_ids}-${r.department_id}`} admin={r} departments={depts.slice(1)} roles={roleOptions} save={(role, departmentIds) => void saveScope(r, role, departmentIds)} /> : <span className="cell-strong">{roleLabel(r.role)}{adminDepartmentIds(r).length ? ` · ${departmentNames(r)}` : ''}</span>], ['2FA', (r) => <span className="admin-2fa"><Status value={r.two_factor ? 'ACTIVE' : 'INACTIVE'} />{canEditRow(r) && <button type="button" onClick={() => void resetTwoFactor(r)}>{r.two_factor ? 'Reset' : 'Clear'}</button>}</span>], ['', (r) => r.id === me?.id ? <span className="cell-muted">You</span> : canEditRow(r) ? <button type="button" onClick={() => void toggleAdmin(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button> : <span className="cell-muted">{canEdit && r.role === 'SUPER_ADMIN' ? 'Protected' : 'Read only'}</span>]]} />
     {adding && canEdit && <AddAdmin departments={depts.slice(1)} roles={roleOptions} onCreate={(v) => run(() => api('admins', v))} />}</section>;
 }
 function CarryForward({ data, run }: { data: { from: Row | null; to: Row | null; dues: Row[] }; run: (w: () => Promise<unknown>) => void }) {

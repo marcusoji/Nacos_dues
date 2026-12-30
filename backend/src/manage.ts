@@ -14,12 +14,15 @@ const DETAIL = STAFF.filter((r) => r !== 'DEPT_ADVISOR'); // departmental adviso
 const GRADUATED_VIEW = ['SUPER_ADMIN', 'FACULTY_PRESIDENT', 'FACULTY_ADVISOR'];
 const id = z.coerce.number().int().positive();
 const scope = (u: User) => userDepartments(u).join(',');
+const isOfficer = (u: User) => u.role === 'TREASURER' || u.role === 'FIN_SECRETARY';
+const strictScope = (u: User) => +isOfficer(u);
 const inScope = (u: User, departmentId: number | null) => {
   const mine = userDepartments(u);
-  return !mine.length || (departmentId !== null && mine.includes(departmentId));
+  return mine.length ? departmentId !== null && mine.includes(departmentId) : departmentId === null;
 };
 const dueDepartments = async (db: D1Database, dueId: number) =>
   (await db.prepare('SELECT department_id FROM due_departments WHERE due_id=?').bind(dueId).all<{ department_id: number }>()).results.map((d) => d.department_id);
+const dueDepartmentIds = (childIds: number[], primary: number | null) => childIds.length ? childIds : primary === null ? [] : [primary];
 const log = (c: Context<App>, action: string, target: string, detail?: unknown) =>
   c.env.DB.prepare('INSERT INTO audit_logs(actor_id,action,target,detail) VALUES(?,?,?,?)').bind(c.get('user').id, action, target, detail ? JSON.stringify(detail) : null);
 
@@ -142,36 +145,54 @@ manage.get('/dues', staff, async (c) => {
   const dues = await c.env.DB.prepare(`SELECT dues.*,s.label session_label,
     (SELECT reason FROM approvals WHERE entity='dues' AND entity_id=dues.id ORDER BY id DESC LIMIT 1) reason,
     (SELECT group_concat(department_id) FROM due_departments x WHERE x.due_id=dues.id) department_ids
-    FROM dues JOIN academic_sessions s ON s.id=dues.session_id WHERE dues.legacy=0 AND (?1='' OR
-      EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=dues.id AND instr(','||?1||',', ','||x.department_id||',')>0)
-      OR (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=dues.id) AND (dues.department_id IS NULL OR instr(','||?1||',', ','||dues.department_id||',')>0)))
-    ORDER BY dues.id DESC`).bind(d).all();
+    FROM dues JOIN academic_sessions s ON s.id=dues.session_id WHERE dues.legacy=0 AND (
+      (?2=1 AND (
+        (?1='' AND NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=dues.id) AND dues.department_id IS NULL)
+        OR (?1<>'' AND (EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=dues.id AND instr(','||?1||',', ','||x.department_id||',')>0)
+          OR (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=dues.id) AND dues.department_id IS NOT NULL AND instr(','||?1||',', ','||dues.department_id||',')>0)))
+      ))
+      OR (?2=0 AND (?1='' OR
+        EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=dues.id AND instr(','||?1||',', ','||x.department_id||',')>0)
+        OR (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=dues.id) AND (dues.department_id IS NULL OR instr(','||?1||',', ','||dues.department_id||',')>0))))
+    ) ORDER BY dues.id DESC`).bind(d, strictScope(c.get('user'))).all();
   const edits = await c.env.DB.prepare(`SELECT e.*,d.department_id,d.name due_name,d.amount_kobo due_amount_kobo,d.deadline due_deadline,
     d.account_id due_account_id,d.maintenance_override_kobo due_maintenance_kobo,d.status due_status,s.label session_label,
     (SELECT full_name FROM users WHERE id=e.proposed_by) proposed_by_name,
     (SELECT group_concat(department_id) FROM due_departments x WHERE x.due_id=d.id) department_ids
     FROM due_edits e JOIN dues d ON d.id=e.due_id JOIN academic_sessions s ON s.id=d.session_id
-    WHERE e.status LIKE 'PENDING%' AND (?1='' OR
-      EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND instr(','||?1||',', ','||x.department_id||',')>0)
-      OR (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) AND (d.department_id IS NULL OR instr(','||?1||',', ','||d.department_id||',')>0)))`).bind(d).all();
+    WHERE e.status LIKE 'PENDING%' AND (
+      (?2=1 AND (
+        (?1='' AND NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) AND d.department_id IS NULL)
+        OR (?1<>'' AND (EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND instr(','||?1||',', ','||x.department_id||',')>0)
+          OR (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) AND d.department_id IS NOT NULL AND instr(','||?1||',', ','||d.department_id||',')>0)))
+      ))
+      OR (?2=0 AND (?1='' OR
+        EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id AND instr(','||?1||',', ','||x.department_id||',')>0)
+        OR (NOT EXISTS(SELECT 1 FROM due_departments x WHERE x.due_id=d.id) AND (d.department_id IS NULL OR instr(','||?1||',', ','||d.department_id||',')>0))))
+    )`).bind(d, strictScope(c.get('user'))).all();
   return c.json({ dues: dues.results, pendingEdits: edits.results });
 });
 manage.get('/payout-accounts', requireRole(...DETAIL), async (c) =>
-  c.json({ accounts: (await c.env.DB.prepare("SELECT id,label,account_name,account_number,department_id,status,retire_status,proposed_by,retire_by,(SELECT reason FROM approvals WHERE entity='payout_accounts' AND entity_id=payout_accounts.id ORDER BY id DESC LIMIT 1) reason FROM payout_accounts WHERE ?1='' OR department_id IS NULL OR instr(','||?1||',', ','||department_id||',')>0").bind(scope(c.get('user'))).all()).results }));
+  c.json({ accounts: (await c.env.DB.prepare("SELECT id,label,account_name,account_number,department_id,status,retire_status,proposed_by,retire_by,(SELECT reason FROM approvals WHERE entity='payout_accounts' AND entity_id=payout_accounts.id ORDER BY id DESC LIMIT 1) reason FROM payout_accounts WHERE (?2=1 AND ((?1='' AND department_id IS NULL) OR (?1<>'' AND department_id IS NOT NULL AND instr(','||?1||',', ','||department_id||',')>0))) OR (?2=0 AND (?1='' OR department_id IS NULL OR instr(','||?1||',', ','||department_id||',')>0))").bind(scope(c.get('user')), strictScope(c.get('user'))).all()).results }));
 
 const changes = z.object({ name: z.string().min(3), amountKobo: z.number().int().min(10000), deadline: z.string().date().nullable(), accountId: id, maintenanceKobo: z.number().int().min(0).nullable(), active: z.boolean() }).partial().strict();
 manage.post('/dues/:id/edits', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN'), async (c) => {
   const b = changes.parse(await c.req.json());
   const u = c.get('user'), db = c.env.DB;
   const due = await db.prepare("SELECT * FROM dues WHERE id=? AND status IN('ACTIVE','INACTIVE')").bind(id.parse(c.req.param('id'))).first<any>();
-  const deptIds = due ? await dueDepartments(db, due.id) : [];
+  const deptIds = due ? dueDepartmentIds(await dueDepartments(db, due.id), due.department_id) : [];
   const mine = userDepartments(u);
-  const visible = !due ? false : !mine.length || deptIds.some((d) => mine.includes(d));
+  const visible = !due ? false : isOfficer(u)
+    ? (mine.length ? deptIds.some((d) => mine.includes(d)) : deptIds.length === 0)
+    : !mine.length || deptIds.length === 0 || deptIds.some((d) => mine.includes(d));
   if (!due || !visible) deny('Due not found', 404);
   if (b.maintenanceKobo !== undefined && (u.role !== 'SUPER_ADMIN' || Object.keys(b).length > 1)) deny('The super admin changes the maintenance fee on its own', 403);
   if (b.accountId) {
     const account = await db.prepare("SELECT department_id FROM payout_accounts WHERE id=? AND status='ACTIVE'").bind(b.accountId).first<{ department_id: number | null }>();
-    if (!account || (account.department_id && !deptIds.includes(account.department_id))) deny('Choose an active account for this due');
+    const accountOk = !account ? false : isOfficer(u)
+      ? (mine.length ? account.department_id !== null && deptIds.includes(account.department_id) : account.department_id === null)
+      : account.department_id === null || (mine.length ? mine.includes(account.department_id) : deptIds.length === 0 || deptIds.includes(account.department_id));
+    if (!accountOk) deny('Choose an active account for this due');
   }
   // The maintenance fee goes straight to the faculty president.
   const status = b.maintenanceKobo === undefined ? FIRST_STAGE : 'PENDING_FACULTY';
@@ -183,7 +204,7 @@ manage.post('/due-edits/:id/decision', requireRole(...APPROVERS), async (c) => {
   if (!b.approve && !b.reason) deny('Give a reason for rejecting');
   const u = c.get('user'), db = c.env.DB, eid = id.parse(c.req.param('id'));
   const e = await db.prepare('SELECT e.*,d.department_id FROM due_edits e JOIN dues d ON d.id=e.due_id WHERE e.id=?').bind(eid).first<any>();
-  const deptIds = e ? await dueDepartments(db, e.due_id) : [];
+  const deptIds = e ? dueDepartmentIds(await dueDepartments(db, e.due_id), e.department_id) : [];
   const next = e ? nextStatus(e.status, u, { ...e, department_ids: deptIds }, b.approve) : null;
   if (!next) deny('Nothing here for you to approve', 403);
   const status = next === 'ACTIVE' ? 'APPROVED' : next!;

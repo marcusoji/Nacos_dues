@@ -11,6 +11,8 @@ const deny = (message: string, status: 403 | 404 | 409 | 422 = 403): never => { 
 const log = (db: D1Database, u: User, action: string, target: string, detail?: unknown) =>
   db.prepare('INSERT INTO audit_logs(actor_id,action,target,detail) VALUES(?,?,?,?)').bind(u.id, action, target, detail ? JSON.stringify(detail) : null);
 const id = z.coerce.number().int().positive();
+const isOfficer = (u: User) => u.role === 'TREASURER' || u.role === 'FIN_SECRETARY';
+const strictScope = (u: User) => +isOfficer(u);
 
 admin.post('/academic-sessions', requireRole('SUPER_ADMIN', 'FACULTY_PRESIDENT'), async (c) => {
   const { label } = z.object({ label: z.string().regex(/^\d{4}\/\d{4}$/) }).parse(await c.req.json());
@@ -95,16 +97,21 @@ admin.post('/dues', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN'), as
   const b = z.object({ name: z.string().min(3), amountKobo: z.number().int().min(10000), sessionId: id, accountId: id, departmentId: id.nullable().default(null),
     departmentIds: z.array(id).default([]), levels: z.array(z.enum(['100', '200', '300', '400', 'EXT'])).default([]), deadline: z.string().date().optional() }).parse(await c.req.json());
   const u = c.get('user'), db = c.env.DB;
-  const allowed = userDepartments(u);
+  const allowed = userDepartments(u), officer = isOfficer(u);
   let selected = [...new Set(b.departmentIds.length ? b.departmentIds : (b.departmentId ? [b.departmentId] : []))];
-  if (allowed.length) {
-    if (selected.some((d) => !allowed.includes(d))) deny('Choose only the departments you handle', 403);
-    if (!selected.length) selected = allowed;
+  if (officer) {
+    if (allowed.length) {
+      if (selected.some((d) => !allowed.includes(d))) deny('Choose only the departments you handle', 403);
+      if (!selected.length) selected = allowed;
+    } else if (selected.length) deny('Faculty-wide officers propose faculty dues only', 403);
   }
   // One department is departmental; two or more are merged and still need departmental approval.
   const dept = selected.length === 1 ? selected[0] : null;
   const account = await db.prepare("SELECT department_id FROM payout_accounts WHERE id=? AND status='ACTIVE'").bind(b.accountId).first<{ department_id: number | null }>();
-  if (!account || (account.department_id && !selected.includes(account.department_id))) deny('Choose an active account that belongs to this due', 422);
+  const accountOk = !account ? false : officer
+    ? (allowed.length ? account.department_id !== null && selected.includes(account.department_id) : account.department_id === null)
+    : selected.length ? (account.department_id === null || selected.includes(account.department_id)) : account.department_id === null;
+  if (!accountOk) deny('Choose an active account that belongs to this due', 422);
   const due = await db.prepare('INSERT INTO dues(name,amount_kobo,deadline,session_id,account_id,department_id,status,proposed_by) VALUES(?,?,?,?,?,?,?,?) RETURNING id')
     .bind(b.name, b.amountKobo, b.deadline ?? null, b.sessionId, b.accountId, dept, FIRST_STAGE, u.id).first<{ id: number }>();
   await db.batch([
@@ -122,7 +129,7 @@ const carryForwardTarget = async (db: D1Database) => {
 admin.get('/dues/carry-forward', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN'), async (c) => {
   const db = c.env.DB, { target, source } = await carryForwardTarget(db);
   if (!target || !source) return c.json({ from: source, to: target, dues: [] });
-  const { results } = await db.prepare(CARRY_FORWARD_CANDIDATES).bind(source.id, target.id, userDepartments(c.get('user')).join(',')).all();
+  const { results } = await db.prepare(CARRY_FORWARD_CANDIDATES).bind(source.id, target.id, userDepartments(c.get('user')).join(','), strictScope(c.get('user'))).all();
   return c.json({ from: source, to: target, dues: results });
 });
 // Copy selected dues from the previous session into the current one as pending proposals.
@@ -131,7 +138,7 @@ admin.post('/dues/carry-forward', requireRole('TREASURER', 'FIN_SECRETARY', 'SUP
   const db = c.env.DB, u = c.get('user'), { target, source } = await carryForwardTarget(db);
   if (!target) return deny('Make a session current first', 409);
   if (!source) return deny('There is no previous session to carry dues from', 409);
-  const { results } = await db.prepare(CARRY_FORWARD_CANDIDATES).bind(source.id, target.id, userDepartments(u).join(',')).all<{ id: number }>();
+  const { results } = await db.prepare(CARRY_FORWARD_CANDIDATES).bind(source.id, target.id, userDepartments(u).join(','), strictScope(u)).all<{ id: number }>();
   const available = new Set(results.map((d) => d.id));
   const selected = [...new Set(b.dueIds)];
   if (selected.some((dueId) => !available.has(dueId))) deny('Some selected dues are no longer available to carry forward', 409);
@@ -153,9 +160,10 @@ for (const [path, table] of [['dues', 'dues'], ['payout-accounts', 'payout_accou
     if (!b.approve && !b.reason) deny('Give a reason for rejecting', 422);
     const u = c.get('user'), db = c.env.DB, rid = id.parse(c.req.param('id'));
     const row = await db.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(rid).first<Record<string, any>>();
-    const deptIds = row && table === 'dues'
+    const childDepts = row && table === 'dues'
       ? (await db.prepare('SELECT department_id FROM due_departments WHERE due_id=?').bind(rid).all<{ department_id: number }>()).results.map((d) => d.department_id)
-      : row?.department_id ? [row.department_id] : [];
+      : [];
+    const deptIds = row && table === 'dues' ? (childDepts.length ? childDepts : row.department_id ? [row.department_id] : []) : row?.department_id ? [row.department_id] : [];
     const next = row ? nextStatus(row.status, u, { department_id: row.department_id, department_ids: deptIds, proposed_by: row.proposed_by }, b.approve) : null;
     if (!next) deny('Nothing here for you to approve');
     const stage = row!.status as string;

@@ -70,9 +70,13 @@ console.log('FILTER TEST PASSED (16 combinations)');
 const tr = { id: 1, role: 'TREASURER', department_id: 1 }, fs = { id: 2, role: 'FIN_SECRETARY', department_id: null };
 const dp = { id: 3, role: 'DEPT_PRESIDENT', department_id: 1 }, fp = { id: 4, role: 'FACULTY_PRESIDENT', department_id: null };
 const dep = { department_id: 1, proposed_by: 1 }, wide = { department_id: null, proposed_by: 1 };
+const trOther = { id: 10, role: 'TREASURER', department_id: 1 };
 assert.equal(nextStatus('PENDING_OFFICER', tr, dep, true), null); // own request
-assert.equal(nextStatus('PENDING_OFFICER', fs, dep, true), 'PENDING_DEPT');
-assert.equal(nextStatus('PENDING_OFFICER', fs, wide, true), 'PENDING_FACULTY');
+assert.equal(nextStatus('PENDING_OFFICER', trOther, dep, true), 'PENDING_DEPT');
+assert.equal(nextStatus('PENDING_OFFICER', fs, dep, true), null); // faculty officer handles faculty dues only
+assert.equal(nextStatus('PENDING_OFFICER', trOther, wide, true), null); // departmental officer handles departmental dues only
+assert.equal(nextStatus('PENDING_OFFICER', { ...trOther, department_ids: [] }, dep, true), 'PENDING_DEPT'); // legacy department_id still counts
+assert.equal(nextStatus('PENDING_OFFICER', { ...fs, department_ids: [] }, wide, true), 'PENDING_FACULTY');
 assert.equal(nextStatus('PENDING_DEPT', fp, dep, true), null); // no skipping
 assert.equal(nextStatus('PENDING_DEPT', dp, dep, true), 'PENDING_FACULTY');
 assert.equal(nextStatus('PENDING_FACULTY', fp, dep, true), 'ACTIVE');
@@ -94,9 +98,14 @@ console.log('APPROVAL TEST PASSED');
 db.exec("INSERT INTO dues(id,name,amount_kobo,session_id,account_id,status,proposed_by,department_id) VALUES(99,'Merged',300000,1,1,'PENDING_FACULTY',1,NULL)");
 db.exec('INSERT INTO due_departments(due_id,department_id) VALUES(99,1),(99,2)');
 const duesQuery = manage.split("manage.get('/dues'")[1].split('prepare(`')[1].split('`)')[0];
-const mergedRows = (depts: string) => (db.prepare(duesQuery).all(depts) as any[]).map((r) => r.id);
+const mergedRows = (depts: string) => (db.prepare(duesQuery).all(depts, 1) as any[]).map((r) => r.id);
 assert.ok(mergedRows('1').includes(99)); assert.ok(mergedRows('2').includes(99)); assert.ok(!mergedRows('3').includes(99));
-assert.deepEqual((db.prepare(duesQuery).all('1,2') as any[]).find((r) => r.id === 99).department_ids.split(',').sort(), ['1', '2']);
+assert.ok(!mergedRows('').includes(99)); // faculty officer sees faculty dues only
+assert.ok(mergedRows('').includes(1)); // a faculty due stays with the faculty officer
+assert.ok(!mergedRows('1').includes(1)); // a departmental officer does not see the faculty due
+assert.deepEqual((db.prepare(duesQuery).all('1,2', 1) as any[]).find((r) => r.id === 99).department_ids.split(',').sort(), ['1', '2']);
+const broadRows = (db.prepare(duesQuery).all('', 0) as any[]).map((r) => r.id);
+assert.ok(broadRows.includes(1) && broadRows.includes(99)); // super admin keeps the full view
 db.exec('DELETE FROM due_departments WHERE due_id=99'); db.exec('DELETE FROM dues WHERE id=99');
 console.log('MULTI-DEPARTMENT SCOPE TEST PASSED');
 
@@ -184,11 +193,12 @@ db.exec("INSERT INTO academic_sessions(id,label) VALUES(3,'2027/2028')");
 db.exec("INSERT INTO dues(id,name,amount_kobo,session_id,account_id,status,proposed_by,department_id) VALUES(200,'Carry me',500000,2,1,'ACTIVE',1,NULL)");
 db.exec('INSERT INTO due_departments(due_id,department_id) VALUES(200,1),(200,2)');
 db.exec("INSERT INTO due_levels(due_id,level) VALUES(200,'100'),(200,'200')");
-const candidates = db.prepare(CARRY_FORWARD_CANDIDATES).all(2, 3, '') as any[];
+const candidates = db.prepare(CARRY_FORWARD_CANDIDATES).all(2, 3, '', 0) as any[];
 const carryMe = candidates.find((d) => d.id === 200);
 assert.ok(carryMe); assert.equal(carryMe.department_ids, '1,2'); assert.ok(carryMe.department_names.includes('Computer Science')); assert.ok(carryMe.levels.includes('200'));
-assert.ok((db.prepare(CARRY_FORWARD_CANDIDATES).all(2, 3, '2') as any[]).find((d) => d.id === 200));
-assert.ok(!(db.prepare(CARRY_FORWARD_CANDIDATES).all(2, 3, '3') as any[]).find((d) => d.id === 200));
+assert.ok((db.prepare(CARRY_FORWARD_CANDIDATES).all(2, 3, '2', 1) as any[]).find((d) => d.id === 200));
+assert.ok(!(db.prepare(CARRY_FORWARD_CANDIDATES).all(2, 3, '3', 1) as any[]).find((d) => d.id === 200));
+assert.ok(!(db.prepare(CARRY_FORWARD_CANDIDATES).all(2, 3, '', 1) as any[]).find((d) => d.id === 200));
 const carry = (dueId: number) => {
   const inserted = (db.prepare(CARRY_FORWARD_DUE).run(3, 1, dueId, 2, 3) as any).changes;
   db.prepare(CARRY_FORWARD_DEPARTMENTS).run(3, dueId, 2);
