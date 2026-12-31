@@ -229,3 +229,6 @@ div:has(> header) > main :is(main, section, div) { min-width: 0; }
     .student-summary { grid-template-columns: 1fr; }
     .student-summary article:first-child { grid-column: auto; }
 }
+
+.ui-link { color: #1f6b46; font-weight: 700; text-decoration: underline; text-underline-offset: .18em; }
+.ui-link:hover { color: #0c3a1b; }

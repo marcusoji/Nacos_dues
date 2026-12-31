@@ -258,7 +258,7 @@ function Dashboard() {
   const error = sessions.error || summary.error || roster.error || recent.error;
   return <div className={styles.dashMain}>
     <div className={styles.dashHeader}><h1 className={styles.dashTitle}>Overview</h1><p className={styles.dashSubtitle}>Cash is grouped by payment date; expected dues by due session.</p></div>
-    <NotificationBar />
+    <NotificationBar audience="admin" />
     {error && <p role="status" className="ui-note">{error}</p>}
     {pendingDeferrals > 0 && <div className="ui-note ui-note-warning"><strong>{pendingDeferrals} deferred admission {pendingDeferrals === 1 ? 'request' : 'requests'} waiting.</strong> Collect and check the signed letter before approving. Approval deactivates the student and keeps their current level. <Link to="/admin/settings">Review in Settings</Link></div>}
     <div className={styles.statGrid}>{stats.map((stat) => <article className={styles.statCard} key={stat.label}><span className={`${styles.statIcon} ${styles[stat.tone]}`}>{DASH_ICONS[stat.icon]}</span><div className={styles.statCopy}><span className={styles.statLabel}>{stat.label}</span><strong className={styles.statValue}>{stat.value}</strong></div></article>)}</div>

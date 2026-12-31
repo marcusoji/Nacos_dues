@@ -34,7 +34,10 @@ const Bell = ({ active = false }: { active?: boolean }) => <span className={`${s
   {active && <i className={styles.pulse} aria-hidden/>}
 </span>;
 
-export function NotificationBar() {
+export type NotificationAudience = 'admin' | 'student';
+
+export function NotificationBar({ audience }: { audience: NotificationAudience }) {
+  const isAdmin = audience === 'admin';
   const [feed, setFeed] = useState<Feed>();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -69,6 +72,13 @@ export function NotificationBar() {
   const actionCount = items.filter((item) => item.kind === 'action').length;
   const updateCount = items.length - actionCount;
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
   const markRead = async (keys: string[]) => {
     if (!keys.length || busy) return;
     setBusy(true);
@@ -87,7 +97,7 @@ export function NotificationBar() {
     }
   };
 
-  if (!feed) return <section className={styles.bar} aria-label="Notifications">
+  if (!feed) return <section className={styles.bar} aria-label={isAdmin ? 'Admin notifications' : 'Your notifications'}>
     <div className={styles.summary} role="status">
       <Bell />
       <span className={styles.copy}>
@@ -97,41 +107,47 @@ export function NotificationBar() {
     </div>
   </section>;
 
-  if (!items.length) return <section className={styles.bar} aria-label="Notifications">
+  if (!items.length) return <section className={styles.bar} aria-label={isAdmin ? 'Admin notifications' : 'Your notifications'}>
     <div className={styles.summary} role="status">
       <Bell />
       <span className={styles.copy}>
-        <strong>You're all caught up</strong>
-        <span>No approvals or decisions waiting for you.</span>
+        <strong>{isAdmin ? 'Nothing needs your approval' : "You're all caught up"}</strong>
+        <span>{isAdmin ? 'No pending approvals or recent decisions.' : 'No request updates waiting for you.'}</span>
       </span>
       <span className={styles.quiet}>All clear</span>
     </div>
   </section>;
 
   const summary = actionCount
-    ? `${countLabel(actionCount, 'item needs', 'items need')} your attention`
-    : `${countLabel(items.length, 'new update', 'new updates')} for you`;
-  const sub = actionCount && updateCount
-    ? `${countLabel(updateCount, 'decision update', 'decision updates')} also waiting`
-    : actionCount ? 'Review now to clear this bar' : 'Approvals and rejections by other admins';
+    ? isAdmin ? `${countLabel(actionCount, 'approval', 'approvals')} waiting for you` : `${countLabel(actionCount, 'request', 'requests')} waiting for review`
+    : isAdmin ? countLabel(items.length, 'recent decision', 'recent decisions') : `${countLabel(items.length, 'new update', 'new updates')} on your requests`;
+  const sub = actionCount
+    ? updateCount
+      ? isAdmin ? `Includes ${countLabel(updateCount, 'recent decision', 'recent decisions')}` : `${countLabel(updateCount, 'decision update', 'decision updates')} from admins`
+      : isAdmin ? 'Open to review and clear this bar' : 'We will let you know when an admin decides'
+    : isAdmin ? 'Approvals and rejections by other admins' : 'Approvals and rejections on your requests';
   const groups: { label: string; items: Item[] }[] = [
-    { label: 'Needs your attention', items: items.filter((item) => item.kind === 'action') },
-    { label: 'Recent decisions', items: items.filter((item) => item.kind !== 'action') },
+    { label: isAdmin ? 'Needs your attention' : 'Waiting for review', items: items.filter((item) => item.kind === 'action') },
+    { label: isAdmin ? 'Recent decisions' : 'Recent updates', items: items.filter((item) => item.kind !== 'action') },
   ].filter((group) => group.items.length);
 
-  return <section className={styles.bar} aria-label="Notifications">
-    <button type="button" className={styles.summary} aria-expanded={open} aria-controls="notification-panel" onClick={() => setOpen((value) => !value)}>
+  return <section className={styles.bar} aria-label={isAdmin ? 'Admin notifications' : 'Your notifications'}>
+    <button type="button" className={styles.summary} aria-expanded={open} aria-controls="notification-panel" aria-label={`${summary}. ${sub}`} onClick={() => setOpen((value) => !value)}>
       <Bell active={actionCount > 0} />
       <span className={styles.copy} aria-live="polite">
         <strong>{summary}</strong>
         <span>{sub}</span>
+      </span>
+      <span className={styles.metrics} aria-hidden>
+        {actionCount > 0 && <span className={`${styles.metric} ${styles.metricAction}`}><b>{actionCount}</b>{isAdmin ? 'to review' : 'pending'}</span>}
+        {updateCount > 0 && <span className={`${styles.metric} ${styles.metricUpdate}`}><b>{updateCount}</b>{isAdmin ? 'decisions' : 'updates'}</span>}
       </span>
       <span className={styles.badge} aria-label={`${items.length} unread notifications`}>{items.length}</span>
       <svg className={`${styles.chevron} ${open ? styles.chevronOpen : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6"/></svg>
     </button>
     {open && <div className={styles.panel} id="notification-panel">
       <div className={styles.panelHead}>
-        <div><strong>Notifications</strong><span>Clear an item when you have read it or finished the task.</span></div>
+        <div><strong>{isAdmin ? 'Approvals & updates' : 'Your updates'}</strong><span>{isAdmin ? 'Clear an item once you have reviewed it.' : 'Clear an item once you have read it.'}</span></div>
         <button type="button" className={styles.markAll} disabled={busy} onClick={() => void markRead(items.map((item) => item.key))}>Mark all as read</button>
       </div>
       <div className={styles.list}>
@@ -144,7 +160,7 @@ export function NotificationBar() {
               <span>{item.detail}</span>
               <small>{timeAgo(item.at)}</small>
             </span>
-            <span className={styles.itemState}>{item.kind === 'action' ? 'Review' : item.kind === 'approved' ? 'Approved' : 'Rejected'}</span>
+            <span className={styles.itemState}>{item.kind === 'action' ? (isAdmin ? 'Review' : 'Pending') : item.kind === 'approved' ? 'Approved' : 'Rejected'}</span>
           </Link>)}
         </div>)}
       </div>

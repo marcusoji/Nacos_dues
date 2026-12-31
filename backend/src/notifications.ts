@@ -20,8 +20,8 @@ const inScope = (u: User, departments: number[]) => {
   const mine = userDepartments(u);
   return mine.length === 0 || departments.some((d) => mine.includes(d));
 };
-const requestLabel = (type: string, payload: Row) => type === 'OLD_DUE' ? 'Old due request'
-  : type === 'PROFILE' ? `Profile ${String(payload.field ?? 'change')} change`
+const requestLabel = (type: string, payload: Row) => type === 'OLD_DUE' ? `Old due request${payload.dueId ? ` · Earlier due #${payload.dueId}` : ''}`
+  : type === 'PROFILE' ? `Profile ${String(payload.field ?? 'change')} change${payload.value ? ` to ${payload.value}` : ''}`
   : type === 'MAINTENANCE_FEE' ? `Maintenance fee ${money(payload.amountKobo)}`
   : 'Deferred admission';
 const dueChanges = (raw: unknown) => {
