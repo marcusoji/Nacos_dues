@@ -137,6 +137,7 @@ auth.post('/auth/password', requireRole(), async (c) => {
 // First-time matric entry needs no approval; later changes go through a PROFILE request.
 auth.post('/students/me/matric', requireRole('STUDENT'), async (c) => {
   const { matricNo } = z.object({ matricNo: z.string().trim().toUpperCase().min(5) }).parse(await c.req.json());
+  if (c.get('user').matric === matricNo) return c.body(null, 204);
   await throttle(c, 'MATRIC_ADD', String(c.get('user').id), 5);
   const r = await c.env.DB.prepare('UPDATE users SET matric=? WHERE id=? AND matric IS NULL').bind(matricNo, c.get('user').id).run();
   if (!r.meta.changes) fail(422, 'Changing a matric number needs admin approval');

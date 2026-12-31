@@ -204,9 +204,14 @@ manage.post('/due-edits/:id/decision', requireRole(...APPROVERS), async (c) => {
   if (!b.approve && !b.reason) deny('Give a reason for rejecting');
   const u = c.get('user'), db = c.env.DB, eid = id.parse(c.req.param('id'));
   const e = await db.prepare('SELECT e.*,d.department_id FROM due_edits e JOIN dues d ON d.id=e.due_id WHERE e.id=?').bind(eid).first<any>();
-  const deptIds = e ? dueDepartmentIds(await dueDepartments(db, e.due_id), e.department_id) : [];
-  const next = e ? nextStatus(e.status, u, { ...e, department_ids: deptIds }, b.approve) : null;
-  if (!next) deny('Nothing here for you to approve', 403);
+  if (!e) return deny('Due change not found', 404);
+  const deptIds = dueDepartmentIds(await dueDepartments(db, e.due_id), e.department_id);
+  const next = nextStatus(e.status, u, { ...e, department_ids: deptIds }, b.approve);
+  if (!next) {
+    const prior = await db.prepare('SELECT decision FROM approvals WHERE entity=? AND entity_id=? AND admin_id=? ORDER BY id DESC LIMIT 1').bind('due_edits', eid, u.id).first<{ decision: string }>();
+    if (prior && (b.approve ? prior.decision !== 'REJECTED' : prior.decision === 'REJECTED')) return c.json({ status: e.status });
+    return deny('This due change was already reviewed or is not yours to decide', 409);
+  }
   const status = next === 'ACTIVE' ? 'APPROVED' : next!;
   const x = changes.parse(JSON.parse(e.changes));
   const cols: Record<string, unknown> = { name: x.name, amount_kobo: x.amountKobo, deadline: x.deadline, account_id: x.accountId, maintenance_override_kobo: x.maintenanceKobo, status: x.active === undefined ? undefined : x.active ? 'ACTIVE' : 'INACTIVE' };
@@ -233,8 +238,14 @@ manage.post('/payout-accounts/:id/retire/decision', requireRole(...APPROVERS), a
   if (!b.approve && !b.reason) deny('Give a reason for rejecting');
   const aid = id.parse(c.req.param('id')), u = c.get('user'), db = c.env.DB;
   const a = await db.prepare('SELECT department_id,retire_status,retire_by FROM payout_accounts WHERE id=?').bind(aid).first<{ department_id: number | null; retire_status: string | null; retire_by: number }>();
-  const next = a?.retire_status ? nextStatus(a.retire_status, u, { department_id: a.department_id, proposed_by: a.retire_by }, b.approve) : null;
-  if (!next) deny('Nothing here for you to approve', 403);
+  if (!a) return deny('Payout account not found', 404);
+  const next = a.retire_status ? nextStatus(a.retire_status, u, { department_id: a.department_id, proposed_by: a.retire_by }, b.approve) : null;
+  if (!next) {
+    const prior = await db.prepare("SELECT detail FROM audit_logs WHERE action='RETIRE_DECISION' AND target=? AND actor_id=? ORDER BY id DESC LIMIT 1").bind(String(aid), u.id).first<{ detail: string }>();
+    const previous = prior ? (() => { try { return JSON.parse(prior.detail) as { approve?: boolean }; } catch { return {}; } })() : null;
+    if (previous && previous.approve === b.approve) return c.body(null, 204);
+    return deny('This retirement was already reviewed or is not yours to decide', 409);
+  }
   const final = next === 'ACTIVE';
   if (final && (await db.prepare(IN_USE).bind(aid).first())) deny('A due now uses this account. Move it first', 409);
   await db.batch([db.prepare("UPDATE payout_accounts SET retire_status=?, status=CASE WHEN ?=1 THEN 'RETIRED' ELSE status END WHERE id=?").bind(final || next === 'REJECTED' ? null : next, +final, aid), log(c, 'RETIRE_DECISION', String(aid), b)]);

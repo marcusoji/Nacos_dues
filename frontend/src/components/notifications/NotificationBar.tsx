@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { apiClient } from '../../api/client';
+import styles from './NotificationBar.module.css';
+
+type Kind = 'action' | 'approved' | 'rejected';
+type Item = { key: string; kind: Kind; title: string; detail: string; href: string; at: string | null };
+type Feed = { items: Item[]; needsAction: number; updates: number };
+
+const parseWhen = (value: string | null) => {
+  if (!value) return null;
+  const raw = value.includes('T') ? value : value.replace(' ', 'T');
+  const date = new Date(raw.endsWith('Z') ? raw : `${raw}Z`);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+const timeAgo = (value: string | null) => {
+  const date = parseWhen(value);
+  if (!date) return '';
+  const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+  if (seconds < 60) return 'Just now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
+  return date.toLocaleDateString('en-NG', { day: '2-digit', month: 'short' });
+};
+const ICONS: Record<Kind, ReactNode> = {
+  action: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 8v4l2.8 1.7"/><circle cx="12" cy="12" r="8.4"/></svg>,
+  approved: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.2 4L19 6.8"/></svg>,
+  rejected: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg>,
+};
+const countLabel = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+export function NotificationBar() {
+  const [feed, setFeed] = useState<Feed>();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const request = useRef(0);
+
+  const load = useCallback(async () => {
+    const current = ++request.current;
+    try {
+      const next = await apiClient.request<Feed>('notifications');
+      if (current === request.current) setFeed(next);
+    } catch {
+      // A dashboard notification must never block the page behind it.
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => { if (!document.hidden) void load(); }, 30_000);
+    const refresh = () => { void load(); };
+    window.addEventListener('api:write-success', refresh);
+    window.addEventListener('notifications:refresh', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('api:write-success', refresh);
+      window.removeEventListener('notifications:refresh', refresh);
+    };
+  }, [load]);
+
+  const items = feed?.items ?? [];
+  const actionCount = items.filter((item) => item.kind === 'action').length;
+  const updateCount = items.length - actionCount;
+
+  const markRead = async (keys: string[]) => {
+    if (!keys.length || busy) return;
+    setBusy(true);
+    setFeed((current) => current ? {
+      ...current,
+      items: current.items.filter((item) => !keys.includes(item.key)),
+      needsAction: current.items.filter((item) => item.kind === 'action' && !keys.includes(item.key)).length,
+      updates: current.items.filter((item) => item.kind !== 'action' && !keys.includes(item.key)).length,
+    } : current);
+    try {
+      await apiClient.request('notifications/read', { method: 'POST', body: { keys } });
+    } catch {
+      void load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!items.length) return null;
+
+  const summary = actionCount
+    ? `${countLabel(actionCount, 'item needs', 'items need')} your attention`
+    : `${countLabel(items.length, 'new update', 'new updates')} for you`;
+  const sub = actionCount && updateCount
+    ? `${countLabel(updateCount, 'decision update', 'decision updates')} also waiting`
+    : actionCount ? 'Review now to clear this bar' : 'Approvals and rejections by other admins';
+  const groups: { label: string; items: Item[] }[] = [
+    { label: 'Needs your attention', items: items.filter((item) => item.kind === 'action') },
+    { label: 'Recent decisions', items: items.filter((item) => item.kind !== 'action') },
+  ].filter((group) => group.items.length);
+
+  return <section className={styles.bar} aria-label="Notifications">
+    <button type="button" className={styles.summary} aria-expanded={open} aria-controls="notification-panel" onClick={() => setOpen((value) => !value)}>
+      <span className={`${styles.bell} ${actionCount ? styles.bellActive : ''}`} aria-hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-2.5 7-2.5 7h17S18 16 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
+        {actionCount > 0 && <i className={styles.pulse} aria-hidden/>}
+      </span>
+      <span className={styles.copy} aria-live="polite">
+        <strong>{summary}</strong>
+        <span>{sub}</span>
+      </span>
+      <span className={styles.badge} aria-label={`${items.length} unread notifications`}>{items.length}</span>
+      <svg className={`${styles.chevron} ${open ? styles.chevronOpen : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    {open && <div className={styles.panel} id="notification-panel">
+      <div className={styles.panelHead}>
+        <div><strong>Notifications</strong><span>Clear an item when you have read it or finished the task.</span></div>
+        <button type="button" className={styles.markAll} disabled={busy} onClick={() => void markRead(items.map((item) => item.key))}>Mark all as read</button>
+      </div>
+      <div className={styles.list}>
+        {groups.map((group) => <div className={styles.group} key={group.label}>
+          <p className={styles.groupLabel}>{group.label}</p>
+          {group.items.map((item) => <Link key={item.key} className={styles.item} data-kind={item.kind} to={item.href} onClick={() => void markRead([item.key])}>
+            <span className={styles.itemIcon} aria-hidden>{ICONS[item.kind]}</span>
+            <span className={styles.itemCopy}>
+              <strong>{item.title}</strong>
+              <span>{item.detail}</span>
+              <small>{timeAgo(item.at)}</small>
+            </span>
+            <span className={styles.itemState}>{item.kind === 'action' ? 'Review' : item.kind === 'approved' ? 'Approved' : 'Rejected'}</span>
+          </Link>)}
+        </div>)}
+      </div>
+    </div>}
+  </section>;
+}

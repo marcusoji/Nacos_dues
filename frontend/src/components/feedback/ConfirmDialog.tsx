@@ -43,14 +43,19 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const textRef = useRef<HTMLInputElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const pendingRef = useRef(false);
 
   const confirm = useCallback<Confirm>((options) => new Promise((resolve) => {
-    setPending((current) => { current?.resolve(null); return { options, resolve }; });
+    // A second confirm while one is open must not stack a dialog or leave its promise hanging.
+    if (pendingRef.current) { resolve(null); return; }
+    pendingRef.current = true;
+    setPending({ options, resolve: (value) => { pendingRef.current = false; resolve(value); } });
     setValue(options.input?.initial ?? '');
   }), []);
 
   const finish = useCallback((result: string | null) => {
     setPending((current) => { current?.resolve(result); return null; });
+    pendingRef.current = false;
   }, []);
 
   useEffect(() => {

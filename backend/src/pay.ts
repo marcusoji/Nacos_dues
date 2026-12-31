@@ -25,6 +25,7 @@ pay.get('/students/me/dues', requireRole('STUDENT'), async (c) => {
 });
 pay.post('/students/me/extension', requireRole('STUDENT'), async (c) => {
   const db = c.env.DB;
+  if (c.get('user').level === 'EXT') return c.body(null, 204);
   const r = await db.prepare(GRADUATE_TO_EXT).bind(c.get('user').id).run();
   if (!r.meta.changes) deny('This is only for 400 level students after a new session starts');
   await db.prepare(SYNC).run();
@@ -122,6 +123,7 @@ pay.post('/payments/:reference/refunded', requireRole('SUPER_ADMIN', 'TREASURER'
   const mine = userDepartments(u);
   if (!payment) return deny('Payment not found', 404);
   if (mine.length && !mine.includes(payment.department_id)) return deny('Payment not found', 404);
+  if (payment.status === 'REFUNDED') return c.body(null, 204);
   if (!['DUPLICATE', 'SUCCESSFUL'].includes(payment.status)) return deny('Only a successful or flagged second payment can be marked refunded');
   await c.env.DB.batch([
     c.env.DB.prepare("UPDATE payments SET status='REFUNDED' WHERE reference=? AND status IN('DUPLICATE','SUCCESSFUL')").bind(ref),

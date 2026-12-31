@@ -9,6 +9,7 @@ import { auth, type App } from './auth';
 import { pay, settle } from './pay';
 import { paystack } from './paystack';
 import { manage } from './manage';
+import { notifications } from './notifications';
 import { requests } from './requests';
 import { tellers } from './tellers';
 
@@ -32,6 +33,7 @@ app.route('/', pay);
 app.route('/', tellers);
 app.route('/', requests);
 app.route('/', manage);
+app.route('/', notifications);
 app.notFound((c) => c.json({ message: 'Not found' }, 404));
 app.onError((err, c) => {
   if (err instanceof ZodError) return c.json({ message: 'Check the details you entered', fields: err.flatten().fieldErrors }, 422);
@@ -66,7 +68,8 @@ export default {
   async scheduled(e: ScheduledController, env: App['Bindings']) {
     if (e.cron === '0 1 * * *') {
       await env.DB.batch([env.DB.prepare('DELETE FROM login_sessions WHERE expires_at<?').bind(Date.now()), env.DB.prepare('DELETE FROM reset_tokens WHERE expires_at<?').bind(Date.now()),
-        env.DB.prepare('DELETE FROM security_events WHERE created_at<?').bind(Date.now() - 90 * 864e5)]);
+        env.DB.prepare('DELETE FROM security_events WHERE created_at<?').bind(Date.now() - 90 * 864e5),
+        env.DB.prepare("DELETE FROM notification_reads WHERE read_at<datetime('now','-90 days')")]);
       return reconcileYesterday(env);
     }
     const { results } = await env.DB.prepare("SELECT reference FROM payments WHERE status='PENDING' AND created_at>datetime('now','-2 days') ORDER BY RANDOM() LIMIT 40").all<{ reference: string }>();

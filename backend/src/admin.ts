@@ -58,8 +58,13 @@ admin.post('/session-edits/:id/decision', requireRole('FACULTY_PRESIDENT'), asyn
   const eid = id.parse(c.req.param('id')), u = c.get('user'), db = c.env.DB;
   const edit = await db.prepare('SELECT e.*,s.label current_label,s.is_current FROM session_edits e JOIN academic_sessions s ON s.id=e.session_id WHERE e.id=?').bind(eid)
     .first<{ id: number; session_id: number; previous_label: string; proposed_label: string; status: string; proposed_by: number; current_label: string; is_current: number }>();
-  const next = edit ? nextStatus(edit.status, u, { department_id: null, proposed_by: edit.proposed_by }, b.approve) : null;
-  if (!next) deny('Nothing here for you to approve', 403);
+  if (!edit) return deny('Session edit not found', 404);
+  const next = nextStatus(edit.status, u, { department_id: null, proposed_by: edit.proposed_by }, b.approve);
+  if (!next) {
+    const prior = await db.prepare('SELECT decision FROM approvals WHERE entity=? AND entity_id=? AND admin_id=? ORDER BY id DESC LIMIT 1').bind('session_edits', eid, u.id).first<{ decision: string }>();
+    if (prior && (b.approve ? prior.decision !== 'REJECTED' : prior.decision === 'REJECTED')) return c.json({ status: edit.status });
+    return deny('This session edit was already reviewed or is not yours to decide', 409);
+  }
   const status = next === 'ACTIVE' ? 'APPROVED' : next!;
   if (status === 'APPROVED') {
     if (!edit!.is_current) deny('Only the current session can be edited', 409);
@@ -77,7 +82,7 @@ admin.post('/academic-sessions/:id/current', requireRole('SUPER_ADMIN', 'FACULTY
   z.object({ confirm: z.literal(true) }).parse(await c.req.json());
   const s = await c.env.DB.prepare('SELECT promoted_at FROM academic_sessions WHERE id=?').bind(sid).first<{ promoted_at: string | null }>();
   if (!s) deny('Unknown session', 422);
-  if (s!.promoted_at) deny('This session has already been used', 409); // no going back, no double promotion
+  if (s!.promoted_at) return c.body(null, 204); // already promoted; a repeated click is a no-op
   const db = c.env.DB;
   await db.batch([...MAKE_CURRENT.map((q) => db.prepare(q).bind(sid)), db.prepare(SYNC), log(db, c.get('user'), 'SESSION_CURRENT', String(sid))]);
   return c.body(null, 204);
@@ -160,12 +165,17 @@ for (const [path, table] of [['dues', 'dues'], ['payout-accounts', 'payout_accou
     if (!b.approve && !b.reason) deny('Give a reason for rejecting', 422);
     const u = c.get('user'), db = c.env.DB, rid = id.parse(c.req.param('id'));
     const row = await db.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(rid).first<Record<string, any>>();
+    if (!row) return deny('Item not found', 404);
     const childDepts = row && table === 'dues'
       ? (await db.prepare('SELECT department_id FROM due_departments WHERE due_id=?').bind(rid).all<{ department_id: number }>()).results.map((d) => d.department_id)
       : [];
     const deptIds = row && table === 'dues' ? (childDepts.length ? childDepts : row.department_id ? [row.department_id] : []) : row?.department_id ? [row.department_id] : [];
     const next = row ? nextStatus(row.status, u, { department_id: row.department_id, department_ids: deptIds, proposed_by: row.proposed_by }, b.approve) : null;
-    if (!next) deny('Nothing here for you to approve');
+    if (!next) {
+      const prior = await db.prepare('SELECT decision FROM approvals WHERE entity=? AND entity_id=? AND admin_id=? ORDER BY id DESC LIMIT 1').bind(table, rid, u.id).first<{ decision: string }>();
+      if (prior && (b.approve ? prior.decision !== 'REJECTED' : prior.decision === 'REJECTED')) return c.json({ status: row!.status });
+      return deny('This item was already reviewed or is not yours to decide', 409);
+    }
     const stage = row!.status as string;
     if (next === 'ACTIVE' && table === 'payout_accounts') {
       const sub = await paystack<{ subaccount_code: string }>(c.env.PAYSTACK_SECRET_KEY, '/subaccount', { business_name: row!.label, settlement_bank: row!.bank_code, account_number: row!.account_number, percentage_charge: 0 });

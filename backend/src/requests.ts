@@ -65,7 +65,7 @@ requests.post('/requests', requireRole('STUDENT', 'SUPER_ADMIN'), async (c) => {
   return c.json(await db.prepare('INSERT INTO requests(type,requested_by,payload) VALUES(?,?,?) RETURNING id,status').bind(type, u.id, json).first(), 201);
 });
 
-const DECIDERS: Record<string, string[]> = { OLD_DUE: ['TREASURER', 'FIN_SECRETARY'], PROFILE: ['SUPER_ADMIN'], MAINTENANCE_FEE: ['FACULTY_PRESIDENT'], DEFER_ADMISSION: ['SUPER_ADMIN', 'FACULTY_PRESIDENT'] };
+export const DECIDERS: Record<string, string[]> = { OLD_DUE: ['TREASURER', 'FIN_SECRETARY'], PROFILE: ['SUPER_ADMIN'], MAINTENANCE_FEE: ['FACULTY_PRESIDENT'], DEFER_ADMISSION: ['SUPER_ADMIN', 'FACULTY_PRESIDENT'] };
 requests.get('/requests', requireRole(), async (c) => {
   const u = c.get('user');
   const mine = u.role === 'STUDENT' || u.role === 'SUPER_ADMIN' && c.req.query('mine') === '1';
@@ -93,8 +93,14 @@ requests.post('/requests/:id/decision', requireRole('TREASURER', 'FIN_SECRETARY'
   const b = z.object({ approve: z.boolean(), reason: z.string().trim().optional() }).parse(await c.req.json());
   const u = c.get('user'), db = c.env.DB, rid = Number(c.req.param('id'));
   const r = await db.prepare('SELECT r.*,x.department_id FROM requests r JOIN users x ON x.id=r.requested_by WHERE r.id=?').bind(rid).first<any>();
-  if (!r || r.status !== 'PENDING') return deny('This request is not waiting for review', 409);
-  if (!DECIDERS[r.type].includes(u.role) || r.requested_by === u.id || (userDepartments(u).length && !userDepartments(u).includes(r.department_id))) deny('Not allowed', 403);
+  if (!r) return deny('Request not found', 404);
+  const allowed = DECIDERS[r.type].includes(u.role) && r.requested_by !== u.id && (!userDepartments(u).length || userDepartments(u).includes(r.department_id));
+  if (!allowed) deny('Not allowed', 403);
+  if (r.status !== 'PENDING') {
+    const same = r.decided_by === u.id && (b.approve ? r.status === 'APPROVED' : r.status === 'REJECTED');
+    if (same) return c.body(null, 204);
+    return deny('This request was already reviewed', 409);
+  }
   if (!b.approve && !b.reason) deny('Give a reason for rejecting');
   const p = JSON.parse(r.payload);
   const work: D1PreparedStatement[] = [];

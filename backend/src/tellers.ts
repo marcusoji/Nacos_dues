@@ -111,7 +111,7 @@ tellers.post('/teller-requests/legacy', requireRole('STUDENT'), async (c) => {
 });
 
 // Students see their own; officers see their scope.
-const LIST = `SELECT t.id,t.bank,t.teller_number,t.paid_on,t.amount_kobo,d.amount_kobo due_kobo,t.status,t.reason,t.notes,t.photo_key,t.legacy,u.full_name,u.matric,COALESCE(t.legacy_due,d.name) due,COALESCE(t.legacy_session,s.label) session,acct.label accounting_session
+const LIST = `SELECT t.id,t.bank,t.teller_number,t.paid_on,t.amount_kobo,d.amount_kobo due_kobo,t.status,t.reason,t.reviewed_by,t.notes,t.photo_key,t.legacy,u.full_name,u.matric,COALESCE(t.legacy_due,d.name) due,COALESCE(t.legacy_session,s.label) session,acct.label accounting_session
   FROM teller_requests t JOIN obligations o ON o.id=t.obligation_id JOIN users u ON u.id=o.user_id JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id
   LEFT JOIN payments pay ON pay.teller_request_id=t.id AND pay.status='SUCCESSFUL' LEFT JOIN academic_sessions acct ON acct.id=pay.accounting_session_id
   WHERE (?1='STUDENT' AND u.id=?2 OR ?1<>'STUDENT' AND (?3='' OR instr(','||?3||',', ','||u.department_id||',')>0))`;
@@ -132,8 +132,13 @@ tellers.get('/teller-requests/:id/photo', readers, async (c) => {
 tellers.post('/teller-requests/:id/decision', officer, async (c) => {
   const b = z.object({ approve: z.boolean(), reason: z.string().trim().optional() }).parse(await c.req.json());
   const u = c.get('user'), db = c.env.DB, rid = Number(c.req.param('id'));
-  const row = await db.prepare(`${LIST} AND t.id=?4`).bind(u.role, u.id, userDepartments(u).join(','), rid).first<{ status: string; session: string; amount_kobo: number; due_kobo: number }>();
-  if (!row || row.status !== 'PENDING') return deny('This request is not waiting for review', 409);
+  const row = await db.prepare(`${LIST} AND t.id=?4`).bind(u.role, u.id, userDepartments(u).join(','), rid).first<{ status: string; session: string; amount_kobo: number; due_kobo: number; reviewed_by: number | null }>();
+  if (!row) return deny('This teller was not found', 404);
+  if (row.status !== 'PENDING') {
+    const same = row.reviewed_by === u.id && (b.approve ? row.status === 'APPROVED' : row.status === 'REJECTED');
+    if (same) return c.body(null, 204);
+    return deny('This teller was already reviewed', 409);
+  }
   if (b.approve && row.amount_kobo !== row.due_kobo) return deny('The due amount changed after this teller was sent. Reject it and ask the student to submit a new teller.', 409);
   const audit = db.prepare('INSERT INTO audit_logs(actor_id,action,target,detail) VALUES(?,?,?,?)').bind(u.id, 'TELLER_DECISION', String(rid), JSON.stringify(b));
   if (!b.approve) {

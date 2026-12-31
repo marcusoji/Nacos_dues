@@ -43,9 +43,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onActionError = (event: Event) => toast(errorText((event as CustomEvent).detail), 'error');
     const onNetworkError = () => toast('Check your connection and try again. Your details have not been lost.', 'warning', 'Network error');
+    // A later successful write supersedes the failure notice from an earlier retry.
+    const onWriteSuccess = () => setItems((current) => current.filter((item) => item.tone !== 'error' && item.tone !== 'warning'));
     window.addEventListener('api:action-error', onActionError);
     window.addEventListener('api:network-error', onNetworkError);
-    return () => { window.removeEventListener('api:action-error', onActionError); window.removeEventListener('api:network-error', onNetworkError); };
+    window.addEventListener('api:write-success', onWriteSuccess);
+    return () => { window.removeEventListener('api:action-error', onActionError); window.removeEventListener('api:network-error', onNetworkError); window.removeEventListener('api:write-success', onWriteSuccess); };
   }, [toast]);
 
   useEffect(() => () => {

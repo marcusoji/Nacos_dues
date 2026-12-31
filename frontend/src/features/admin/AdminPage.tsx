@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { apiClient } from '../../api/client';
+import { ApiError } from '../../api/errors';
 import { errorText, naira, useData } from '../../lib/useData';
 import { useSession } from '../../lib/useSession';
 import { normalizeEmail, normalizeMatric } from '../../lib/text';
 import { ConfirmProvider, useConfirm } from '../../components/feedback/ConfirmDialog';
+import { NotificationBar } from '../../components/notifications/NotificationBar';
 import { useToast } from '../../components/feedback/Toast';
 import { PAGE_ROLES } from '../../lib/adminAccess';
 import { ReportDocument } from '../../components/print/ReportDocument';
@@ -25,9 +27,13 @@ const departmentIds = (u: Me['user'] | undefined): number[] => u?.department_ids
 
 function useAction(after: () => unknown) {
   const toast = useToast();
+  const running = useRef(false);
   const run = async (work: () => Promise<unknown>, successMessage = 'Your changes were saved.') => {
+    if (running.current) return;
+    running.current = true;
     try { const result = await work(); await after(); toast(typeof result === 'string' ? result : successMessage, 'success'); }
-    catch (e) { toast(errorText(e), 'error'); }
+    catch (e) { if (!(e instanceof ApiError)) toast(errorText(e), 'error'); }
+    finally { running.current = false; }
   };
   return { run, note: null };
 }
@@ -105,29 +111,40 @@ function Form({ fields, label, onSubmit }: { fields: [name: string, label: strin
   return <form className="ui-form" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void onSubmit(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>); }}>
     {fields.map(([name, text, type]) => <label key={name}>{text} {Array.isArray(type) ? <select name={name}>{type.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select> : <input name={name} type={type ?? 'text'} step={type === 'number' ? '0.01' : undefined} required autoCapitalize={name === 'matric' ? 'characters' : undefined} onInput={name === 'matric' ? (e) => { e.currentTarget.value = normalizeMatric(e.currentTarget.value); } : name === 'email' || name === 'support_email' ? (e) => { e.currentTarget.value = normalizeEmail(e.currentTarget.value); } : undefined} />}</label>)}<button type="submit">{label}</button></form>;
 }
-function Decide({ path, run, message = 'This moves the item to the next approval stage. When it is final, it updates the live dues or account records.' }: { path: string; run: (w: () => Promise<unknown>) => void; message?: string }) {
+function Decide({ path, run, message = 'This moves the item to the next approval stage. When it is final, it updates the live dues or account records.' }: { path: string; run: (w: () => Promise<unknown>) => Promise<unknown> | void; message?: string }) {
   const confirm = useConfirm();
+  const working = useRef(false);
+  const [active, setActive] = useState<'approve' | 'reject' | null>(null);
   const decide = async (approve: boolean) => {
-    const reason = approve ? '' : await confirm({
-      title: 'Reject this item?',
-      message: 'The person who submitted it will see your reason. This decision is recorded in the audit log.',
-      tone: 'reject',
-      confirmLabel: 'Reject',
-      input: { label: 'Rejection note (the requester will see this)', required: true, multiline: true, placeholder: 'Explain what needs to change' },
-    });
-    if (reason === null) return;
-    if (approve) {
-      const ok = await confirm({
-        title: 'Approve this item?',
-        message,
-        tone: 'approve',
-        confirmLabel: 'Approve',
+    if (working.current) return;
+    working.current = true;
+    setActive(approve ? 'approve' : 'reject');
+    try {
+      const reason = approve ? '' : await confirm({
+        title: 'Reject this item?',
+        message: 'The person who submitted it will see your reason. This decision is recorded in the audit log.',
+        tone: 'reject',
+        confirmLabel: 'Reject',
+        input: { label: 'Rejection note (the requester will see this)', required: true, multiline: true, placeholder: 'Explain what needs to change' },
       });
-      if (ok === null) return;
+      if (reason === null) return;
+      if (approve) {
+        const ok = await confirm({
+          title: 'Approve this item?',
+          message,
+          tone: 'approve',
+          confirmLabel: 'Approve',
+        });
+        if (ok === null) return;
+      }
+      await run(() => api(path, { approve, reason: reason || undefined }));
+    } finally {
+      working.current = false;
+      setActive(null);
     }
-    run(() => api(path, { approve, reason: reason || undefined }));
   };
-  return <><button type="button" onClick={() => void decide(true)}>Approve</button><button type="button" className="ui-danger" onClick={() => void decide(false)}>Reject</button></>;
+  const busy = active !== null;
+  return <><button type="button" disabled={busy} onClick={() => void decide(true)}>{active === 'approve' ? 'Approving…' : 'Approve'}</button><button type="button" className="ui-danger" disabled={busy} onClick={() => void decide(false)}>{active === 'reject' ? 'Rejecting…' : 'Reject'}</button></>;
 }
 const canDecide = (me: Me['user'] | undefined, status: string, departmentId: number | null, proposer: number, departmentIdList?: unknown) => {
   if (!me || me.id === proposer) return false;
@@ -241,6 +258,7 @@ function Dashboard() {
   const error = sessions.error || summary.error || roster.error || recent.error;
   return <div className={styles.dashMain}>
     <div className={styles.dashHeader}><h1 className={styles.dashTitle}>Overview</h1><p className={styles.dashSubtitle}>Cash is grouped by payment date; expected dues by due session.</p></div>
+    <NotificationBar />
     {error && <p role="status" className="ui-note">{error}</p>}
     {pendingDeferrals > 0 && <div className="ui-note ui-note-warning"><strong>{pendingDeferrals} deferred admission {pendingDeferrals === 1 ? 'request' : 'requests'} waiting.</strong> Collect and check the signed letter before approving. Approval deactivates the student and keeps their current level. <Link to="/admin/settings">Review in Settings</Link></div>}
     <div className={styles.statGrid}>{stats.map((stat) => <article className={styles.statCard} key={stat.label}><span className={`${styles.statIcon} ${styles[stat.tone]}`}>{DASH_ICONS[stat.icon]}</span><div className={styles.statCopy}><span className={styles.statLabel}>{stat.label}</span><strong className={styles.statValue}>{stat.value}</strong></div></article>)}</div>

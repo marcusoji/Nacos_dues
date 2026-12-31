@@ -2,7 +2,7 @@ import { getApiBaseUrl } from './config';
 import { ApiError, ApiNetworkError, ApiNotConfiguredError } from './errors';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-const announce = (event: 'api:online' | 'api:network-error') => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(event)); };
+const announce = (event: 'api:online' | 'api:network-error' | 'api:write-success') => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(event)); };
 const announceActionError = (error: unknown) => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('api:action-error', { detail: error })); };
 const serverMessage = (data: unknown) => typeof data === 'object' && data !== null && 'message' in data && typeof data.message === 'string' ? data.message : undefined;
 const httpMessage = (status: number, data: unknown) => {
@@ -26,6 +26,7 @@ export type ApiClientOptions = {
 export class ApiClient {
   private readonly fetchImpl: typeof fetch;
   private readonly defaultHeaders: Headers;
+  private readonly inFlight = new Map<string, Promise<unknown>>();
 
   constructor(private readonly options: ApiClientOptions = {}) {
     // Called without a receiver: browsers throw "Illegal invocation" if fetch is called as this.fetchImpl().
@@ -34,7 +35,19 @@ export class ApiClient {
     this.defaultHeaders = new Headers(options.headers);
   }
 
-  async request<TResponse>(path: string, options: ApiRequestOptions = {}): Promise<TResponse> {
+  request<TResponse>(path: string, options: ApiRequestOptions = {}): Promise<TResponse> {
+    const method = options.method ?? 'GET';
+    if (method === 'GET' || options.signal) return this.perform<TResponse>(path, options);
+    const key = `${method} ${path} ${options.query?.toString() ?? ''} ${JSON.stringify(options.body ?? null)}`;
+    const existing = this.inFlight.get(key);
+    if (existing) return existing as Promise<TResponse>;
+    const task = this.perform<TResponse>(path, options);
+    this.inFlight.set(key, task);
+    task.then(() => undefined, () => undefined).finally(() => { if (this.inFlight.get(key) === task) this.inFlight.delete(key); });
+    return task;
+  }
+
+  private async perform<TResponse>(path: string, options: ApiRequestOptions = {}): Promise<TResponse> {
     const baseUrl = this.options.baseUrl?.trim() || getApiBaseUrl();
     if (!baseUrl) {
       console.error('[api] No API base URL is configured. Set VITE_API_BASE_URL.');
@@ -84,6 +97,7 @@ export class ApiClient {
     }
     const unsuccessfulMessage = this.options.unsuccessfulResponseMessage?.(response, data);
     if (unsuccessfulMessage) { const apiError = new ApiError(unsuccessfulMessage, response.status, data); if ((options.method ?? 'GET') !== 'GET') announceActionError(apiError); throw apiError; }
+    if ((options.method ?? 'GET') !== 'GET' && !url.pathname.endsWith('/notifications/read')) announce('api:write-success');
     return data as TResponse;
   }
 
