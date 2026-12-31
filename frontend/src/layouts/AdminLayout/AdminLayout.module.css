@@ -3120,6 +3120,37 @@
     box-shadow: var(--shadow-card-admin);
 }
 
+.adminShell :global(.settings-card-wide) {
+    grid-column: 1 / -1;
+}
+
+.adminShell :global(.settings-fee-row) {
+    display: flex;
+    align-items: flex-end;
+    gap: 1rem;
+}
+
+.adminShell :global(.settings-fee-row) :global(.settings-current),
+.adminShell :global(.settings-fee-row) :global(.settings-muted) {
+    flex: 1 1 16rem;
+    margin: 0;
+}
+
+.adminShell :global(.settings-fee-row) :global(.ui-form) {
+    display: flex;
+    flex: 1 1 24rem;
+    align-items: flex-end;
+    gap: 0.75rem;
+}
+
+.adminShell :global(.settings-fee-row) :global(.ui-form) label {
+    flex: 1 1 12rem;
+}
+
+.adminShell :global(.settings-fee-row) :global(.ui-form) button {
+    flex: 0 0 auto;
+}
+
 .adminShell :global(.settings-card-head) h2 {
     font: 600 1.15rem var(--font-heading);
     color: #14311f;
@@ -3400,6 +3431,20 @@
 
     .adminShell :global(.settings-card) {
         padding: 1.1rem;
+    }
+
+    .adminShell :global(.settings-fee-row),
+    .adminShell :global(.settings-fee-row) :global(.ui-form),
+    .adminShell :global(.settings-fee-row) :global(.ui-form) label,
+    .adminShell :global(.settings-fee-row) :global(.settings-current),
+    .adminShell :global(.settings-fee-row) :global(.settings-muted) {
+        flex: 0 0 auto;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .adminShell :global(.settings-fee-row) :global(.ui-form) button {
+        width: 100%;
     }
 }
 

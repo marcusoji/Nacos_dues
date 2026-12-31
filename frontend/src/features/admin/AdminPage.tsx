@@ -839,7 +839,7 @@ function AdminProfile({ user, run }: { user: SessionUser; run: (work: () => Prom
       <label>Full name<input value={form.fullName} onChange={(e) => update('fullName', e.target.value)} minLength={2} required /></label>
       <label>Official email<input type="email" value={form.email} onChange={(e) => update('email', normalizeEmail(e.target.value))} required /></label>
       <label>Phone number<input type="tel" value={form.phone} onChange={(e) => update('phone', e.target.value)} /></label>
-      <label>Current password<input type="password" value={form.currentPassword} onChange={(e) => update('currentPassword', e.target.value)} placeholder="Only needed to change your email" autoComplete="current-password" /></label>
+      <label>Current password<input type="password" value={form.currentPassword} onChange={(e) => update('currentPassword', e.target.value)} placeholder="Email change only" autoComplete="current-password" /></label>
       <button type="submit">Save profile</button>
     </form>
   </section>;
@@ -871,10 +871,12 @@ function Settings() {
         <TwoFactor run={run} />
         <Form label="Change password" fields={[['currentPassword', 'Current password', 'password'], ['password', 'New password', 'password']]} onSubmit={(v) => run(() => api('auth/password', v))} />
       </section>
-      <section className="settings-card">
+      <section className="settings-card settings-card-wide">
         <div className="settings-card-head"><h2>Maintenance fee</h2><p>Added to every Paystack payment. A change needs faculty president approval.</p></div>
-        {fee !== undefined ? <p className="settings-current">Current fee <strong>{naira(fee)}</strong></p> : <p className="settings-muted">{feeData.error || 'Loading current fee…'}</p>}
-        {me?.role === 'SUPER_ADMIN' ? <Form label="Propose change" fields={[['amount', 'Amount (₦)', 'number']]} onSubmit={(v) => void (async () => { const ok = await confirm({ title: 'Propose this maintenance fee?', message: <>This fee is added to every Paystack payment after the faculty president approves <strong>{naira(kobo(v.amount))}</strong>.</>, tone: 'edit', confirmLabel: 'Send proposal' }); if (ok !== null) run(() => api('requests', { type: 'MAINTENANCE_FEE', amountKobo: kobo(v.amount) })); })()} /> : <p className="settings-muted">Only a super admin can propose a change.</p>}
+        <div className="settings-fee-row">
+          {fee !== undefined ? <p className="settings-current">Current fee <strong>{naira(fee)}</strong></p> : <p className="settings-muted">{feeData.error || 'Loading current fee…'}</p>}
+          {me?.role === 'SUPER_ADMIN' ? <Form label="Propose change" fields={[['amount', 'Amount (₦)', 'number']]} onSubmit={(v) => void (async () => { const ok = await confirm({ title: 'Propose this maintenance fee?', message: <>This fee is added to every Paystack payment after the faculty president approves <strong>{naira(kobo(v.amount))}</strong>.</>, tone: 'edit', confirmLabel: 'Send proposal' }); if (ok !== null) run(() => api('requests', { type: 'MAINTENANCE_FEE', amountKobo: kobo(v.amount) })); })()} /> : <p className="settings-muted">Only a super admin can propose a change.</p>}
+        </div>
       </section>
     </div>
     {sections.map((s) => <section className="settings-card" key={s.title}>

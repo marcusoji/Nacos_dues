@@ -86,13 +86,40 @@ Matric numbers and emails must be unique. Migration `0018_identity_case` stores 
 
 | Screen | What can be edited |
 | --- | --- |
+| Your profile | Your full name, official email and phone number. Changing the email needs your current password |
+| Account security | Your password and two-factor setup |
 | General | Association name, contact phone numbers and support email |
 | Departments | Add, rename and deactivate |
 | Sessions | Add a session and set the current session |
 | Dues | Name, amount, session, departments, levels, deadline, account and active status |
 | Payout accounts | Label, bank, account number and status |
 | Fees | Maintenance fee and Paystack rate |
-| Admins and roles | Invite, assign role and scope, deactivate and reset two-factor |
+| Admins and roles | Invite, assign role and scope, edit another admin profile, deactivate and reset two-factor |
+
+### Administrator profiles
+
+- Every administrator edits their own name, official email and phone number in **Settings → Your profile**. An email change needs the current password.
+- A super admin edits any administrator profile, including another super admin.
+- The faculty president edits any administrator profile except a super admin. Only a super admin can edit another super admin.
+- The **Administrators** page has **Edit profile** on every row the signed-in admin may edit. The role and scope controls remain separate.
+- Email addresses stay unique. Every change is audited as `ADMIN_PROFILE_UPDATED` with the target and new values.
+
+### Settings page layout
+
+- The first three cards are **Your profile**, **Account security** and **Maintenance fee**.
+- Profile and security sit side by side on desktop. Maintenance fee spans the full content width so the fee summary and proposal form stay on one line.
+- Below 900px the cards become one column. The maintenance fee summary and form stack, and buttons stretch to the card width.
+- Request queues and configuration cards follow below. Each request card keeps its own search and pager.
+- All admin pages use the mobile card treatment for tables. A 390px-wide check found no horizontal page overflow on the dashboard, students, dues and sessions, transactions, report, audit logs, administrators, bank payments, settings, reconciliation, security and verify-receipt pages.
+
+### Administration handover
+
+- Use each officer's official institutional mailbox, not a personal address. Keep one account per officer and do not share a login or password. A role alias may forward to the current officer.
+- Create incoming accounts before the outgoing team leaves, assign role and scope, and have each officer change the temporary password and set up two-factor authentication.
+- Add the incoming super admin from an existing super-admin account. Confirm at least two active super admins can sign in before deactivating anyone.
+- Deactivate outgoing accounts instead of deleting them. Deactivation ends their sessions and keeps the audit trail.
+- Hand over Paystack, Resend, Cloudflare, D1 backups, the domain and the password manager separately. Rotate secrets the outgoing officer could read.
+- The system does not transfer mailbox ownership or rotate provider secrets automatically. Those remain IT handover tasks.
 
 
 ## 4. Roles and scope
@@ -111,13 +138,14 @@ The server enforces every rule. Hiding a link is not protection: a direct API ca
 | Check pending | Yes | No | No | Yes | Yes | No | No |
 | Reconcile | Yes | No | No | Yes | Yes | No | No |
 | Maintenance fee | Propose | Approve | No | No | No | No | No |
-| Student records | Yes | No | No | No | No | No | No |
-| Admins and roles | Yes | Yes* | No | No | No | No | No |
-| Settings | Yes | Yes | No | No | No | No | No |
+| Student records | Yes | Yes | No | No | No | No | No |
+| Admin profiles | All | All except super admins | No | No | No | No | No |
+| Admins and roles | Yes | Yes* | No | No | No | No | Read only |
+| Settings | Own + system | Own + system | Own only | Own only | Own only | Own only | Own only |
 
-\* The faculty president cannot change, deactivate or remove a super-admin row.
+\* The faculty president cannot change, deactivate, reset two-factor for, or edit the profile of a super-admin row. Only a super admin can edit another super admin.
 
-A treasurer or financial secretary may propose dues and accounts. Any item that involves departments goes to the relevant departmental president first, then to the faculty president for final approval. A faculty-wide item goes straight to the faculty president. There is no second-officer stage. Nobody approves their own proposal, and the faculty president needs no further permission.
+A treasurer or financial secretary may propose dues and accounts. Any item that involves departments goes to the relevant departmental president first, then to the faculty president for final approval. A faculty-wide item goes straight to the faculty president. There is no separate officer stage between the proposer and the first president. Nobody approves their own proposal, and the faculty president needs no further permission.
 
 ### Navigation by role
 
@@ -165,7 +193,7 @@ A treasurer or financial secretary may propose dues and accounts. Any item that 
 | Deferred admission | Super admin or faculty president decides |
 | Teller payment | Treasurer or financial secretary decides |
 
-If a super admin creates a faculty-wide or departmental due, it follows the same scope rule: departmental items start with the departmental president, then the faculty president; faculty-wide items go straight to the faculty president. There is no officer approval stage.
+If a super admin creates a faculty-wide or departmental due, it follows the same scope rule: departmental items start with the departmental president, then the faculty president; faculty-wide items go straight to the faculty president. There is no separate officer stage between the proposer and the first president.
 
 ### Decision rules
 
@@ -478,7 +506,7 @@ The running system includes:
 - Payout account creation, Paystack subaccount creation, account retirement and scope checks.
 - Sessions, current-session promotion, 400++ and EXT handling, and deferred admission.
 - Reports, CSV/PDF export, reconciliation, audit logs and security events.
-- Admin management, role and department scope, two-factor reset and super-admin protection.
+- Admin management, role and department scope, administrator profile editing, two-factor reset and super-admin protection.
 - Notification feed with pending-action persistence.
 - Approval and rejection across dues, due edits, accounts, retirements, requests, tellers and session edits.
 
@@ -497,11 +525,13 @@ The release gate is:
 - Backend typecheck passes.
 - Backend tests pass, including SQL, teller, approval, multi-department scope, double-pay/arrears, graduate extension, 400++ correction, profile level change, carry forward, automatic carry forward, extension reversion and deferred-level groups.
 - Frontend production build passes.
-- Approval unit tests cover direct president routing, merged and faculty-wide scope, self-approval refusal, wrong-department refusal, rejection and legacy-stage removal.
+- Approval unit tests cover departmental-to-faculty routing, merged and faculty-wide scope, self-approval refusal, wrong-department refusal, rejection and legacy-stage removal.
 - An authentication audit covered 38 checks across registration validation, duplicate identity, role injection, login, tampered sessions, role gates, SQL-shaped login input, CSRF/origin checks, email and password changes, logout and brute-force throttling.
 - Admin authentication checks covered temporary-password enforcement, 2FA setup and confirmation, missing-code refusal, one-time code replay refusal, and single-session enforcement for staff.
 - A due edit was tested against an account retired while the edit was pending. The edit now returns `409` and leaves the due on its previous account.
 - A Playwright pass checked that departmental officers see only the dues and payout accounts they can act on, and that account choices are filtered to their scope.
+- Admin profile permission checks passed: a faculty president receives `403` when editing a super admin, can edit a non-super-admin, and a super admin can edit another super admin. Duplicate emails return `422`.
+- A 390px-wide Playwright pass covered all admin pages. No page overflowed horizontally, the first three Settings cards stack correctly, and the administrator profile dialog fits the viewport.
 
 ### Manual acceptance checks
 
