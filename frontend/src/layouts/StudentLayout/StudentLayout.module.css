@@ -2243,3 +2243,62 @@
         display: none;
     }
 }
+
+/* Mobile form and request-row reflow */
+@media (max-width: 768px) {
+    .studentLayout :global(.bank-payments-container-input) {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .studentLayout :global(.bank-payments-container-top) {
+        align-items: stretch;
+    }
+
+    .studentLayout :global(.bank-payments-container) form {
+        padding: 1.25rem 1rem;
+    }
+
+    .studentLayout :global(.profile-request-row) {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.85rem;
+    }
+
+    .studentLayout :global(.profile-request-row) > div {
+        min-width: 0;
+    }
+
+    .studentLayout :global(.profile-request-row) button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .studentLayout :global(.student-logout) {
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .studentLayout :global(.hero-dues-btn),
+    .studentLayout :global(.payment-history-btn),
+    .studentLayout :global(.back-to-dashboard),
+    .studentLayout :global(.receipt-actions) :global(.dues-action),
+    .studentLayout :global(.edit-profile-form-buttons) button {
+        min-height: 44px;
+    }
+}
+
+
+@media (max-width: 768px) {
+    .studentLayout :global(.due-row-actions) :global(.hero-dues-btn),
+    .studentLayout :global(.history-row-side) :global(.payment-history-btn) {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 768px) {
+    .studentLayout :global(.nav-logos) {
+        min-height: 44px;
+    }
+}

@@ -57,18 +57,43 @@ const NUMERIC = /(amount|₦|expected|collected|outstanding|students|unpaid|coun
 const MONEY_KEYS = new Set(['expected', 'collected', 'outstanding']);
 
 const PAGE_SIZE = 50;
+const MOBILE_PAGE_SIZE = 10;
+function useTablePageSize() {
+  const query = '(max-width: 640px)';
+  const [size, setSize] = useState(() => (typeof window !== 'undefined' && window.matchMedia(query).matches ? MOBILE_PAGE_SIZE : PAGE_SIZE));
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const sync = () => setSize(media.matches ? MOBILE_PAGE_SIZE : PAGE_SIZE);
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+  return size;
+}
+
 function Table({ rows, columns, error, empty = 'Nothing to show yet.', className }: { error?: string; rows?: Row[]; columns: [string, (r: Row) => ReactNode][]; empty?: string; className?: string }) {
   const allRows = rows ?? [];
-  const pageCount = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
+  const pageSize = useTablePageSize();
+  const pageCount = Math.max(1, Math.ceil(allRows.length / pageSize));
   const [page, setPage] = useState(0);
   const firstRow = allRows[0]?.id ?? allRows[0]?.reference ?? allRows[0]?.created_at ?? '';
   const rowSignature = `${allRows.length}:${firstRow}`;
   const currentPage = Math.min(page, pageCount - 1);
-  const firstVisible = currentPage * PAGE_SIZE;
-  const lastVisible = (currentPage + 1) * PAGE_SIZE;
+  const firstVisible = currentPage * pageSize;
+  const lastVisible = (currentPage + 1) * pageSize;
   const tableRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { setPage(0); }, [rowSignature]);
-  useEffect(() => { tableRef.current?.scrollTo({ top: 0 }); }, [currentPage]);
+  const pageMounted = useRef(false);
+  useEffect(() => { setPage(0); }, [rowSignature, pageSize]);
+  useEffect(() => {
+    tableRef.current?.scrollTo({ top: 0 });
+    if (!pageMounted.current) {
+      pageMounted.current = true;
+      return;
+    }
+    if (tableRef.current) {
+      const top = tableRef.current.getBoundingClientRect().top + window.scrollY - 76;
+      window.scrollTo({ top, behavior: 'smooth' });
+    }
+  }, [currentPage]);
   return <div className={`${styles.tableCard} ${className ?? ''}`}>
     <div ref={tableRef} className={`${styles.tableWrap} ui-table`}>
       <table><thead><tr>{columns.map(([h], i) => <th key={`${h}-${i}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{h}</th>)}</tr></thead>
@@ -84,7 +109,7 @@ function Table({ rows, columns, error, empty = 'Nothing to show yet.', className
           </div></td></tr>}</tbody></table>
     </div>
     {pageCount > 1 && <div className={styles.pagination} role="navigation" aria-label="Table pagination">
-      <span className={styles.paginationInfo} aria-live="polite">Showing <strong>{currentPage * PAGE_SIZE + 1}–{Math.min((currentPage + 1) * PAGE_SIZE, allRows.length)}</strong> of <strong>{allRows.length}</strong></span>
+      <span className={styles.paginationInfo} aria-live="polite">Showing <strong>{currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, allRows.length)}</strong> of <strong>{allRows.length}</strong></span>
       <div className={styles.paginationActions}>
         <button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
         <span className={styles.pageCount}>Page <strong>{currentPage + 1}</strong> of {pageCount}</span>

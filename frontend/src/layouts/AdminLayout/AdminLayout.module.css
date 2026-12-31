@@ -3528,3 +3528,61 @@
         flex: 1 1 100%;
     }
 }
+
+/* Mobile touch targets and compact data fixes */
+@media (max-width: 768px) {
+    .adminShell button {
+        min-height: 44px;
+    }
+
+    .adminShell :global(.ui-table) tbody td a,
+    .adminShell :global(.ui-table) tbody td button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 44px;
+    }
+
+    .adminShell [class*="studentEdit"] {
+        width: 44px;
+        height: 44px;
+        min-height: 44px;
+    }
+
+    .adminShell :global(.due-manage) summary {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    .adminShell :global(.pending-change-values) {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .adminShell :global(.pending-change-value) {
+        grid-template-columns: minmax(4.5rem, 6rem) minmax(0, 1fr) auto minmax(0, 1fr);
+        gap: 0.25rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .adminShell :global(.ui-table) tbody td[data-label="What will change"] {
+        display: block;
+        text-align: left;
+    }
+
+    .adminShell :global(.ui-table) tbody td[data-label="What will change"]::before {
+        display: block;
+        width: auto;
+        padding: 0 0 0.4rem;
+        text-align: left;
+    }
+}
+
+@media (max-width: 768px) {
+    .adminShell :global(header .logo) {
+        min-height: 44px;
+    }
+}

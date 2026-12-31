@@ -696,3 +696,32 @@
         display: none !important;
     }
 }
+
+
+@media (max-width: 768px) {
+    .exports :global(.ui-actions a),
+    .exports :global(.ui-actions button) {
+        min-height: 44px;
+    }
+
+    .textLink {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding-top: 0;
+    }
+
+    .reset {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 768px) {
+    .pager button {
+        min-height: 44px;
+    }
+
+    .field select {
+        min-height: 44px;
+    }
+}

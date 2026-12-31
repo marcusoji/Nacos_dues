@@ -1479,3 +1479,73 @@
         animation-duration: 1.6s;
     }
 }
+
+@media (max-width: 768px) {
+    .appShell :global(.password-input-wrapper) input {
+        padding-right: 3.25rem !important;
+    }
+
+    .appShell :global(.password-toggle-btn) {
+        right: 0.35rem;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0;
+    }
+
+    .appShell :global(.create-account-section) form a,
+    .appShell :global(.log-in-section) form a,
+    .appShell :global(.forgot-password-section) form a {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+    }
+
+    .appShell :global(.log-in-section) form :global(.forgot-password) {
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 480px) {
+    .appShell :global(.verify-receipt-form) {
+        flex-direction: column;
+        gap: 0.7rem;
+    }
+
+    .appShell :global(.verify-receipt-form) input {
+        flex: 0 0 auto;
+        width: 100%;
+        height: 3.5rem;
+        min-height: 3.5rem;
+        padding: 0 1rem;
+        border-radius: var(--radius-md);
+        font-size: 1rem;
+    }
+
+    .appShell :global(.verify-receipt-form) button {
+        width: 100%;
+        height: 3.5rem;
+        border-radius: var(--radius-md);
+        font-size: 1rem;
+    }
+}
+
+
+@media (max-width: 768px) {
+    .appShell :global(.two-fa-set-up) {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 768px) {
+    .appShell :global(.search-container) {
+        min-height: 44px;
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+
+    .appShell :global(.search) {
+        min-height: 44px;
+        align-self: stretch;
+    }
+}

@@ -1132,3 +1132,85 @@
         transform: translateY(-8px);
     }
 }
+/* Mobile navigation and auth touch-target polish */
+@media (max-width: 768px) {
+    .authLayout :global(.landing-header):global(.nav-open) :global(.landing-nav-menu) {
+        justify-content: flex-start;
+        padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-links) {
+        flex: 0 0 auto;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 0.55rem;
+        margin-top: 1.5rem;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-links) a {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        width: 100% !important;
+        padding: 0.95rem 1rem;
+        border: 1px solid #e3ebe5;
+        border-radius: 0.85rem;
+        background: #f6fbf7;
+        color: #14311f;
+        font-size: 1.05rem;
+        font-weight: 700;
+        text-align: left;
+        text-decoration: none;
+        white-space: normal;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-links) a::after {
+        content: "→";
+        color: var(--color-primary);
+        font-size: 1.15rem;
+        line-height: 1;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-sign-up) {
+        margin-top: auto;
+        padding-top: 1.5rem;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-get-started) {
+        display: none;
+    }
+
+    .authLayout :global(.landing-nav-menu) :global(.nav-log-in) {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 48px;
+        padding: 0.75rem 1rem;
+        border: 1.5px solid var(--color-primary);
+        border-radius: 0.75rem;
+        background: var(--color-white);
+        color: var(--color-primary);
+        font-size: 0.95rem;
+        font-weight: 700;
+        text-align: center;
+        text-decoration: none;
+    }
+}
+
+@media (max-width: 768px) {
+    .authLayout :global(.landing-nav-menu) :global(.nav-create-account) {
+        background: var(--color-primary);
+        border-color: var(--color-primary);
+        color: var(--color-white);
+    }
+}
+
+@media (max-width: 768px) {
+    .authLayout :global(.logo-link),
+    .authLayout :global(.nav-logos) {
+        min-height: 44px;
+    }
+}

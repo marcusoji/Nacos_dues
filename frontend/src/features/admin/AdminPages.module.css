@@ -138,3 +138,70 @@ th { color:#fff; background:#0c3a1b; border-bottom:1px solid #0c3a1b; font-weigh
 }
 
 .transactionDue { display: block; width: 10rem; max-width: 10rem; white-space: normal; line-height: 1.35; }
+
+@media (max-width: 640px) {
+    .deptTicks {
+        font-size: 0.6rem;
+    }
+
+    .deptTicks span:nth-child(even) {
+        display: none;
+    }
+}
+
+
+@media (max-width: 768px) {
+    .paginationActions button {
+        min-height: 44px;
+    }
+
+    .tableWrap tbody td button,
+    .tableWrap tbody td a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 44px;
+    }
+}
+
+
+@media (max-width: 640px) {
+    .statGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .statCard {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.6rem;
+        padding: 1rem;
+    }
+
+    .statIcon {
+        flex: 0 0 2.35rem;
+        width: 2.35rem;
+        height: 2.35rem;
+    }
+
+    .statLabel {
+        font-size: 0.76rem;
+        white-space: normal;
+    }
+
+    .statValue {
+        font-size: 1.25rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .tableWrap select {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 640px) {
+    .tableWrap tr.printRow {
+        display: none;
+    }
+}
