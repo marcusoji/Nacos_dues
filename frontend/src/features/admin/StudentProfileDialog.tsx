@@ -86,6 +86,7 @@ export function StudentProfileDialog({ studentId, departments, onClose, onSaved 
         <label className={styles.active}><input type="checkbox" checked={form.active} onChange={(e) => update('active', e.target.checked)} /><span>Account is active</span></label>
         {changingToPlus && <p className={styles.warning}>Setting 400++ moves this student to the previous session and removes unpaid current-session dues. A payment or teller on a current-session due will block the save.</p>}
         {leavingPlus && <p className={styles.warning}>Leaving 400++ puts this student on the current session and adds current-session dues.</p>}
+        {!form.active && <p className={styles.warning}>This student is deactivated. Their current level is kept. Reactivating returns them at the same level in the current session, so use this after an approved deferment.</p>}
         <div className={styles.actions}>
           <button type="button" className={styles.cancel} onClick={onClose}>Cancel</button>
           <button type="submit" className={styles.save} disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>

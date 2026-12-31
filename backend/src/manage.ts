@@ -290,7 +290,15 @@ manage.patch('/students/:id', editors, async (c) => {
     if (!current) return deny('No current session is set', 409);
     work.push(db.prepare(SET_LEVEL_CURRENT).bind(b.level, sid));
     work.push(db.prepare(SYNC));
-  } else if (student.department_id !== b.departmentId || (!student.active && b.active)) {
+  } else if (!student.active && b.active) {
+    if (previousLevel === '400++') {
+      work.push(db.prepare(SET_LEVEL_400_PLUS).bind(sid));
+    } else {
+      if (!current) return deny('No current session is set', 409);
+      work.push(db.prepare('UPDATE users SET level_session_id=? WHERE id=?').bind(current.id, sid));
+      work.push(db.prepare(SYNC));
+    }
+  } else if (student.department_id !== b.departmentId) {
     work.push(db.prepare(SYNC));
   }
   if (b.email !== student.email || !b.active) work.push(db.prepare('DELETE FROM login_sessions WHERE user_id=?').bind(sid));

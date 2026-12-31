@@ -130,3 +130,9 @@ th { color:#fff; background:#0c3a1b; border-bottom:1px solid #0c3a1b; font-weigh
 .dept-check-list { display:flex; flex-wrap:wrap; gap:.35rem .8rem; align-items:center; max-width:22rem; }
 .dept-check-list small { flex-basis:100%; font-size:.7rem; color:#6b776f; }
 .dept-check-list label { display:flex; align-items:center; gap:.3rem; font-size:.72rem; color:#3f4a43; white-space:nowrap; }
+
+.letter-link {
+    color: var(--color-primary-dark);
+    font-weight: 700;
+    text-decoration: underline;
+}

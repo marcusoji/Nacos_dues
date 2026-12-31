@@ -118,9 +118,9 @@ tellers.post('/teller-requests/:id/decision', officer, async (c) => {
   } else {
     const ref = `TLR-${rid}-${randomBytes(6).toString('hex')}`;
     const code = `NCS-${row.session.slice(2, 4)}-${randomBytes(5).toString('hex').toUpperCase()}`;
-    const binds = [[rid, ref], [rid, ref, u.id, code], [rid, ref, u.id]];
+    const binds = [[rid, ref], [rid, ref, u.id, code], [rid, ref, u.id], [rid]];
     // Each statement gets the placeholders up to the highest number it uses.
-    await db.batch([db.prepare(APPROVE_TELLER[0]).bind(...binds[0]), db.prepare(APPROVE_TELLER[1]).bind(...binds[1]), db.prepare(APPROVE_TELLER[2]).bind(...binds[2]), audit]);
+    await db.batch([db.prepare(APPROVE_TELLER[0]).bind(...binds[0]), db.prepare(APPROVE_TELLER[1]).bind(...binds[1]), db.prepare(APPROVE_TELLER[2]).bind(...binds[2]), db.prepare(APPROVE_TELLER[3]).bind(...binds[3]), audit]);
   }
   return c.body(null, 204);
 });

@@ -4,6 +4,7 @@ import { apiClient } from '../../../api/client';
 import { errorText, useData } from '../../../lib/useData';
 import { useSession } from '../../../lib/useSession';
 import styles from './EditProfile.module.css';
+import { DeferAdmissionDialog } from './DeferAdmissionDialog';
 
 const locked = [['matric', 'Matric Number'], ['department', 'Department'], ['level', 'Level']] as const;
 
@@ -11,8 +12,8 @@ export function EditProfilePage() {
   const me = useSession();
   const departments = useData<{ departments: { id: number; name: string }[] }>('departments');
   const dues = useData<{ dues: unknown[]; canExtend: boolean }>('students/me/dues');
-  const requests = useData<{ requests: { id: number; type: string; payload: string; status: string; reason: string | null }[] }>('requests');
-  const [message, setMessage] = useState('');
+  const requests = useData<{ requests: { id: number; type: string; payload: string; status: string; reason: string | null; letter_name: string | null }[] }>('requests');
+  const [message, setMessage] = useState(''); const [deferring, setDeferring] = useState(false);
   const [tone, setTone] = useState<'info' | 'success' | 'error'>('info');
   const user = me.data?.user;
   const currentLevel = user?.level === '400' && dues.data?.canExtend ? '400++' : user?.level ?? '';
@@ -38,6 +39,8 @@ export function EditProfilePage() {
   return <main className={styles.page}><div className="mobile-profile-nav"><Link to="/student/dashboard"><div><img src="/assets/icons/dashboard-student-nav.svg" alt="" /></div><span>Dashboard</span></Link><Link to="/student/bank-payments"><div><img src="/assets/icons/bank-payments-student-nav.svg" alt="" /></div><span>Bank Payments</span></Link></div><h1>Edit Profile</h1>
     <p role="status" className={`ui-note ui-note-${me.error ? 'error' : tone}`}>{message || me.error || 'Matric number, department and level changes need admin approval.'}</p>
     <p className="ui-note ui-note-info">400++ is for students who finished 400 level earlier. It does not add current-session dues. Choosing 400 or EXT from 400++ adds current-session dues after approval.</p>
+    <section className="profile-requests"><div className="profile-request-row"><div><p className="cell-strong">Deferred admission</p><p className="cell-sub">Deferring keeps your current level when you return. Attach your signed letter of deferment and submit the signed copy to NACOS before an admin can approve it.</p></div><button type="button" className="ui-btn" onClick={() => setDeferring(true)}>Request deferred admission</button></div></section>
+    {deferring && <DeferAdmissionDialog onClose={() => setDeferring(false)} onCreated={() => { setDeferring(false); setMessage('Deferment request sent. It is waiting for the super admin or faculty president.'); setTone('success'); void requests.reload(); }} />}
     {user && departments.data && <form className="edit-profile-form" onSubmit={save}>
       <h2 className="edit-section-title">Personal details</h2><p className="edit-section-note">Your name, email and phone number update straight away. The fields below that are marked for approval are sent to an admin.</p>
       <div className="edit-profile-form-input-container">
@@ -49,5 +52,5 @@ export function EditProfilePage() {
       <h2 className="edit-section-title">Account security</h2><p className="edit-section-note">Enter your current password to change your email, or to set a new password.</p>
       <div className="edit-profile-form-input-container">{field('currentPassword', 'Current Password', '', 'password')}{field('password', 'New Password', '', 'password')}</div>
       <div className="edit-profile-form-buttons"><button type="submit" className="edit-profile-form-buttons-edit-changes">Save Changes</button><button type="reset">Revert Changes</button></div></form>}
-    {!!requests.data?.requests.length && <section className="profile-requests"><h2>Your requests</h2>{requests.data.requests.map((r) => <div className="profile-request-row" key={r.id}><div><p className="cell-strong">{r.type.replaceAll('_', ' ').toLowerCase()}</p><p className="cell-sub">{r.reason || 'Waiting for admin approval.'}</p></div><span className={`status-pill ${r.status === 'APPROVED' ? 'is-success' : r.status === 'REJECTED' ? 'is-danger' : 'is-warning'}`}>{r.status.toLowerCase()}</span></div>)}</section>}</main>;
+    {!!requests.data?.requests.length && <section className="profile-requests"><h2>Your requests</h2>{requests.data.requests.map((r) => <div className="profile-request-row" key={r.id}><div><p className="cell-strong">{r.type.replaceAll('_', ' ').toLowerCase()}</p><p className="cell-sub">{r.reason || 'Waiting for admin approval.'}</p>{r.letter_name && <a className="ui-btn" href={`/api/v1/requests/${r.id}/letter`} target="_blank" rel="noreferrer">View signed letter</a>}</div><span className={`status-pill ${r.status === 'APPROVED' ? 'is-success' : r.status === 'REJECTED' ? 'is-danger' : 'is-warning'}`}>{r.status.toLowerCase()}</span></div>)}</section>}</main>;
 }

@@ -4,7 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import { requireRole, throttle, userDepartments, type App } from './auth';
 import { grossUp } from './fees';
 import { paystack } from './paystack';
-import { GRADUATE_TO_EXT, SYNC } from './sql';
+import { GRADUATE_TO_EXT, REVERT_EXTENSION, SYNC } from './sql';
 
 export const pay = new Hono<App>();
 const deny = (message: string, status: 401 | 403 | 404 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
@@ -65,7 +65,7 @@ pay.post('/payments', requireRole('STUDENT'), async (c) => {
 /** The only place a payment becomes successful. Always asks Paystack; safe to repeat. */
 export async function settle(env: App['Bindings'], reference: string) {
   const db = env.DB;
-  const p = await db.prepare(`SELECT p.id,p.status,p.obligation_id,p.due_kobo,p.due_kobo+p.maintenance_kobo+p.fee_kobo total,u.full_name name,u.matric,dp.name department,d.name due,s.label session
+  const p = await db.prepare(`SELECT p.id,p.status,p.obligation_id,o.user_id,p.due_kobo,p.due_kobo+p.maintenance_kobo+p.fee_kobo total,u.full_name name,u.matric,dp.name department,d.name due,s.label session
     FROM payments p JOIN obligations o ON o.id=p.obligation_id JOIN users u ON u.id=o.user_id LEFT JOIN departments dp ON dp.id=u.department_id JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id WHERE p.reference=?`).bind(reference).first<Record<string, any>>();
   if (!p) return 'UNKNOWN';
   if (p.status !== 'PENDING' && p.status !== 'FAILED') return p.status as string;
@@ -75,7 +75,8 @@ export async function settle(env: App['Bindings'], reference: string) {
   try {
     await db.batch([
       db.prepare("UPDATE payments SET status='SUCCESSFUL', paid_at=CURRENT_TIMESTAMP WHERE id=?").bind(p.id),
-      db.prepare('INSERT OR IGNORE INTO receipts(code,payment_id,snapshot) VALUES(?,?,?)').bind(`NCS-${p.session.slice(2, 4)}-${randomBytes(5).toString('hex').toUpperCase()}`, p.id, snapshot)]);
+      db.prepare('INSERT OR IGNORE INTO receipts(code,payment_id,snapshot) VALUES(?,?,?)').bind(`NCS-${p.session.slice(2, 4)}-${randomBytes(5).toString('hex').toUpperCase()}`, p.id, snapshot),
+      db.prepare(REVERT_EXTENSION).bind(p.user_id)]);
     return 'SUCCESSFUL';
   } catch (e) {
     if (!String(e).includes('UNIQUE')) throw e;

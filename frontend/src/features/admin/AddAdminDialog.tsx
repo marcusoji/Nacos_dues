@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { apiClient } from '../../api/client';
 import { errorText } from '../../lib/useData';
-import styles from './AddAdminDialog.module.css';
+import styles from '../../components/feedback/FormDialog.module.css';
 
 type Department = { id: number; name: string };
 type RoleOption = [string, string];

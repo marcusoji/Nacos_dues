@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { errorText, naira, useData } from '../../lib/useData';
 import { useSession } from '../../lib/useSession';
@@ -108,7 +108,7 @@ function Decide({ path, run, message = 'This moves the item to the next approval
       message: 'The person who submitted it will see your reason. This decision is recorded in the audit log.',
       tone: 'reject',
       confirmLabel: 'Reject',
-      input: { label: 'Reason for rejecting', required: true, multiline: true, placeholder: 'Explain what needs to change' },
+      input: { label: 'Rejection note (the requester will see this)', required: true, multiline: true, placeholder: 'Explain what needs to change' },
     });
     if (reason === null) return;
     if (approve) {
@@ -207,6 +207,8 @@ function Dashboard() {
   const canListStudents = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'DEPT_ADVISOR', 'FACULTY_ADVISOR');
   const canSeeTransactions = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'FACULTY_ADVISOR');
   const summary = useData<{ rows: Row[] }>(ready ? `reports/summary${scope}` : null);
+  const deferrals = useData<{ requests: Row[] }>(is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') ? 'requests' : null);
+  const pendingDeferrals = deferrals.data?.requests.filter((r) => r.type === 'DEFER_ADMISSION' && r.status === 'PENDING').length ?? 0;
   const roster = useData<{ rows: Row[] }>(ready && canListStudents ? `reports/students${scope}` : null);
   const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
   const recent = useData<{ rows: Row[] }>(ready && canSeeTransactions ? `reports/transactions?from=${since}${currentSession ? `&session=${encodeURIComponent(currentSession)}` : ''}` : null);
@@ -235,6 +237,7 @@ function Dashboard() {
   return <div className={styles.dashMain}>
     <div className={styles.dashHeader}><h1 className={styles.dashTitle}>Overview</h1><p className={styles.dashSubtitle}>Collection performance for the selected session.</p></div>
     {error && <p role="status" className="ui-note">{error}</p>}
+    {pendingDeferrals > 0 && <div className="ui-note ui-note-warning"><strong>{pendingDeferrals} deferred admission {pendingDeferrals === 1 ? 'request' : 'requests'} waiting.</strong> Collect and check the signed letter before approving. Approval deactivates the student and keeps their current level. <Link to="/admin/settings">Review in Settings</Link></div>}
     <div className={styles.statGrid}>{stats.map((stat) => <article className={styles.statCard} key={stat.label}><span className={`${styles.statIcon} ${styles[stat.tone]}`}>{DASH_ICONS[stat.icon]}</span><div className={styles.statCopy}><span className={styles.statLabel}>{stat.label}</span><strong className={styles.statValue}>{stat.value}</strong></div></article>)}</div>
     {canSeeTransactions && <div className={styles.dashRow}>
       <section className={`${styles.dashPanel} ${styles.paymentPanel}`}>
@@ -735,12 +738,14 @@ const changeText = (raw: string) => {
 };
 function details(r: Row) {
   const p = JSON.parse(r.payload || '{}');
+  if (r.type === 'DEFER_ADMISSION') return <span>Defer admission: {p.note}{r.letter_name && <> · <a className={styles['letter-link']} href={`/api/v1/requests/${r.id}/letter`} target="_blank" rel="noreferrer">View signed letter</a></>}</span>;
   return r.type === 'MAINTENANCE_FEE' ? `New maintenance fee: ${naira(p.amountKobo)}` : r.type === 'PROFILE' ? `Change ${p.field} to ${p.value}` : `Pay old due number ${p.dueId}`;
 }
 const REQUEST_SECTIONS = [
   { title: 'Profile edit requests', hint: 'Name, matric, department or level changes submitted by students.', roles: ['SUPER_ADMIN'], types: ['PROFILE'] },
   { title: 'Old due requests', hint: 'Students asking to pay a due from an earlier session.', roles: ['TREASURER', 'FIN_SECRETARY'], types: ['OLD_DUE'] },
   { title: 'Maintenance fee requests', hint: 'Proposed changes to the fee added to every payment.', roles: ['FACULTY_PRESIDENT'], types: ['MAINTENANCE_FEE'] },
+  { title: 'Deferred admission requests', hint: 'Students asking to defer. Check the signed letter, and confirm the signed copy was submitted to NACOS before approving.', roles: ['SUPER_ADMIN', 'FACULTY_PRESIDENT'], types: ['DEFER_ADMISSION'] },
 ] as const;
 function Settings() {
   const me = useMe(); const editor = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT'); const confirm = useConfirm();
@@ -776,7 +781,7 @@ function Settings() {
     </div>
     {sections.map((s) => <section className="settings-card" key={s.title}>
       <div className="settings-card-head"><h2>{s.title}</h2><p>{s.hint}</p></div>
-      <Table error={requests.error} rows={requests.data?.requests.filter((r) => (s.types as readonly string[]).includes(r.type))} empty="No requests waiting for you." columns={[...cols(['Student', 'full_name'], ['Type', 'type'], ['Status', 'status']), ['Details', (r) => details(r)], ['', (r) => r.status === 'PENDING' && <Decide path={`requests/${r.id}/decision`} run={run} />]]} />
+      <Table error={requests.error} rows={requests.data?.requests.filter((r) => (s.types as readonly string[]).includes(r.type))} empty="No requests waiting for you." columns={[...cols(['Student', 'full_name'], ['Type', 'type'], ['Status', 'status']), ['Details', (r) => details(r)], ['Note', (r) => r.reason || '—'], ['', (r) => r.status === 'PENDING' && <Decide path={`requests/${r.id}/decision`} run={run} message={(s.types as readonly string[]).includes('DEFER_ADMISSION') ? 'Confirm the signed letter is attached and the signed copy was submitted to NACOS. Approving deactivates the student and keeps their current level.' : undefined} />]]} />
     </section>)}
     {editor && <>
       <section className="settings-card">

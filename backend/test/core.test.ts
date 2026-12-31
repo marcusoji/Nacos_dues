@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fee, grossUp } from '../src/fees';
 import { nextStatus } from '../src/approvals';
 import { base32, codeAt, matchStep } from '../src/totp';
-import { APPROVE_TELLER, AUTO_CARRY_DEPARTMENTS, AUTO_CARRY_DUES, AUTO_CARRY_LEVELS, CARRY_FORWARD_CANDIDATES, CARRY_FORWARD_DEPARTMENTS, CARRY_FORWARD_DUE, CARRY_FORWARD_LEVELS, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAINTENANCE_FEE, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from '../src/sql';
+import { APPROVE_TELLER, AUTO_CARRY_DEPARTMENTS, AUTO_CARRY_DUES, AUTO_CARRY_LEVELS, CARRY_FORWARD_CANDIDATES, CARRY_FORWARD_DEPARTMENTS, CARRY_FORWARD_DUE, CARRY_FORWARD_LEVELS, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAINTENANCE_FEE, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, REVERT_EXTENSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from '../src/sql';
 
 const rate = { bps: 150, flat: 10000, waiveBelow: 250000, cap: 200000 };
 assert.equal(grossUp(310000, rate), 324874);
@@ -226,3 +226,40 @@ assert.deepEqual((db.prepare('SELECT department_id FROM due_departments WHERE du
 assert.deepEqual((db.prepare('SELECT level FROM due_levels WHERE due_id=? ORDER BY level').all(autoDue.id) as any[]).map((r) => r.level), ['100', '200']);
 assert.equal((db.prepare(AUTO_CARRY_DUES).run(4, 1, 2) as any).changes, 0);
 console.log('AUTO CARRY FORWARD TEST PASSED');
+
+
+// An extension student returns to 400++ only after every current-session due is paid.
+db.exec("INSERT INTO users(id,role,full_name,email,level,department_id,password_hash,level_session_id) VALUES(7,'STUDENT','E','e@x.ng','400',1,'x',1)");
+db.exec("INSERT INTO dues(id,name,amount_kobo,session_id,account_id,status,proposed_by) VALUES(300,'Current extra',100000,2,1,'ACTIVE',1)");
+assert.equal((db.prepare(GRADUATE_TO_EXT).run(7) as any).changes, 1);
+db.exec(SYNC);
+const currentOwed = db.prepare("SELECT o.id FROM obligations o JOIN dues d ON d.id=o.due_id WHERE o.user_id=7 AND d.session_id=2").all() as any[];
+assert.ok(currentOwed.length >= 2);
+db.exec(`INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,status) VALUES('ext1',${currentOwed[0].id},'PAYSTACK',1,1,0,0,'SUCCESSFUL')`);
+assert.equal((db.prepare(REVERT_EXTENSION).run(7) as any).changes, 0);
+assert.equal(level(7), 'EXT');
+db.exec(`INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,status) VALUES('ext2',${currentOwed[1].id},'PAYSTACK',1,1,0,0,'SUCCESSFUL')`);
+assert.equal((db.prepare(REVERT_EXTENSION).run(7) as any).changes, 1);
+assert.equal(level(7), '400');
+assert.equal((db.prepare('SELECT level_session_id FROM users WHERE id=7').get() as any).level_session_id, 1);
+console.log('EXTENSION REVERSION TEST PASSED');
+
+// A deactivated student is not promoted when a new session is made current.
+db.exec("INSERT INTO academic_sessions(id,label) VALUES(5,'2029/2030')");
+db.exec("INSERT INTO users(id,role,full_name,email,level,department_id,password_hash,level_session_id,active) VALUES(8,'STUDENT','D','d@x.ng','200',1,'x',1,0)");
+current(5);
+assert.equal(level(8), '200');
+assert.equal((db.prepare('SELECT level_session_id FROM users WHERE id=8').get() as any).level_session_id, 1);
+assert.equal(level(1), '300');
+console.log('DEFERRED LEVEL TEST PASSED');
+
+// The teller approval batch also returns an extension student to 400++.
+db.exec("INSERT INTO dues(id,name,amount_kobo,session_id,account_id,status,proposed_by) VALUES(400,'Teller current',100000,5,1,'ACTIVE',1)");
+db.exec("INSERT INTO users(id,role,full_name,email,level,department_id,password_hash,level_session_id) VALUES(9,'STUDENT','T','t@x.ng','EXT',1,'x',5)");
+db.exec("INSERT INTO obligations(user_id,due_id,level) VALUES(9,400,'EXT')");
+db.exec("INSERT INTO teller_requests(id,obligation_id,bank,teller_number,paid_on,amount_kobo,photo_key) VALUES(99,(SELECT id FROM obligations WHERE user_id=9 AND due_id=400),'B','T99','2026-01-01',100000,'k')");
+db.prepare(APPROVE_TELLER[0]).run(99, 'R3');
+db.prepare(APPROVE_TELLER[3]).run(99);
+assert.equal(level(9), '400');
+assert.equal((db.prepare('SELECT level_session_id FROM users WHERE id=9').get() as any).level_session_id, 4);
+console.log('TELLER EXTENSION REVERSION TEST PASSED');
