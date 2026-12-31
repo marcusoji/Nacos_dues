@@ -97,7 +97,7 @@ const checkScope = (role: string, departments: number[]) => {
   if (role.startsWith('DEPT_') && !departments.length) deny('This role needs at least one department');
   if ((role.startsWith('FACULTY_') || role === 'SUPER_ADMIN') && departments.length) deny('This role is faculty wide');
 };
-manage.get('/admins', adminReaders, async (c) => c.json({ admins: (await c.env.DB.prepare("SELECT u.id,u.full_name,u.email,u.role,u.department_id,u.active,(u.totp_secret IS NOT NULL) AS two_factor,(SELECT group_concat(department_id) FROM user_departments x WHERE x.user_id=u.id) department_ids FROM users u WHERE u.role<>'STUDENT' ORDER BY u.full_name").all()).results }));
+manage.get('/admins', adminReaders, async (c) => c.json({ admins: (await c.env.DB.prepare("SELECT u.id,u.full_name,u.email,u.phone,u.role,u.department_id,u.active,(u.totp_secret IS NOT NULL) AS two_factor,(SELECT group_concat(department_id) FROM user_departments x WHERE x.user_id=u.id) department_ids FROM users u WHERE u.role<>'STUDENT' ORDER BY u.full_name").all()).results }));
 manage.post('/admins', adminEditors, async (c) => {
   const b = adminShape.extend({ fullName: z.string().min(2), email: z.string().trim().toLowerCase().email(), temporaryPassword: z.string().min(12) }).parse(await c.req.json());
   if (c.get('user').role === 'FACULTY_PRESIDENT' && b.role === 'SUPER_ADMIN') deny('Only a super admin can add a super admin', 403);
@@ -125,6 +125,20 @@ manage.patch('/admins/:id', adminEditors, async (c) => {
     ...departments.map((d) => c.env.DB.prepare('INSERT INTO user_departments VALUES(?,?)').bind(target, d)),
     c.env.DB.prepare('DELETE FROM login_sessions WHERE user_id=?').bind(target),
     log(c, 'ADMIN_EDITED', String(target), { ...b, departmentIds: departments })]);
+  return c.body(null, 204);
+});
+
+manage.patch('/admins/:id/profile', adminEditors, async (c) => {
+  const target = id.parse(c.req.param('id'));
+  const targetUser = await c.env.DB.prepare("SELECT id,role FROM users WHERE id=? AND role<>'STUDENT'").bind(target).first<{ id: number; role: string }>();
+  if (!targetUser) return deny('Administrator not found', 404);
+  if (c.get('user').role === 'FACULTY_PRESIDENT' && targetUser.role === 'SUPER_ADMIN') deny('Only a super admin can edit a super admin profile', 403);
+  const b = z.object({ fullName: z.string().trim().min(2).max(120), email: z.string().trim().toLowerCase().email(), phone: z.string().trim().max(30).optional() }).strict().parse(await c.req.json());
+  if (await c.env.DB.prepare('SELECT 1 FROM users WHERE lower(email)=? AND id<>?').bind(b.email, target).first()) deny('That email is already in use', 422);
+  const phone = b.phone?.trim() || null;
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE users SET full_name=?,email=?,phone=? WHERE id=? AND role<>'STUDENT'").bind(b.fullName, b.email, phone, target),
+    log(c, 'ADMIN_PROFILE_UPDATED', String(target), { fullName: b.fullName, email: b.email, phone, targetRole: targetUser.role })]);
   return c.body(null, 204);
 });
 

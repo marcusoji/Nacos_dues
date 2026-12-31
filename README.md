@@ -44,7 +44,7 @@ Use each officer’s official institutional mailbox, not a personal address. Kee
 6. Print or export the audit log and a final reconciliation report for the handover file.
 7. Keep the outgoing officers available for a short overlap. The audit log records every approval and profile change, so the incoming team can trace decisions.
 
-An administrator can edit their own name, official email and phone number in **Settings → Your profile**. Changing the email requires the current password.
+An administrator can edit their own name, official email and phone number in **Settings → Your profile**. Changing the email requires the current password. A super admin can edit every administrator profile; the faculty president can edit every administrator profile except a super admin’s. Only a super admin can edit another super admin.
 
 ## Each new session
 1. Keep two active super admins at all times.

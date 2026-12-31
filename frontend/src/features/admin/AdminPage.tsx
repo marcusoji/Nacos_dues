@@ -13,6 +13,7 @@ import { ReportDocument } from '../../components/print/ReportDocument';
 import { AdminVerifyReceiptPage } from './verify-receipt/AdminVerifyReceiptPage';
 import { StudentProfileDialog } from './StudentProfileDialog';
 import { AddAdminDialog } from './AddAdminDialog';
+import { AdminProfileDialog } from './AdminProfileDialog';
 import styles from './AdminPages.module.css';
 import reportStyles from './Report.module.css';
 
@@ -734,11 +735,12 @@ function RoleScope({ admin, departments, roles, save }: { admin: Row; department
     {changed && <button type="button" className="ui-btn" disabled={departmental && !deptIds.length} onClick={() => save(role, needs ? deptIds : [])}>Save</button>}</span>;
 }
 function Administrators() {
-  const me = useMe();
-  const d = useData<{ admins: Row[] }>('admins'); const departments = useData<{ departments: Row[] }>('departments'); const { run, note } = useAction(d.reload);
-  const [adding, setAdding] = useState(false);
+  const session = useSession(); const me = session.data?.user;
+  const d = useData<{ admins: Row[] }>('admins'); const departments = useData<{ departments: Row[] }>('departments'); const { run, note } = useAction(() => Promise.all([d.reload(), session.reload()]));
+  const [adding, setAdding] = useState(false); const [profileTarget, setProfileTarget] = useState<Row | null>(null);
   const canEdit = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT');
   const canEditRow = (r: Row) => canEdit && r.id !== me?.id && !(me?.role === 'FACULTY_PRESIDENT' && r.role === 'SUPER_ADMIN');
+  const canEditProfileRow = (r: Row) => canEdit && !(me?.role === 'FACULTY_PRESIDENT' && r.role === 'SUPER_ADMIN');
   const roleOptions: [string, string][] = me?.role === 'SUPER_ADMIN' ? ROLES : ROLES.filter(([role]) => role !== 'SUPER_ADMIN');
   const depts: [string, string][] = [['', 'Whole faculty'], ...(departments.data?.departments.map((x) => [String(x.id), x.name] as [string, string]) ?? [])];
   const confirm = useConfirm();
@@ -759,8 +761,9 @@ function Administrators() {
     const ok = await confirm({ title: 'Reset two-factor authentication?', message: <>The next sign-in for <strong>{r.full_name}</strong> will not ask for an authenticator code until they set it up again.</>, tone: 'danger', confirmLabel: 'Reset 2FA' });
     if (ok !== null) run(() => api(`admins/${r.id}/reset-two-factor`));
   };
-  return <section><div className="page-header"><h1>Administrators</h1><div className="admin-page-title"><p>{d.error || (canEdit ? 'Who has elevated access. Treasurer and financial secretary have the same powers. With no department they handle faculty dues only; with departments they handle those departmental dues only.' : 'Read-only list of administrators and their scopes')}</p>{canEdit && <button type="button" onClick={() => setAdding(!adding)}>Add Admin</button>}</div></div>{note}<Table error={d.error} rows={d.data?.admins} columns={[...cols(['Name', 'full_name'], ['Email', 'email']), ['Role', (r) => canEditRow(r) ? <RoleScope key={`${r.role}-${r.department_ids}-${r.department_id}`} admin={r} departments={depts.slice(1)} roles={roleOptions} save={(role, departmentIds) => void saveScope(r, role, departmentIds)} /> : <span className="cell-strong">{roleLabel(r.role)}{adminDepartmentIds(r).length ? ` · ${departmentNames(r)}` : ''}</span>], ['2FA', (r) => <span className="admin-2fa"><Status value={r.two_factor ? 'ACTIVE' : 'INACTIVE'} />{canEditRow(r) && <button type="button" onClick={() => void resetTwoFactor(r)}>{r.two_factor ? 'Reset' : 'Clear'}</button>}</span>], ['', (r) => r.id === me?.id ? <span className="cell-muted">You</span> : canEditRow(r) ? <button type="button" onClick={() => void toggleAdmin(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button> : <span className="cell-muted">{canEdit && r.role === 'SUPER_ADMIN' ? 'Protected' : 'Read only'}</span>]]} />
-    {adding && canEdit && <AddAdminDialog departments={(departments.data?.departments ?? []) as { id: number; name: string }[]} roles={roleOptions} onClose={() => setAdding(false)} onCreated={() => { setAdding(false); void d.reload(); }} />}</section>;
+  return <section><div className="page-header"><h1>Administrators</h1><div className="admin-page-title"><p>{d.error || (canEdit ? 'Who has elevated access. Treasurer and financial secretary have the same powers. With no department they handle faculty dues only; with departments they handle those departmental dues only.' : 'Read-only list of administrators and their scopes')}</p>{canEdit && <button type="button" onClick={() => setAdding(!adding)}>Add Admin</button>}</div></div>{note}<Table error={d.error} rows={d.data?.admins} columns={[...cols(['Name', 'full_name'], ['Email', 'email']), ['Role', (r) => canEditRow(r) ? <RoleScope key={`${r.role}-${r.department_ids}-${r.department_id}`} admin={r} departments={depts.slice(1)} roles={roleOptions} save={(role, departmentIds) => void saveScope(r, role, departmentIds)} /> : <span className="cell-strong">{roleLabel(r.role)}{adminDepartmentIds(r).length ? ` · ${departmentNames(r)}` : ''}</span>], ['2FA', (r) => <span className="admin-2fa"><Status value={r.two_factor ? 'ACTIVE' : 'INACTIVE'} />{canEditRow(r) && <button type="button" onClick={() => void resetTwoFactor(r)}>{r.two_factor ? 'Reset' : 'Clear'}</button>}</span>], ['', (r) => <span className="ui-actions">{canEditProfileRow(r) && <button type="button" onClick={() => setProfileTarget(r)}>Edit profile</button>}{r.id === me?.id ? <span className="cell-muted">You</span> : canEditRow(r) ? <button type="button" onClick={() => void toggleAdmin(r)}>{r.active ? 'Deactivate' : 'Reactivate'}</button> : <span className="cell-muted">{canEdit && r.role === 'SUPER_ADMIN' ? 'Protected' : 'Read only'}</span>}</span>]]} />
+    {adding && canEdit && <AddAdminDialog departments={(departments.data?.departments ?? []) as { id: number; name: string }[]} roles={roleOptions} onClose={() => setAdding(false)} onCreated={() => { setAdding(false); void d.reload(); }} />}
+    {profileTarget && <AdminProfileDialog admin={profileTarget as { id: number; full_name: string; email: string; phone: string | null; role: string }} onClose={() => setProfileTarget(null)} onSaved={() => { setProfileTarget(null); void d.reload(); }} />}</section>;
 }
 function CarryForward({ data, run }: { data: { from: Row | null; to: Row | null; dues: Row[] }; run: (w: () => Promise<unknown>) => void }) {
   const [open, setOpen] = useState(false); const [picked, setPicked] = useState<number[]>(() => data.dues.map((d) => d.id)); const confirm = useConfirm();
