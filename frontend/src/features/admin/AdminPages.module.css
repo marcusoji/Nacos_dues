@@ -205,3 +205,17 @@ th { color:#fff; background:#0c3a1b; border-bottom:1px solid #0c3a1b; font-weigh
         display: none;
     }
 }
+
+/* Table search and row actions */
+.tableToolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.7rem 1rem; padding:.85rem 1rem; border-bottom:1px solid #e4e8e5; background:#fbfdfb; }
+.tableToolbar :global(.search-container) { flex:1 1 12rem; min-width:0; max-width:26rem; min-height:2.6rem; }
+.tableToolbarMeta { display:flex; align-items:center; gap:.7rem; color:#59645e; font-size:.78rem; white-space:nowrap; }
+.clearSearch { border:0; background:transparent; color:#1f6b46; font:inherit; font-size:.75rem; font-weight:700; cursor:pointer; text-decoration:underline; padding:.25rem; }
+.clearSearch:hover { color:#0b3d2e; }
+.checkButton { display:inline-flex; align-items:center; justify-content:center; min-width:7.6rem; white-space:nowrap; }
+.checkButton[aria-busy="true"] { cursor:progress; }
+@media(max-width:640px) {
+    .tableToolbar { flex-wrap:wrap; padding:.8rem; }
+    .tableToolbar :global(.search-container) { flex-basis:100%; width:100%; max-width:none; }
+    .tableToolbarMeta { width:100%; justify-content:space-between; }
+}

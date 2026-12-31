@@ -70,13 +70,17 @@ function useTablePageSize() {
   return size;
 }
 
-function Table({ rows, columns, error, empty = 'Nothing to show yet.', className }: { error?: string; rows?: Row[]; columns: [string, (r: Row) => ReactNode][]; empty?: string; className?: string }) {
-  const allRows = rows ?? [];
+type TableSearch = { label: string; placeholder?: string; text: (r: Row) => string };
+function Table({ rows, columns, error, empty = 'Nothing to show yet.', className, search, showPager }: { error?: string; rows?: Row[]; columns: [string, (r: Row) => ReactNode][]; empty?: string; className?: string; search?: TableSearch; showPager?: boolean }) {
+  const [query, setQuery] = useState('');
+  const sourceRows = rows ?? [];
+  const term = query.trim().toLowerCase();
+  const allRows = term && search ? sourceRows.filter((r) => search.text(r).toLowerCase().includes(term)) : sourceRows;
   const pageSize = useTablePageSize();
   const pageCount = Math.max(1, Math.ceil(allRows.length / pageSize));
   const [page, setPage] = useState(0);
   const firstRow = allRows[0]?.id ?? allRows[0]?.reference ?? allRows[0]?.created_at ?? '';
-  const rowSignature = `${allRows.length}:${firstRow}`;
+  const rowSignature = `${allRows.length}:${firstRow}:${term}`;
   const currentPage = Math.min(page, pageCount - 1);
   const firstVisible = currentPage * pageSize;
   const lastVisible = (currentPage + 1) * pageSize;
@@ -94,21 +98,29 @@ function Table({ rows, columns, error, empty = 'Nothing to show yet.', className
       window.scrollTo({ top, behavior: 'smooth' });
     }
   }, [currentPage]);
+  const emptyMessage = term ? `No matches for “${query.trim()}”.` : empty;
   return <div className={`${styles.tableCard} ${className ?? ''}`}>
+    {search && <div className={styles.tableToolbar}>
+      <Search value={query} set={setQuery} label={search.label} placeholder={search.placeholder} />
+      <div className={styles.tableToolbarMeta} aria-live="polite">
+        <span>{term ? `${allRows.length} ${allRows.length === 1 ? 'match' : 'matches'}` : `${sourceRows.length} ${sourceRows.length === 1 ? 'record' : 'records'}`}</span>
+        {query && <button type="button" className={styles.clearSearch} onClick={() => setQuery('')}>Clear</button>}
+      </div>
+    </div>}
     <div ref={tableRef} className={`${styles.tableWrap} ui-table`}>
       <table><thead><tr>{columns.map(([h], i) => <th key={`${h}-${i}`} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{h}</th>)}</tr></thead>
-        <tbody>{rows?.length ? allRows.map((r, i) => <tr key={r.id ?? r.reference ?? i} className={i < firstVisible || i >= lastVisible ? styles.printRow : undefined}>{columns.map(([h, cell], j) => {
+        <tbody>{allRows.length ? allRows.map((r, i) => <tr key={r.id ?? r.reference ?? i} className={i < firstVisible || i >= lastVisible ? styles.printRow : undefined}>{columns.map(([h, cell], j) => {
           const content = cell(r);
           const empty = content === '' || content === null || content === undefined || content === false;
           return <td key={`${h}-${j}`} data-label={h || undefined} data-empty={empty ? 'true' : undefined} className={NUMERIC.test(h) ? 'cell-num' : undefined}>{content}</td>;
         })}</tr>)
           : <tr className={styles.emptyRow}><td colSpan={columns.length} className={styles.emptyCell}><div className="ui-empty" role="status">
             <span className="ui-empty-icon" aria-hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M9.5 13h5M9.5 16h3" /></svg></span>
-            <strong>{error ? 'Could not load this list' : rows ? empty : 'Loading…'}</strong>
+            <strong>{error ? 'Could not load this list' : rows ? emptyMessage : 'Loading…'}</strong>
             {error && <span>{error}</span>}
           </div></td></tr>}</tbody></table>
     </div>
-    {pageCount > 1 && <div className={styles.pagination} role="navigation" aria-label="Table pagination">
+    {(pageCount > 1 || (!!search && allRows.length > 0) || (showPager && allRows.length > 0)) && <div className={styles.pagination} role="navigation" aria-label="Table pagination">
       <span className={styles.paginationInfo} aria-live="polite">Showing <strong>{currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, allRows.length)}</strong> of <strong>{allRows.length}</strong></span>
       <div className={styles.paginationActions}>
         <button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
@@ -185,7 +197,7 @@ const canDecide = (me: Me['user'] | undefined, status: string, departmentId: num
 };
 const Exports = ({ path }: { path: string }) => <p className="ui-actions"><a href={`/api/v1/${path}${path.includes('?') ? '&' : '?'}format=csv`}>Export CSV</a> <button type="button" onClick={() => { void api('reports/print-log', { report: path }).finally(() => window.print()); }}>Export PDF</button></p>;
 const Header = ({ title, text }: { title: string; text: string }) => <div className="page-header"><h1>{title}</h1><p>{text}</p></div>;
-const Search = ({ value, set, label }: { value: string; set: (v: string) => void; label: string }) => <div className="search-container"><img src="/assets/icons/search.svg" alt="" /><input className="search" type="text" placeholder="Search" aria-label={label} value={value} onChange={(e) => set(e.target.value)} /></div>;
+const Search = ({ value, set, label, placeholder = 'Search' }: { value: string; set: (v: string) => void; label: string; placeholder?: string }) => <div className="search-container"><img src="/assets/icons/search.svg" alt="" /><input className="search" type="text" placeholder={placeholder} aria-label={label} value={value} onChange={(e) => set(e.target.value)} /></div>;
 const useSessions = () => useData<{ sessions: Row[] }>('academic-sessions');
 const SessionSelect = ({ value, set }: { value: string; set: (v: string) => void }) => { const s = useSessions(); return <select id="report-session" aria-label="Accounting session" value={value} onChange={(e) => set(e.target.value)}><option value="">All sessions</option>{s.data?.sessions.map((x) => <option key={x.id}>{x.label}</option>)}</select>; };
 const TRANSACTIONS: [string, (r: Row) => ReactNode][] = [['Paid date', (r) => <span className="cell-muted">{fmtDate(r.accounting_date || r.paid_at || r.created_at)}</span>], ['Student', (r) => <><span className="cell-strong">{r.full_name}</span><span className="cell-sub cell-mono">{r.matric || 'No matric'}</span></>], ['Due', (r) => <span className={styles.transactionDue}><span>{r.due}</span><span className="cell-sub">Due session {r.due_session}{r.legacy ? ' · Legacy receipt' : ''}</span></span>], ['Accounted in', (r) => r.accounting_session ? <span className="cell-strong">{r.accounting_session}</span> : <span className="cell-muted">No recorded session</span>], ...cols(['Method', 'method'], ['Amount (₦)', 'due_naira'], ['Status', 'status'])];
@@ -349,23 +361,29 @@ function Students() {
     {editingId !== null && <StudentProfileDialog studentId={editingId} departments={(departments.data?.departments ?? []) as { id: number; name: string }[]} onClose={() => setEditingId(null)} onSaved={d.reload} />}</>;
 }
 function Transactions() {
-  const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState(''); const [showFilters, setShowFilters] = useState(false);
+  const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState(''); const [showFilters, setShowFilters] = useState(false); const [checkingRef, setCheckingRef] = useState<string | null>(null);
   const [f, setF] = useState({ session: '', department: '', due: '', from: '2000-01-01', to: '2999-12-31' }); const departments = useData<{ departments: Row[] }>('departments');
   const path = `reports/transactions?q=${encodeURIComponent(q)}&${new URLSearchParams(f)}`;
   const d = useData<{ rows: Row[] }>(path); const { run, note } = useAction(d.reload);
   const visibleRows = d.data?.rows.filter((r) => !status || r.status === status) ?? [];
   const confirm = useConfirm();
   const check = async (r: Row) => {
-    const ok = await confirm({
-      title: 'Check this payment?',
-      message: <>Ask Paystack for the final status of <strong>{r.reference}</strong>. A successful check creates the receipt automatically.</>,
-      tone: 'edit',
-      confirmLabel: 'Check payment',
-    });
-    if (ok !== null) run(async () => {
-      const result = await api(`payments/${r.reference}/check`) as { status: string };
-      return result.status === 'SUCCESSFUL' ? 'Payment confirmed.' : `Payment is ${result.status.toLowerCase()}.`;
-    });
+    if (checkingRef) return;
+    setCheckingRef(r.reference);
+    try {
+      const ok = await confirm({
+        title: 'Check this payment?',
+        message: <>Ask Paystack for the final status of <strong>{r.reference}</strong>. A successful check creates the receipt automatically.</>,
+        tone: 'edit',
+        confirmLabel: 'Check payment',
+      });
+      if (ok !== null) await run(async () => {
+        const result = await api(`payments/${r.reference}/check`) as { status: string };
+        return result.status === 'SUCCESSFUL' ? 'Payment confirmed.' : `Payment is ${result.status.toLowerCase()}.`;
+      });
+    } finally {
+      setCheckingRef(null);
+    }
   };
   const refund = async (r: Row) => {
     const second = r.status === 'DUPLICATE';
@@ -384,7 +402,7 @@ function Transactions() {
     <Header title="Transactions" text={d.error || 'All payments in your scope. Cash session is when the money was paid; the due session is shown under each due.'} />
     <div className="transaction-section">
       <div className="student-container-actions">
-        <div className="search-container"><input className="search" type="text" placeholder="Search" aria-label="Search transactions" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <Search value={q} set={setQ} label="Search transactions" placeholder="Search reference, student or due" />
         <button type="button" className="filter" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}><div><img src="/assets/icons/filter.svg" alt="" /></div><span>Filter</span></button>
       </div>
       {showFilters && <div className="ui-filters transaction-filter-panel">
@@ -397,7 +415,7 @@ function Transactions() {
       <Exports path={path} />
       <p className="ui-toolbar-meta">Showing <strong>{visibleRows.length}</strong> payments</p>
       {note}
-      <div className="transaction-container"><Table error={d.error} rows={visibleRows} columns={[...TRANSACTIONS, ['Action', (r) => <>{r.status === 'PENDING' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void check(r)}>Check</button>}{(r.status === 'DUPLICATE' || r.status === 'SUCCESSFUL') && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void refund(r)}>Refund</button>}</>]]} /></div>
+      <div className="transaction-container"><Table error={d.error} rows={visibleRows} columns={[...TRANSACTIONS, ['Action', (r) => <>{r.status === 'PENDING' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" className={styles.checkButton} disabled={checkingRef !== null} aria-busy={checkingRef === r.reference} onClick={() => void check(r)}>{checkingRef === r.reference ? <><span className="ui-spinner" aria-hidden /> Checking…</> : 'Check'}</button>}{(r.status === 'DUPLICATE' || r.status === 'SUCCESSFUL') && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void refund(r)}>Refund</button>}</>]]} /></div>
     </div>
   </section>;
 }
@@ -405,7 +423,7 @@ function BankPayments() {
   const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState('PENDING');
   const d = useData<{ requests: Row[] }>('teller-requests'); const { run, note } = useAction(d.reload);
   const rows = d.data?.requests.filter((r) => (!status || r.status === status) && `${r.full_name} ${r.matric} ${r.teller_number} ${r.legacy_session ?? ''}`.toLowerCase().includes(q.toLowerCase()));
-  return <section className="bank-payments-main"><Header title="Bank Payments" text={d.error || "Tellers for payments made at the bank. Approve only after checking the bank record."} /><div className="bank-payments-body"><div className="bank-payment-status"><Search value={q} set={setQ} label="Search bank payments" /><div className="bank-payment-status-select"><label htmlFor="bank-payment-status">Status:</label><select id="bank-payment-status" className="ui-select" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></div></div>{note}<div className="bank-payment-students-status"><Table error={d.error} rows={rows} columns={[
+  return <section className="bank-payments-main"><Header title="Bank Payments" text={d.error || "Tellers for payments made at the bank. Approve only after checking the bank record."} /><div className="bank-payments-body"><div className="bank-payment-status"><Search value={q} set={setQ} label="Search bank payments" placeholder="Search name, matric or teller" /><div className="bank-payment-status-select"><label htmlFor="bank-payment-status">Status:</label><select id="bank-payment-status" className="ui-select" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></div></div>{note}<div className="bank-payment-students-status"><Table error={d.error} rows={rows} showPager columns={[
       ['Student', (r) => <><span className="cell-strong">{r.full_name}</span><span className="cell-sub">{r.matric ?? 'No matric yet'}</span></>],
       ['Due', (r) => <span className={styles.transactionDue}><span>{r.due}</span><span className="cell-sub">{r.session}{r.legacy ? ' · Legacy receipt' : ''}{r.accounting_session && r.accounting_session !== r.session ? ` · Cash ${r.accounting_session}` : ''}</span>{r.notes && <span className="cell-sub">Note: {r.notes}</span>}</span>],
       ['Bank / teller', (r) => <><span>{r.bank}</span><span className="cell-sub">{r.teller_number} · {fmtDate(r.paid_on)}</span></>],
@@ -678,9 +696,9 @@ function DuesAndSessions() {
         <div className="due-right"><p className="dues-amount">{naira(r.amount_kobo)}</p><DueActions due={r} me={me} proposer={proposer} accounts={accounts.data?.accounts ?? []} run={run} /></div>
       </div>) : <p className="ui-note" role="status">No dues {current && !showAll ? `for ${current.label}` : 'yet'}. Add one to get started.</p>}
       {!!carry.data?.dues.length && <CarryForward key={`${carry.data.from?.id}-${carry.data.dues.map((d) => d.id).join(',')}`} data={carry.data} run={run} />}
-      {!!dues.data?.pendingEdits.length && <div className="pending-changes"><h3>Pending due changes</h3><p className="pending-changes-help">A proposed edit does not change the due until every approval stage is complete. Advisors can follow progress here.</p><Table error={dues.error} rows={dues.data.pendingEdits} columns={[['Due', (r) => <span className="pending-change-due"><strong>{r.due_name}</strong><small>{r.session_label}{r.due_status ? ` · ${r.due_status === 'ACTIVE' ? 'Active' : 'Inactive'}` : ''} · #{r.due_id}</small></span>], ['Requested by', (r) => <span className="cell-strong">{r.proposed_by_name || `Admin #${r.proposed_by}`}</span>], ['What will change', (r) => <PendingChanges raw={r.changes} row={r} accounts={accounts.data?.accounts ?? []} />], ['Waiting on', (r) => <span className="pending-stage"><Status value={r.status} /><small>{stageHelp(r.status)}</small></span>], ['', (r) => canDecide(me, r.status, r.department_id, r.proposed_by, r.department_ids) && <Decide path={`due-edits/${r.id}/decision`} run={run} />]]} /></div>}
+      {!!dues.data?.pendingEdits.length && <div className="pending-changes"><h3>Pending due changes</h3><p className="pending-changes-help">A proposed edit does not change the due until every approval stage is complete. Advisors can follow progress here.</p><Table error={dues.error} rows={dues.data.pendingEdits} search={{ label: 'Search pending due changes', placeholder: 'Search due, officer or stage', text: (r) => `${r.due_name ?? ''} ${r.proposed_by_name ?? ''} ${r.status ?? ''} ${r.session_label ?? ''} ${r.changes ?? ''} ${r.due_id ?? ''}` }} columns={[['Due', (r) => <span className="pending-change-due"><strong>{r.due_name}</strong><small>{r.session_label}{r.due_status ? ` · ${r.due_status === 'ACTIVE' ? 'Active' : 'Inactive'}` : ''} · #{r.due_id}</small></span>], ['Requested by', (r) => <span className="cell-strong">{r.proposed_by_name || `Admin #${r.proposed_by}`}</span>], ['What will change', (r) => <PendingChanges raw={r.changes} row={r} accounts={accounts.data?.accounts ?? []} />], ['Waiting on', (r) => <span className="pending-stage"><Status value={r.status} /><small>{stageHelp(r.status)}</small></span>], ['', (r) => canDecide(me, r.status, r.department_id, r.proposed_by, r.department_ids) && <Decide path={`due-edits/${r.id}/decision`} run={run} />]]} /></div>}
       {adding && <DueForm sessions={sessions.data?.sessions ?? []} accounts={active} run={run} me={me} />}</div></div>
-    {canViewAccounts && <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Payout Accounts</h2><p>Where each due is paid</p></div><div className="dues-and-session-card-info"><Table error={accounts.error} rows={accounts.data?.accounts} columns={[['Label', (r) => <span className="payout-label"><span className="payout-icon" aria-hidden>{DASH_ICONS.payment}</span>{r.label}</span>], ...cols(['Name', 'account_name'], ['Number', 'account_number'], ['Status', 'status'], ['Retiring', 'retire_status'], ['Reason', 'reason']), ['', (r) => <>{canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`payout-accounts/${r.id}/decision`} run={run} />}{canDecide(me, r.retire_status, r.department_id, r.retire_by) && <Decide path={`payout-accounts/${r.id}/retire/decision`} run={run} />}{canRetireAccount(r) && <button type="button" onClick={() => void (async () => { const ok = await confirm({ title: 'Retire this payout account?', message: <>New payments will stop using <strong>{r.label}</strong>. This goes through the normal approval steps.</>, tone: 'danger', confirmLabel: 'Propose retirement' }); if (ok !== null) run(() => api(`payout-accounts/${r.id}/retire`)); })()}>Retire</button>}</>]]} />
+    {canViewAccounts && <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Payout Accounts</h2><p>Where each due is paid</p></div><div className="dues-and-session-card-info"><Table error={accounts.error} rows={accounts.data?.accounts} search={{ label: 'Search payout accounts', placeholder: 'Search label, bank or account number', text: (r) => `${r.label ?? ''} ${r.account_name ?? ''} ${r.account_number ?? ''} ${r.status ?? ''} ${r.retire_status ?? ''} ${r.reason ?? ''}` }} columns={[['Label', (r) => <span className="payout-label"><span className="payout-icon" aria-hidden>{DASH_ICONS.payment}</span>{r.label}</span>], ...cols(['Name', 'account_name'], ['Number', 'account_number'], ['Status', 'status'], ['Retiring', 'retire_status'], ['Reason', 'reason']), ['', (r) => <>{canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`payout-accounts/${r.id}/decision`} run={run} />}{canDecide(me, r.retire_status, r.department_id, r.retire_by) && <Decide path={`payout-accounts/${r.id}/retire/decision`} run={run} />}{canRetireAccount(r) && <button type="button" onClick={() => void (async () => { const ok = await confirm({ title: 'Retire this payout account?', message: <>New payments will stop using <strong>{r.label}</strong>. This goes through the normal approval steps.</>, tone: 'danger', confirmLabel: 'Propose retirement' }); if (ok !== null) run(() => api(`payout-accounts/${r.id}/retire`)); })()}>Retire</button>}</>]]} />
       {proposer && <Form label="Add account" fields={[['label', 'Label'], ['bankCode', 'Bank', banks.data?.banks.map((b) => [b.code, b.name] as [string, string]) ?? []], ['accountNumber', 'Account number']]} onSubmit={(v) => void (async () => { const found = await apiClient.request<{ account_name: string }>(`banks/resolve?bankCode=${v.bankCode}&accountNumber=${v.accountNumber}`); const ok = await confirm({ title: 'Is this the right bank account?', message: <>The bank returned <strong>{found.account_name}</strong> for {v.accountNumber}. Money paid to this due will settle into this account.</>, tone: 'edit', confirmLabel: 'Add account' }); if (ok !== null) run(() => api('payout-accounts', v)); })()} />}</div></div>}</div></section>;
 }
 function Reconciliation() {
@@ -843,7 +861,7 @@ function Settings() {
     </div>
     {sections.map((s) => <section className="settings-card" key={s.title}>
       <div className="settings-card-head"><h2>{s.title}</h2><p>{s.hint}</p></div>
-      <Table error={requests.error} rows={requests.data?.requests.filter((r) => (s.types as readonly string[]).includes(r.type))} empty="No requests waiting for you." columns={[...cols(['Student', 'full_name'], ['Type', 'type'], ['Status', 'status']), ['Details', (r) => <span className="cell-wrap">{details(r)}</span>], ['Note', (r) => <span className="cell-wrap">{r.reason || '—'}</span>], ['', (r) => r.status === 'PENDING' && <Decide path={`requests/${r.id}/decision`} run={run} message={(s.types as readonly string[]).includes('DEFER_ADMISSION') ? 'Confirm the signed letter is attached and the signed copy was submitted to NACOS. Approving deactivates the student and keeps their current level.' : undefined} />]]} />
+      <Table error={requests.error} rows={requests.data?.requests.filter((r) => (s.types as readonly string[]).includes(r.type))} search={{ label: `Search ${s.title.toLowerCase()}`, placeholder: 'Search student, status or details', text: (r) => `${r.full_name ?? ''} ${r.type ?? ''} ${r.status ?? ''} ${r.reason ?? ''} ${r.payload ?? ''}` }} empty="No requests waiting for you." columns={[...cols(['Student', 'full_name'], ['Type', 'type'], ['Status', 'status']), ['Details', (r) => <span className="cell-wrap">{details(r)}</span>], ['Note', (r) => <span className="cell-wrap">{r.reason || '—'}</span>], ['', (r) => r.status === 'PENDING' && <Decide path={`requests/${r.id}/decision`} run={run} message={(s.types as readonly string[]).includes('DEFER_ADMISSION') ? 'Confirm the signed letter is attached and the signed copy was submitted to NACOS. Approving deactivates the student and keeps their current level.' : undefined} />]]} />
     </section>)}
     {editor && <>
       <section className="settings-card">
