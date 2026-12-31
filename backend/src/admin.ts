@@ -181,6 +181,10 @@ for (const [path, table] of [['dues', 'dues'], ['payout-accounts', 'payout_accou
       const sub = await paystack<{ subaccount_code: string }>(c.env.PAYSTACK_SECRET_KEY, '/subaccount', { business_name: row!.label, settlement_bank: row!.bank_code, account_number: row!.account_number, percentage_charge: 0 });
       await db.prepare('UPDATE payout_accounts SET subaccount_code=? WHERE id=?').bind(sub.subaccount_code, rid).run();
     }
+    if (next === 'ACTIVE' && table === 'dues') {
+      const account = await db.prepare("SELECT 1 FROM payout_accounts WHERE id=? AND status='ACTIVE'").bind(row!.account_id).first();
+      if (!account) return deny('The payout account for this due is no longer active. Move the due to another account before approving.', 409);
+    }
     await db.batch([
       db.prepare(`UPDATE ${table} SET status=? WHERE id=? AND status=?`).bind(next, rid, stage),
       db.prepare('INSERT INTO approvals(entity,entity_id,admin_id,decision,reason) VALUES(?,?,?,?,?)').bind(table, rid, u.id, next, b.reason ?? null),

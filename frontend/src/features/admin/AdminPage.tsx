@@ -171,11 +171,15 @@ function Decide({ path, run, message = 'This moves the item to the next approval
   const busy = active !== null;
   return <><button type="button" disabled={busy} onClick={() => void decide(true)}>{active === 'approve' ? 'Approving…' : 'Approve'}</button><button type="button" className="ui-danger" disabled={busy} onClick={() => void decide(false)}>{active === 'reject' ? 'Rejecting…' : 'Reject'}</button></>;
 }
+const inScope = (me: Me['user'] | undefined, departmentId: number | null, departmentIdList?: unknown) => {
+  const mine = departmentIds(me), target = parseIds(departmentIdList).length ? parseIds(departmentIdList) : departmentId ? [departmentId] : [];
+  return mine.length ? target.some((d) => mine.includes(d)) : target.length === 0;
+};
 const canDecide = (me: Me['user'] | undefined, status: string, departmentId: number | null, proposer: number, departmentIdList?: unknown) => {
   if (!me || me.id === proposer) return false;
   const mine = departmentIds(me), target = parseIds(departmentIdList).length ? parseIds(departmentIdList) : departmentId ? [departmentId] : [];
   const overlap = target.some((d) => mine.includes(d));
-  return status === 'PENDING_OFFICER' ? is(me.role, 'TREASURER', 'FIN_SECRETARY') && (!mine.length || overlap)
+  return status === 'PENDING_OFFICER' ? is(me.role, 'TREASURER', 'FIN_SECRETARY') && (mine.length ? overlap : target.length === 0)
     : status === 'PENDING_DEPT' ? me.role === 'DEPT_PRESIDENT' && overlap
     : status === 'PENDING_FACULTY' && me.role === 'FACULTY_PRESIDENT';
 };
@@ -532,6 +536,7 @@ function DueForm({ sessions, accounts, run, me }: { sessions: Row[]; accounts: R
   const allowed = departmentIds(me);
   const facultyOfficer = is(me?.role, 'TREASURER', 'FIN_SECRETARY') && !allowed.length;
   const options = allowed.length ? (departments.data?.departments ?? []).filter((d) => allowed.includes(d.id)) : departments.data?.departments ?? [];
+  const accountOptions = accounts.filter((a) => me?.role === 'SUPER_ADMIN' ? true : facultyOfficer ? a.department_id === null : a.department_id !== null && allowed.includes(a.department_id));
   const confirm = useConfirm();
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -544,17 +549,21 @@ function DueForm({ sessions, accounts, run, me }: { sessions: Row[]; accounts: R
   };
   return <form className="ui-form" onSubmit={submit}>
     <label>Name <input name="name" required /></label><label>Amount (₦) <input name="amount" type="number" step="0.01" required /></label>
-    <label>Session <select name="sessionId">{sessions.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label><label>Account <select name="accountId">{accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
+    <label>Session <select name="sessionId">{sessions.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label><label>Account <select name="accountId">{accountOptions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
     <label>Deadline (optional) <input name="deadline" type="date" /></label>
     {!facultyOfficer && <fieldset><legend>Departments (none ticked means all your departments. Tick two or more for a merged due, which needs departmental then faculty approval.)</legend>{options.map((d) => <label key={d.id}><input type="checkbox" name="departments" value={d.id} />{d.name}</label>)}</fieldset>}
     <fieldset><legend>Levels (none ticked means all)</legend>{['100', '200', '300', '400', 'EXT'].map((l) => <label key={l}><input type="checkbox" name="levels" value={l} />{l}</label>)}</fieldset>
     <button type="submit">Save due</button></form>;
 }
-function DueDetails({ due, accounts, run }: { due: Row; accounts: Row[]; run: (w: () => Promise<unknown>) => void }) {
+function DueDetails({ due, me, accounts, run }: { due: Row; me: Me['user'] | undefined; accounts: Row[]; run: (w: () => Promise<unknown>) => void }) {
   const [open, setOpen] = useState(false);
   const confirm = useConfirm();
   const ids = parseIds(due.department_ids);
-  const usable = accounts.filter((a) => a.status === 'ACTIVE' && (!a.department_id || a.department_id === due.department_id || ids.includes(a.department_id)));
+  const targetIds = ids.length ? ids : due.department_id ? [Number(due.department_id)] : [];
+  const mine = departmentIds(me);
+  const usable = accounts.filter((a) => a.status === 'ACTIVE' && (me?.role === 'SUPER_ADMIN'
+    ? !a.department_id || targetIds.includes(Number(a.department_id))
+    : mine.length ? a.department_id !== null && targetIds.includes(Number(a.department_id)) : a.department_id === null));
   return <><button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Edit details</button>{open && <form className="ui-form" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget);
     const change: Row = {}; const name = String(f.get('name')); const deadline = String(f.get('deadline')) || null; const accountId = Number(f.get('accountId'));
     if (name !== due.name) change.name = name; if (deadline !== due.deadline) change.deadline = deadline; if (accountId !== due.account_id) change.accountId = accountId;
@@ -576,7 +585,7 @@ function TwoFactor({ run }: { run: (w: () => Promise<unknown>) => void }) {
 }
 function DueActions({ due, me, proposer, accounts, run }: { due: Row; me: Me['user'] | undefined; proposer: boolean; accounts: Row[]; run: (w: () => Promise<unknown>) => void }) {
   const confirm = useConfirm();
-  const editable = (proposer || me?.role === 'SUPER_ADMIN') && is(due.status, 'ACTIVE', 'INACTIVE');
+  const editable = (me?.role === 'SUPER_ADMIN' || (proposer && inScope(me, due.department_id, due.department_ids))) && is(due.status, 'ACTIVE', 'INACTIVE');
   const decidable = canDecide(me, due.status, due.department_id, due.proposed_by, due.department_ids);
   if (!editable && !decidable) return null;
   const changeAmount = async () => {
@@ -613,7 +622,7 @@ function DueActions({ due, me, proposer, accounts, run }: { due: Row; me: Me['us
     {decidable && <Decide path={`dues/${due.id}/decision`} run={run} />}
     {editable && <>
       <button type="button" onClick={() => void changeAmount()}>Change amount</button>
-      <DueDetails due={due} accounts={accounts} run={run} />
+      <DueDetails due={due} me={me} accounts={accounts} run={run} />
       {me?.role === 'SUPER_ADMIN' && <button type="button" onClick={() => void changeMaintenance()}>Set maintenance fee</button>}
       <button type="button" onClick={() => void toggleActive()}>{due.status === 'ACTIVE' ? 'Deactivate' : 'Reactivate'}</button>
     </>}
@@ -625,6 +634,8 @@ function DuesAndSessions() {
   const dues = useData<{ dues: Row[]; pendingEdits: Row[] }>('dues');
   const sessionEdits = useData<{ edits: Row[] }>(is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT') ? 'session-edits' : null);
   const proposer = is(me?.role, 'TREASURER', 'FIN_SECRETARY');
+  const canRetireAccount = (r: Row) => proposer && r.status === 'ACTIVE' && !r.retire_status
+    && (departmentIds(me).length ? r.department_id !== null && departmentIds(me).includes(Number(r.department_id)) : r.department_id === null);
   const canProposeDues = proposer || me?.role === 'SUPER_ADMIN';
   const canViewAccounts = !!me && me.role !== 'DEPT_ADVISOR';
   const accounts = useData<{ accounts: Row[] }>(canViewAccounts ? 'payout-accounts' : null); const banks = useData<{ banks: Row[] }>(proposer ? 'banks' : null);
@@ -669,7 +680,7 @@ function DuesAndSessions() {
       {!!carry.data?.dues.length && <CarryForward key={`${carry.data.from?.id}-${carry.data.dues.map((d) => d.id).join(',')}`} data={carry.data} run={run} />}
       {!!dues.data?.pendingEdits.length && <div className="pending-changes"><h3>Pending due changes</h3><p className="pending-changes-help">A proposed edit does not change the due until every approval stage is complete. Advisors can follow progress here.</p><Table error={dues.error} rows={dues.data.pendingEdits} columns={[['Due', (r) => <span className="pending-change-due"><strong>{r.due_name}</strong><small>{r.session_label}{r.due_status ? ` · ${r.due_status === 'ACTIVE' ? 'Active' : 'Inactive'}` : ''} · #{r.due_id}</small></span>], ['Requested by', (r) => <span className="cell-strong">{r.proposed_by_name || `Admin #${r.proposed_by}`}</span>], ['What will change', (r) => <PendingChanges raw={r.changes} row={r} accounts={accounts.data?.accounts ?? []} />], ['Waiting on', (r) => <span className="pending-stage"><Status value={r.status} /><small>{stageHelp(r.status)}</small></span>], ['', (r) => canDecide(me, r.status, r.department_id, r.proposed_by, r.department_ids) && <Decide path={`due-edits/${r.id}/decision`} run={run} />]]} /></div>}
       {adding && <DueForm sessions={sessions.data?.sessions ?? []} accounts={active} run={run} me={me} />}</div></div>
-    {canViewAccounts && <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Payout Accounts</h2><p>Where each due is paid</p></div><div className="dues-and-session-card-info"><Table error={accounts.error} rows={accounts.data?.accounts} columns={[['Label', (r) => <span className="payout-label"><span className="payout-icon" aria-hidden>{DASH_ICONS.payment}</span>{r.label}</span>], ...cols(['Name', 'account_name'], ['Number', 'account_number'], ['Status', 'status'], ['Retiring', 'retire_status'], ['Reason', 'reason']), ['', (r) => <>{canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`payout-accounts/${r.id}/decision`} run={run} />}{canDecide(me, r.retire_status, r.department_id, r.retire_by) && <Decide path={`payout-accounts/${r.id}/retire/decision`} run={run} />}{proposer && r.status === 'ACTIVE' && !r.retire_status && <button type="button" onClick={() => void (async () => { const ok = await confirm({ title: 'Retire this payout account?', message: <>New payments will stop using <strong>{r.label}</strong>. This goes through the normal approval steps.</>, tone: 'danger', confirmLabel: 'Propose retirement' }); if (ok !== null) run(() => api(`payout-accounts/${r.id}/retire`)); })()}>Retire</button>}</>]]} />
+    {canViewAccounts && <div className="dues-and-session-card"><div className="dues-and-session-card-header"><h2>Payout Accounts</h2><p>Where each due is paid</p></div><div className="dues-and-session-card-info"><Table error={accounts.error} rows={accounts.data?.accounts} columns={[['Label', (r) => <span className="payout-label"><span className="payout-icon" aria-hidden>{DASH_ICONS.payment}</span>{r.label}</span>], ...cols(['Name', 'account_name'], ['Number', 'account_number'], ['Status', 'status'], ['Retiring', 'retire_status'], ['Reason', 'reason']), ['', (r) => <>{canDecide(me, r.status, r.department_id, r.proposed_by) && <Decide path={`payout-accounts/${r.id}/decision`} run={run} />}{canDecide(me, r.retire_status, r.department_id, r.retire_by) && <Decide path={`payout-accounts/${r.id}/retire/decision`} run={run} />}{canRetireAccount(r) && <button type="button" onClick={() => void (async () => { const ok = await confirm({ title: 'Retire this payout account?', message: <>New payments will stop using <strong>{r.label}</strong>. This goes through the normal approval steps.</>, tone: 'danger', confirmLabel: 'Propose retirement' }); if (ok !== null) run(() => api(`payout-accounts/${r.id}/retire`)); })()}>Retire</button>}</>]]} />
       {proposer && <Form label="Add account" fields={[['label', 'Label'], ['bankCode', 'Bank', banks.data?.banks.map((b) => [b.code, b.name] as [string, string]) ?? []], ['accountNumber', 'Account number']]} onSubmit={(v) => void (async () => { const found = await apiClient.request<{ account_name: string }>(`banks/resolve?bankCode=${v.bankCode}&accountNumber=${v.accountNumber}`); const ok = await confirm({ title: 'Is this the right bank account?', message: <>The bank returned <strong>{found.account_name}</strong> for {v.accountNumber}. Money paid to this due will settle into this account.</>, tone: 'edit', confirmLabel: 'Add account' }); if (ok !== null) run(() => api('payout-accounts', v)); })()} />}</div></div>}</div></section>;
 }
 function Reconciliation() {

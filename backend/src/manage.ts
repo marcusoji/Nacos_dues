@@ -203,7 +203,7 @@ manage.post('/due-edits/:id/decision', requireRole(...APPROVERS), async (c) => {
   const b = z.object({ approve: z.boolean(), reason: z.string().optional() }).parse(await c.req.json());
   if (!b.approve && !b.reason) deny('Give a reason for rejecting');
   const u = c.get('user'), db = c.env.DB, eid = id.parse(c.req.param('id'));
-  const e = await db.prepare('SELECT e.*,d.department_id FROM due_edits e JOIN dues d ON d.id=e.due_id WHERE e.id=?').bind(eid).first<any>();
+  const e = await db.prepare('SELECT e.*,d.department_id,d.account_id due_account_id,d.status due_status FROM due_edits e JOIN dues d ON d.id=e.due_id WHERE e.id=?').bind(eid).first<any>();
   if (!e) return deny('Due change not found', 404);
   const deptIds = dueDepartmentIds(await dueDepartments(db, e.due_id), e.department_id);
   const next = nextStatus(e.status, u, { ...e, department_ids: deptIds }, b.approve);
@@ -216,6 +216,11 @@ manage.post('/due-edits/:id/decision', requireRole(...APPROVERS), async (c) => {
   const x = changes.parse(JSON.parse(e.changes));
   const cols: Record<string, unknown> = { name: x.name, amount_kobo: x.amountKobo, deadline: x.deadline, account_id: x.accountId, maintenance_override_kobo: x.maintenanceKobo, status: x.active === undefined ? undefined : x.active ? 'ACTIVE' : 'INACTIVE' };
   const set = status === 'APPROVED' ? Object.entries(cols).filter(([, v]) => v !== undefined) : [];
+  const resultingActive = x.active === undefined ? e.due_status === 'ACTIVE' : x.active;
+  if (status === 'APPROVED' && resultingActive) {
+    const account = await db.prepare("SELECT 1 FROM payout_accounts WHERE id=? AND status='ACTIVE'").bind(x.accountId ?? e.due_account_id).first();
+    if (!account) return deny('The payout account for this change is no longer active. Choose another account and send the change again.', 409);
+  }
   await db.batch([...set.map(([col, v]) => db.prepare(`UPDATE dues SET ${col}=? WHERE id=?`).bind(v, e.due_id)),
     db.prepare('UPDATE due_edits SET status=? WHERE id=?').bind(status, eid),
     db.prepare('INSERT INTO approvals(entity,entity_id,admin_id,decision,reason) VALUES(?,?,?,?,?)').bind('due_edits', eid, u.id, status, b.reason ?? null),
