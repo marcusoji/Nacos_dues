@@ -234,14 +234,17 @@ notifications.get('/notifications', requireRole(), async (c) => {
   const items = await feed(db, u);
   const { results } = await db.prepare('SELECT notification_key FROM notification_reads WHERE user_id=?').bind(u.id).all<{ notification_key: string }>();
   const read = new Set(results.map((r) => r.notification_key));
-  const unread = items.filter((item) => !read.has(item.key));
+  // Pending approvals stay visible until the underlying item is decided.
+  const unread = items.filter((item) => item.kind === 'action' || !read.has(item.key));
   return c.json({ items: unread, needsAction: unread.filter((item) => item.kind === 'action').length, updates: unread.filter((item) => item.kind !== 'action').length });
 });
 
 notifications.post('/notifications/read', requireRole(), async (c) => {
   const b = z.object({ keys: z.array(z.string().trim().min(1).max(160)).max(100).optional(), all: z.boolean().optional() }).parse(await c.req.json());
   const u = c.get('user'), db = c.env.DB;
-  const keys = b.all ? (await feed(db, u)).map((item) => item.key) : b.keys ?? [];
+  const current = await feed(db, u);
+  const actionKeys = new Set(current.filter((item) => item.kind === 'action').map((item) => item.key));
+  const keys = (b.all ? current.map((item) => item.key) : b.keys ?? []).filter((key) => !actionKeys.has(key));
   if (!keys.length) return c.body(null, 204);
   await db.batch(keys.map((key) => db.prepare('INSERT OR IGNORE INTO notification_reads(user_id,notification_key) VALUES(?,?)').bind(u.id, key)));
   return c.body(null, 204);

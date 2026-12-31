@@ -71,6 +71,7 @@ export function NotificationBar({ audience }: { audience: NotificationAudience }
   const items = feed?.items ?? [];
   const actionCount = items.filter((item) => item.kind === 'action').length;
   const updateCount = items.length - actionCount;
+  const updateKeys = items.filter((item) => item.kind !== 'action').map((item) => item.key);
 
   useEffect(() => {
     if (!open) return;
@@ -82,12 +83,16 @@ export function NotificationBar({ audience }: { audience: NotificationAudience }
   const markRead = async (keys: string[]) => {
     if (!keys.length || busy) return;
     setBusy(true);
-    setFeed((current) => current ? {
-      ...current,
-      items: current.items.filter((item) => !keys.includes(item.key)),
-      needsAction: current.items.filter((item) => item.kind === 'action' && !keys.includes(item.key)).length,
-      updates: current.items.filter((item) => item.kind !== 'action' && !keys.includes(item.key)).length,
-    } : current);
+    setFeed((current) => {
+      if (!current) return current;
+      const items = current.items.filter((item) => item.kind === 'action' || !keys.includes(item.key));
+      return {
+        ...current,
+        items,
+        needsAction: items.filter((item) => item.kind === 'action').length,
+        updates: items.filter((item) => item.kind !== 'action').length,
+      };
+    });
     try {
       await apiClient.request('notifications/read', { method: 'POST', body: { keys } });
     } catch {
@@ -124,7 +129,7 @@ export function NotificationBar({ audience }: { audience: NotificationAudience }
   const sub = actionCount
     ? updateCount
       ? isAdmin ? `Includes ${countLabel(updateCount, 'recent decision', 'recent decisions')}` : `${countLabel(updateCount, 'decision update', 'decision updates')} from admins`
-      : isAdmin ? 'Open to review and clear this bar' : 'We will let you know when an admin decides'
+      : isAdmin ? 'Open to review; approvals stay until decided' : 'We will let you know when an admin decides'
     : isAdmin ? 'Approvals and rejections by other admins' : 'Approvals and rejections on your requests';
   const groups: { label: string; items: Item[] }[] = [
     { label: isAdmin ? 'Needs your attention' : 'Waiting for review', items: items.filter((item) => item.kind === 'action') },
@@ -142,18 +147,18 @@ export function NotificationBar({ audience }: { audience: NotificationAudience }
         {actionCount > 0 && <span className={`${styles.metric} ${styles.metricAction}`}><b>{actionCount}</b>{isAdmin ? 'to review' : 'pending'}</span>}
         {updateCount > 0 && <span className={`${styles.metric} ${styles.metricUpdate}`}><b>{updateCount}</b>{isAdmin ? 'decisions' : 'updates'}</span>}
       </span>
-      <span className={styles.badge} aria-label={`${items.length} unread notifications`}>{items.length}</span>
+      <span className={styles.badge} aria-label={`${items.length} notifications needing attention`}>{items.length}</span>
       <svg className={`${styles.chevron} ${open ? styles.chevronOpen : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6"/></svg>
     </button>
     {open && <div className={styles.panel} id="notification-panel">
       <div className={styles.panelHead}>
-        <div><strong>{isAdmin ? 'Approvals & updates' : 'Your updates'}</strong><span>{isAdmin ? 'Clear an item once you have reviewed it.' : 'Clear an item once you have read it.'}</span></div>
-        <button type="button" className={styles.markAll} disabled={busy} onClick={() => void markRead(items.map((item) => item.key))}>Mark all as read</button>
+        <div><strong>{isAdmin ? 'Approvals & updates' : 'Your updates'}</strong><span>{isAdmin ? 'Approvals stay until decided; updates can be marked read.' : 'Pending requests stay until decided; updates can be marked read.'}</span></div>
+        {updateKeys.length > 0 && <button type="button" className={styles.markAll} disabled={busy} onClick={() => void markRead(updateKeys)}>Mark updates as read</button>}
       </div>
       <div className={styles.list}>
         {groups.map((group) => <div className={styles.group} key={group.label}>
           <p className={styles.groupLabel}>{group.label}</p>
-          {group.items.map((item) => <Link key={item.key} className={styles.item} data-kind={item.kind} to={item.href} onClick={() => void markRead([item.key])}>
+          {group.items.map((item) => <Link key={item.key} className={styles.item} data-kind={item.kind} to={item.href} onClick={item.kind === 'action' ? undefined : () => void markRead([item.key])}>
             <span className={styles.itemIcon} aria-hidden>{ICONS[item.kind]}</span>
             <span className={styles.itemCopy}>
               <strong>{item.title}</strong>
