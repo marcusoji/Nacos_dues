@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { apiClient } from '../../api/client';
 import { errorText } from '../../lib/useData';
 import styles from '../../components/feedback/FormDialog.module.css';
+import { normalizeEmail } from '../../lib/text';
 
 type Department = { id: number; name: string };
 type RoleOption = [string, string];
@@ -73,7 +74,7 @@ export function AddAdminDialog({ departments, roles, onClose, onCreated }: {
       {error && <p className={styles.error} role="alert">{error}</p>}
       <form className={styles.form} onSubmit={submit}>
         <label className={styles.field}><span>Full name</span><input ref={firstRef} required minLength={2} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Amaka Obi" /></label>
-        <label className={styles.field}><span>Email</span><input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@nacos.test" /></label>
+        <label className={styles.field}><span>Email</span><input required type="email" value={email} onChange={(e) => setEmail(normalizeEmail(e.target.value))} placeholder="name@nacos.test" /></label>
         <label className={styles.field}><span>Role</span><select value={role} onChange={(e) => { setRole(e.target.value); setDeptIds([]); }}>{roles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className={styles.field}><span>Temporary password</span><span className={styles.passwordWrap}><input required type={showPassword ? 'text' : 'password'} minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 12 characters" /><button type="button" className={styles.reveal} onClick={() => setShowPassword((v) => !v)}>{showPassword ? 'Hide' : 'Show'}</button></span></label>
         <p className={styles.scopeHint}>{optional

@@ -3,12 +3,14 @@ import { useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
 import { ReceiptDocument } from '../../../components/print/ReceiptDocument';
 import { errorText, naira } from '../../../lib/useData';
+import { useToast } from '../../../components/feedback/Toast';
 import styles from './AdminVerifyReceiptPage.module.css';
 
 type Receipt = { name: string; matric: string | null; department: string; due: string; session: string; amountKobo: number; paidAt: string };
 type Result = { state: 'valid' | 'invalid' | 'error' | 'checking'; receipt?: Receipt; message: string };
 
 export function AdminVerifyReceiptPage() {
+  const toast = useToast();
   const initial = useSearchParams()[0].get('code') ?? '';
   const [code, setCode] = useState(initial);
   const [checkedCode, setCheckedCode] = useState(initial);
@@ -21,8 +23,9 @@ export function AdminVerifyReceiptPage() {
     setResult({ state: 'checking', message: 'Checking this code with the NACOS records…' });
     try {
       const r = await apiClient.request<{ status: string; receipt?: Receipt }>('receipts/verification', { method: 'POST', body: { code: next } });
-      if (r.receipt) return setResult({ state: 'valid', receipt: r.receipt, message: 'This receipt was issued by NACOS and is still valid.' });
-      setResult({ state: 'invalid', message: r.status === 'cancelled' ? 'This receipt was cancelled.' : 'No receipt has that code. Check the code and try again.' });
+      if (r.receipt) { setResult({ state: 'valid', receipt: r.receipt, message: 'This receipt was issued by NACOS and is still valid.' }); toast('This receipt was issued by NACOS and is still valid.', 'success', 'Receipt verified'); return; }
+      const message = r.status === 'cancelled' ? 'This receipt was cancelled.' : 'No receipt has that code. Check the code and try again.';
+      setResult({ state: 'invalid', message }); toast(message, 'warning', 'Not a valid receipt');
     } catch (e) { setResult({ state: 'error', message: errorText(e) }); }
   };
   useEffect(() => { if (initial) void verify(initial); }, []);

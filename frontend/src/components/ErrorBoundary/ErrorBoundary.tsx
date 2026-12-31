@@ -20,7 +20,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
       <section className={styles.card} role="alert">
         <span className={styles.mark} aria-hidden="true">!</span>
         <h1>Something went wrong</h1>
-        <p>{this.state.error.message || 'The page could not finish loading. Try again.'}</p>
+        <p>We could not finish loading this page. Reload it and try again. If the problem continues, check your connection or contact support.</p>
         <button type="button" onClick={() => window.location.reload()}>Reload the page</button>
       </section>
     </main>;

@@ -273,7 +273,7 @@ manage.patch('/students/:id', editors, async (c) => {
     .first<{ id: number; email: string; matric: string | null; level: string; level_session_id: number | null; department_id: number | null; active: number }>();
   if (!student) return deny('Student not found', 404);
   if (!(await db.prepare('SELECT id FROM departments WHERE id=? AND active=1').bind(b.departmentId).first())) return deny('Unknown department');
-  if (b.matric && (await db.prepare('SELECT id FROM users WHERE matric=? AND id<>?').bind(b.matric, sid).first())) return deny('That matric number is already registered', 409);
+  if (b.matric && (await db.prepare('SELECT id FROM users WHERE upper(matric)=? AND id<>?').bind(b.matric, sid).first())) return deny('That matric number is already registered', 409);
   if (await db.prepare('SELECT id FROM users WHERE lower(email)=? AND id<>?').bind(b.email, sid).first()) return deny('That email is already registered', 409);
   const current = await db.prepare('SELECT id FROM academic_sessions WHERE is_current=1').first<{ id: number }>();
   const previousLevel = student.level === '400' && student.level_session_id !== null && current && student.level_session_id !== current.id ? '400++' : student.level;

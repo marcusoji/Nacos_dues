@@ -3,7 +3,9 @@ import { Link, useLocation } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { errorText, naira, useData } from '../../lib/useData';
 import { useSession } from '../../lib/useSession';
+import { normalizeEmail, normalizeMatric } from '../../lib/text';
 import { ConfirmProvider, useConfirm } from '../../components/feedback/ConfirmDialog';
+import { useToast } from '../../components/feedback/Toast';
 import { PAGE_ROLES } from '../../lib/adminAccess';
 import { ReportDocument } from '../../components/print/ReportDocument';
 import { AdminVerifyReceiptPage } from './verify-receipt/AdminVerifyReceiptPage';
@@ -22,9 +24,12 @@ const parseIds = (v: unknown): number[] => Array.isArray(v) ? v.map(Number) : ty
 const departmentIds = (u: Me['user'] | undefined): number[] => u?.department_ids?.length ? u.department_ids : u?.department_id ? [u.department_id] : [];
 
 function useAction(after: () => unknown) {
-  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' }>();
-  const run = async (work: () => Promise<unknown>) => { setNotice(undefined); try { await work(); await after(); setNotice({ text: 'Saved.', tone: 'success' }); } catch (e) { setNotice({ text: errorText(e), tone: 'error' }); } };
-  return { run, note: notice ? <p role="status" className={`ui-note ui-note-${notice.tone}`}>{notice.text}</p> : null };
+  const toast = useToast();
+  const run = async (work: () => Promise<unknown>, successMessage = 'Your changes were saved.') => {
+    try { const result = await work(); await after(); toast(typeof result === 'string' ? result : successMessage, 'success'); }
+    catch (e) { toast(errorText(e), 'error'); }
+  };
+  return { run, note: null };
 }
 const humanize = (v: string) => v.toLowerCase().replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 const STATUS_TONES: Record<string, [string, string]> = {
@@ -98,7 +103,7 @@ const cols = (...pairs: [string, string][]): [string, (r: Row) => ReactNode][] =
 }]);
 function Form({ fields, label, onSubmit }: { fields: [name: string, label: string, type?: string | [string, string][]][]; label: string; onSubmit: (v: Record<string, string>) => unknown }) {
   return <form className="ui-form" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void onSubmit(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>); }}>
-    {fields.map(([name, text, type]) => <label key={name}>{text} {Array.isArray(type) ? <select name={name}>{type.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select> : <input name={name} type={type ?? 'text'} step={type === 'number' ? '0.01' : undefined} required />}</label>)}<button type="submit">{label}</button></form>;
+    {fields.map(([name, text, type]) => <label key={name}>{text} {Array.isArray(type) ? <select name={name}>{type.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select> : <input name={name} type={type ?? 'text'} step={type === 'number' ? '0.01' : undefined} required autoCapitalize={name === 'matric' ? 'characters' : undefined} onInput={name === 'matric' ? (e) => { e.currentTarget.value = normalizeMatric(e.currentTarget.value); } : name === 'email' || name === 'support_email' ? (e) => { e.currentTarget.value = normalizeEmail(e.currentTarget.value); } : undefined} />}</label>)}<button type="submit">{label}</button></form>;
 }
 function Decide({ path, run, message = 'This moves the item to the next approval stage. When it is final, it updates the live dues or account records.' }: { path: string; run: (w: () => Promise<unknown>) => void; message?: string }) {
   const confirm = useConfirm();
@@ -310,17 +315,23 @@ function Transactions() {
       tone: 'edit',
       confirmLabel: 'Check payment',
     });
-    if (ok !== null) run(() => api(`payments/${r.reference}/check`));
+    if (ok !== null) run(async () => {
+      const result = await api(`payments/${r.reference}/check`) as { status: string };
+      return result.status === 'SUCCESSFUL' ? 'Payment confirmed.' : `Payment is ${result.status.toLowerCase()}.`;
+    });
   };
   const refund = async (r: Row) => {
+    const second = r.status === 'DUPLICATE';
     const letter = await confirm({
-      title: 'Mark this payment refunded?',
-      message: <>This records that <strong>{naira(r.due_naira * 100)}</strong> was returned from the account that received the second payment. It does not move money.</>,
+      title: second ? 'Mark this second payment refunded?' : 'Refund this successful payment?',
+      message: second
+        ? <>This records that <strong>{naira(r.due_naira * 100)}</strong> was returned from the account that received the second payment. It does not move money.</>
+        : <>This cancels the receipt for <strong>{naira(r.due_naira * 100)}</strong>, puts the due back into outstanding, and removes the cash from reports. It does not move money.</>,
       tone: 'danger',
       confirmLabel: 'Mark refunded',
       input: { label: 'Student’s letter reference or date', required: true, placeholder: 'e.g. Refund letter dated 12 Dec 2026' },
     });
-    if (letter !== null) run(() => api(`payments/${r.reference}/refunded`, { letter }));
+    if (letter !== null) run(() => api(`payments/${r.reference}/refunded`, { letter }), 'Refund recorded.');
   };
   return <section className="transaction-main">
     <Header title="Transactions" text={d.error || 'All payments in your scope. Cash session is when the money was paid; the due session is shown under each due.'} />
@@ -339,7 +350,7 @@ function Transactions() {
       <Exports path={path} />
       <p className="ui-toolbar-meta">Showing <strong>{visibleRows.length}</strong> payments</p>
       {note}
-      <div className="transaction-container"><Table error={d.error} rows={visibleRows} columns={[...TRANSACTIONS, ['Action', (r) => <>{r.status === 'PENDING' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void check(r)}>Check</button>}{r.status === 'DUPLICATE' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void refund(r)}>Refund</button>}</>]]} /></div>
+      <div className="transaction-container"><Table error={d.error} rows={visibleRows} columns={[...TRANSACTIONS, ['Action', (r) => <>{r.status === 'PENDING' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void check(r)}>Check</button>}{(r.status === 'DUPLICATE' || r.status === 'SUCCESSFUL') && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void refund(r)}>Refund</button>}</>]]} /></div>
     </div>
   </section>;
 }

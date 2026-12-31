@@ -7,14 +7,14 @@ export class ApiError extends Error {
 
 export class ApiNotConfiguredError extends ApiError {
   constructor() {
-    super('Backend API URL is not configured. Set VITE_API_BASE_URL to use API services.');
+    super('The service is not available right now. Please try again later.');
     this.name = 'ApiNotConfiguredError';
   }
 }
 
 export class ApiNetworkError extends ApiError {
   constructor(options?: ErrorOptions) {
-    super('The backend could not be reached. Check the network and try again.', undefined, undefined, options);
+    super('Network error. Check your connection and try again.', undefined, undefined, options);
     this.name = 'ApiNetworkError';
   }
 }

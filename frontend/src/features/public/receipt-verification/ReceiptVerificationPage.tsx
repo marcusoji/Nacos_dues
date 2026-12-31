@@ -4,12 +4,14 @@ import { apiClient } from '../../../api/client';
 import { Contacts } from '../../../lib/SiteInfo';
 import { currentYear } from '../../../lib/currentYear';
 import { errorText, naira } from '../../../lib/useData';
+import { useToast } from '../../../components/feedback/Toast';
 import styles from './ReceiptVerificationPage.module.css';
 
 type Receipt = { name: string; matric: string | null; department: string; due: string; session: string; amountKobo: number; paidAt: string };
 type Result = { state: 'valid' | 'invalid' | 'error' | 'checking'; receipt?: Receipt; message: string };
 
 export function ReceiptVerificationPage() {
+  const toast = useToast();
   const [result, setResult] = useState<Result>();
   const params = useParams();
   const initial = useSearchParams()[0].get('code') ?? params.code ?? '';
@@ -17,8 +19,9 @@ export function ReceiptVerificationPage() {
     setResult({ state: 'checking', message: 'Checking this code with the NACOS records…' });
     try {
       const r = await apiClient.request<{ status: string; receipt?: Receipt }>('receipts/verification', { method: 'POST', body: { code } });
-      if (r.receipt) return setResult({ state: 'valid', receipt: r.receipt, message: 'This receipt was issued by NACOS and is still valid.' });
-      setResult({ state: 'invalid', message: r.status === 'cancelled' ? 'This receipt was cancelled.' : 'No receipt has that code. Check the code and try again.' });
+      if (r.receipt) { setResult({ state: 'valid', receipt: r.receipt, message: 'This receipt was issued by NACOS and is still valid.' }); toast('This receipt was issued by NACOS and is still valid.', 'success', 'Receipt verified'); return; }
+      const message = r.status === 'cancelled' ? 'This receipt was cancelled.' : 'No receipt has that code. Check the code and try again.';
+      setResult({ state: 'invalid', message }); toast(message, 'warning', 'Not a valid receipt');
     } catch (e) { setResult({ state: 'error', message: errorText(e) }); }
   };
   useEffect(() => { if (initial) void verify(initial); }, [initial]); // code typed on the landing page

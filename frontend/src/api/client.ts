@@ -3,6 +3,16 @@ import { ApiError, ApiNetworkError, ApiNotConfiguredError } from './errors';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 const announce = (event: 'api:online' | 'api:network-error') => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(event)); };
+const announceActionError = (error: unknown) => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('api:action-error', { detail: error })); };
+const serverMessage = (data: unknown) => typeof data === 'object' && data !== null && 'message' in data && typeof data.message === 'string' ? data.message : undefined;
+const httpMessage = (status: number, data: unknown) => {
+  const message = serverMessage(data);
+  if (status === 429 || (status >= 400 && status < 500 && status !== 408)) return message ?? 'We could not complete that request. Check the details and try again.';
+  if (status === 408) return 'The request timed out. Check your connection and try again.';
+  if (status === 503 && message) return message;
+  if (status === 503) return 'The service is temporarily unavailable. Please try again in a moment.';
+  return 'Something went wrong on our side. Please try again.';
+};
 export type ApiEndpoint = { path: string; method: HttpMethod };
 export type ApiRequestOptions = { method?: HttpMethod; headers?: HeadersInit; body?: unknown; query?: URLSearchParams; signal?: AbortSignal };
 export type ApiClientOptions = {
@@ -26,7 +36,10 @@ export class ApiClient {
 
   async request<TResponse>(path: string, options: ApiRequestOptions = {}): Promise<TResponse> {
     const baseUrl = this.options.baseUrl?.trim() || getApiBaseUrl();
-    if (!baseUrl) throw new ApiNotConfiguredError();
+    if (!baseUrl) {
+      console.error('[api] No API base URL is configured. Set VITE_API_BASE_URL.');
+      throw new ApiNotConfiguredError();
+    }
     const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
     const url = new URL(path.replace(/^\/+/, ''), new URL(normalizedBase, window.location.origin));
     options.query?.forEach((value, key) => url.searchParams.append(key, value));
@@ -44,6 +57,7 @@ export class ApiClient {
         credentials: 'include', headers, body, signal: options.signal });
     } catch (error) {
       if (options.signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) throw error;
+      console.error('[api] Network request failed', { method: options.method ?? 'GET', url: url.toString(), cause: error });
       announce('api:network-error');
       throw new ApiNetworkError({ cause: error });
     }
@@ -54,12 +68,22 @@ export class ApiClient {
     if (text) {
       if (contentType.includes('application/json')) {
         try { data = JSON.parse(text); }
-        catch (error) { throw new ApiError('The backend returned invalid JSON.', response.status, text, { cause: error }); }
+        catch (error) {
+          console.error('[api] Invalid JSON response', { status: response.status, url: url.toString(), body: text.slice(0, 500), cause: error });
+          const apiError = new ApiError('We could not read the response. Please try again.', response.status, text, { cause: error });
+          if ((options.method ?? 'GET') !== 'GET') announceActionError(apiError);
+          throw apiError;
+        }
       } else data = text;
     }
-    if (!response.ok) throw new ApiError(`The backend request failed with HTTP ${response.status}.`, response.status, data);
+    if (!response.ok) {
+      console.error('[api] Request failed', { status: response.status, url: url.toString(), body: data });
+      const apiError = new ApiError(httpMessage(response.status, data), response.status, data);
+      if ((options.method ?? 'GET') !== 'GET') announceActionError(apiError);
+      throw apiError;
+    }
     const unsuccessfulMessage = this.options.unsuccessfulResponseMessage?.(response, data);
-    if (unsuccessfulMessage) throw new ApiError(unsuccessfulMessage, response.status, data);
+    if (unsuccessfulMessage) { const apiError = new ApiError(unsuccessfulMessage, response.status, data); if ((options.method ?? 'GET') !== 'GET') announceActionError(apiError); throw apiError; }
     return data as TResponse;
   }
 

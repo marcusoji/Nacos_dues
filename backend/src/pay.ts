@@ -38,7 +38,7 @@ pay.post('/payments', requireRole('STUDENT'), async (c) => {
   await throttle(c, 'CHECKOUT', String(u.id), 15); // stops floods of pending payments
   const o = await db.prepare(`SELECT o.id,o.requested,d.amount_kobo,d.maintenance_override_kobo m,d.account_id,s.label,s.is_current,a.subaccount_code,d.legacy FROM obligations o
     JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id JOIN payout_accounts a ON a.id=d.account_id
-    WHERE o.id=? AND o.user_id=? AND a.status='ACTIVE' AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')`).bind(Number(obligationId), u.id).first<Record<string, any>>();
+    WHERE o.id=? AND o.user_id=? AND a.status='ACTIVE' AND d.status='ACTIVE' AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')`).bind(Number(obligationId), u.id).first<Record<string, any>>();
   if (!o) return deny('This due is not available to pay', 404);
   if (o.legacy) deny('Use bank payment for an older-session receipt');
   if (await db.prepare("SELECT 1 FROM teller_requests WHERE obligation_id=? AND status='PENDING'").bind(o.id).first()) deny('A teller for this due is waiting for review', 409);
@@ -57,8 +57,14 @@ pay.post('/payments', requireRole('STUDENT'), async (c) => {
   const maintenance = o.m ?? set.maintenance_fee_kobo;
   const total = grossUp(o.amount_kobo + maintenance, { bps: set.paystack_bps, flat: set.paystack_flat_kobo, waiveBelow: set.paystack_waive_below_kobo, cap: set.paystack_cap_kobo });
   const reference = `NCS-${randomBytes(10).toString('hex')}`, openedOn = today(), openedSession = await accountingSessionForDate(db, openedOn);
-  await db.prepare("INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,accounting_date,accounting_session_id) VALUES(?,?,'PAYSTACK',?,?,?,?,?,?)")
-    .bind(reference, o.id, o.account_id, o.amount_kobo, maintenance, total - o.amount_kobo - maintenance, openedOn, openedSession).run();
+  try {
+    await db.prepare("INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,accounting_date,accounting_session_id) VALUES(?,?,'PAYSTACK',?,?,?,?,?,?)")
+      .bind(reference, o.id, o.account_id, o.amount_kobo, maintenance, total - o.amount_kobo - maintenance, openedOn, openedSession).run();
+  } catch (e) {
+    if (String(e).includes('payments_pending_once')) deny('A payment for this due is already waiting for confirmation. Check it before starting another.', 409);
+    if (String(e).includes('A teller for this due')) deny('A teller for this due is waiting for review.', 409);
+    throw e;
+  }
   const init = await paystack<{ authorization_url: string }>(c.env.PAYSTACK_SECRET_KEY, '/transaction/initialize', { email: u.email, amount: total, reference, currency: 'NGN',
     subaccount: o.subaccount_code, transaction_charge: total - o.amount_kobo, bearer: 'account', callback_url: `${c.env.APP_URL}/student/dashboard?reference=${reference}` });
   return c.json({ reference, url: init.authorization_url, dueKobo: o.amount_kobo, maintenanceKobo: maintenance, feeKobo: total - o.amount_kobo - maintenance, totalKobo: total });
@@ -90,6 +96,7 @@ export async function settle(env: App['Bindings'], reference: string) {
       db.prepare(REVERT_EXTENSION).bind(p.user_id)]);
     return 'SUCCESSFUL';
   } catch (e) {
+    if (String(e).includes('A teller for this due')) return 'PENDING';
     if (!String(e).includes('UNIQUE')) throw e;
     await db.prepare("UPDATE payments SET status='DUPLICATE' WHERE id=? AND status<>'SUCCESSFUL' AND EXISTS(SELECT 1 FROM payments WHERE obligation_id=? AND status='SUCCESSFUL')").bind(p.id, p.obligation_id).run();
     return 'DUPLICATE';
@@ -103,14 +110,25 @@ pay.post('/payments/:reference/check', requireRole('STUDENT', 'SUPER_ADMIN', 'TR
   return c.json({ status: await settle(c.env, ref) });
 });
 // The student writes a letter; the account that received the money pays back the due amount only
-// (Paystack and maintenance fees are not returned). This records that it was done.
+// (Paystack and maintenance fees are not returned). This records that it was done. Refunding a
+// successful payment also cancels its receipt and puts the due back into outstanding.
 pay.post('/payments/:reference/refunded', requireRole('SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY'), async (c) => {
   const ref = c.req.param('reference'), u = c.get('user');
   const { letter } = (await c.req.json()) as { letter?: string };
-  if (!letter?.trim()) deny('Enter the reference or date of the student\'s letter');
-  const r = await c.env.DB.prepare("UPDATE payments SET status='REFUNDED' WHERE reference=?1 AND status='DUPLICATE' AND (?2='' OR obligation_id IN(SELECT o.id FROM obligations o JOIN users x ON x.id=o.user_id WHERE instr(','||?2||',', ','||x.department_id||',')>0))").bind(ref, userDepartments(u).join(',')).run();
-  if (!r.meta.changes) deny('Only a flagged second payment can be marked refunded');
-  await c.env.DB.prepare("INSERT INTO audit_logs(actor_id,action,target,detail) SELECT ?,?,reference,json_object('letter',?,'refundKobo',due_kobo) FROM payments WHERE reference=?").bind(u.id, 'REFUND_RECORDED', letter!.trim().slice(0, 200), ref).run();
+  const note = letter?.trim();
+  if (!note) return deny('Enter the reference or date of the student\'s letter');
+  const payment = await c.env.DB.prepare(`SELECT p.status,p.obligation_id,p.due_kobo,p.teller_request_id,o.user_id,x.department_id
+    FROM payments p JOIN obligations o ON o.id=p.obligation_id JOIN users x ON x.id=o.user_id WHERE p.reference=?`).bind(ref).first<{ status: string; obligation_id: number; due_kobo: number; teller_request_id: number | null; user_id: number; department_id: number }>();
+  const mine = userDepartments(u);
+  if (!payment) return deny('Payment not found', 404);
+  if (mine.length && !mine.includes(payment.department_id)) return deny('Payment not found', 404);
+  if (!['DUPLICATE', 'SUCCESSFUL'].includes(payment.status)) return deny('Only a successful or flagged second payment can be marked refunded');
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE payments SET status='REFUNDED' WHERE reference=? AND status IN('DUPLICATE','SUCCESSFUL')").bind(ref),
+    c.env.DB.prepare('UPDATE receipts SET cancelled_at=CURRENT_TIMESTAMP WHERE payment_id=(SELECT id FROM payments WHERE reference=?)').bind(ref),
+    c.env.DB.prepare("UPDATE teller_requests SET status='REJECTED', reason='The payment was refunded. Submit a new teller if the student pays again.' WHERE id=? AND status='APPROVED'").bind(payment.teller_request_id ?? -1),
+    c.env.DB.prepare("INSERT INTO audit_logs(actor_id,action,target,detail) VALUES(?,?,?,?)").bind(u.id, 'REFUND_RECORDED', ref, JSON.stringify({ letter: note.slice(0, 200), refundKobo: payment.due_kobo, previousStatus: payment.status, tellerRequestId: payment.teller_request_id })),
+  ]);
   return c.body(null, 204);
 });
 pay.post('/webhooks/paystack', async (c) => {

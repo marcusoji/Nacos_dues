@@ -16,6 +16,7 @@ const fieldErrorText = (message: string) => {
 };
 export const errorText = (e: unknown) => {
   if (e instanceof ApiError) {
+    if (e.status && e.status >= 500) return e.message;
     const body = e.response as { message?: string; fields?: Record<string, string[] | undefined> } | undefined;
     const details = Object.entries(body?.fields ?? {}).flatMap(([field, messages]) => {
       const text = messages?.filter(Boolean).map(fieldErrorText).join(' ');
@@ -24,7 +25,7 @@ export const errorText = (e: unknown) => {
     if (details.length) return details.join('. ');
     return body?.message ?? e.message;
   }
-  return e instanceof Error ? e.message : 'Something went wrong';
+  return e instanceof Error ? e.message : 'Something went wrong. Please try again.';
 };
 export type Due = { obligationId: number; name: string; amountKobo: number; session: string; paid: number; receiptCode: string | null; pendingReference?: string | null; legacy?: number };
 export const naira = (kobo: number) => {

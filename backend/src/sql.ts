@@ -99,7 +99,7 @@ export const MAKE_CURRENT = [
 // Teller approval: one batch. ?1 teller id, ?2 reference, ?3 officer id, ?4 receipt code. Does nothing unless still PENDING.
 export const APPROVE_TELLER = [
   `INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,status,paid_at,legacy,legacy_session,teller_request_id,accounting_date,accounting_session_id)
-   SELECT ?2,t.obligation_id,'TELLER',d.account_id,d.amount_kobo,0,0,'SUCCESSFUL',CURRENT_TIMESTAMP,t.legacy,t.legacy_session,t.id,date(t.paid_on),
+   SELECT ?2,t.obligation_id,'TELLER',d.account_id,t.amount_kobo,0,0,'SUCCESSFUL',CURRENT_TIMESTAMP,t.legacy,t.legacy_session,t.id,date(t.paid_on),
      (SELECT s.id FROM academic_sessions s WHERE s.promoted_at IS NOT NULL
        AND date(t.paid_on)>=date(s.promoted_at)
        AND date(t.paid_on)<COALESCE((SELECT MIN(date(x.promoted_at)) FROM academic_sessions x WHERE x.promoted_at IS NOT NULL AND date(x.promoted_at)>date(s.promoted_at)),'9999-12-31')

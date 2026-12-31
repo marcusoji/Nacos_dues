@@ -58,7 +58,7 @@ async function login(c: C, admin: boolean) {
   const b = z.object({ identifier: z.string().trim().min(1), password: z.string().max(128), code: z.string().trim().optional() }).parse(await c.req.json());
   const id = b.identifier.toLowerCase();
   const forgive = await throttle(c, 'LOGIN_FAILED', id, admin ? 5 : 10);
-  const user = await c.env.DB.prepare(`SELECT * FROM users WHERE (email=?1 OR matric=?2) AND active=1 AND role ${admin ? '<>' : '='} 'STUDENT'`).bind(id, admin ? null : id.toUpperCase()).first<User>();
+  const user = await c.env.DB.prepare(`SELECT * FROM users WHERE (lower(email)=?1 OR upper(matric)=?2) AND active=1 AND role ${admin ? '<>' : '='} 'STUDENT'`).bind(id, admin ? null : id.toUpperCase()).first<User>();
   const matches = checkPassword(b.password, user?.password_hash ?? DECOY);
   if (!user || !matches) return fail(401, 'Invalid login details');
   if (admin && user.totp_secret) {
@@ -147,7 +147,7 @@ auth.post('/auth/password-recovery', async (c) => {
   const b = z.object({ email }).parse(await c.req.json());
   if (!c.env.RESEND_API_KEY) return c.json({ message: 'Password reset email is not configured. Contact an administrator.' }, 503);
   await throttle(c, 'RESET_REQUEST', b.email, 3);
-  const u = await c.env.DB.prepare('SELECT id FROM users WHERE email=? AND active=1').bind(b.email).first<{ id: number }>();
+  const u = await c.env.DB.prepare('SELECT id FROM users WHERE lower(email)=? AND active=1').bind(b.email).first<{ id: number }>();
   if (u) {
     const t = token();
     await c.env.DB.prepare('DELETE FROM reset_tokens WHERE user_id=?').bind(u.id).run(); // only the newest link works

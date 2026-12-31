@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { apiClient } from '../../api/client';
 import { errorText } from '../../lib/useData';
 import styles from './StudentProfileDialog.module.css';
+import { normalizeEmail, normalizeMatric } from '../../lib/text';
 
 type Department = { id: number; name: string };
 type StudentProfile = {
@@ -73,8 +74,8 @@ export function StudentProfileDialog({ studentId, departments, onClose, onSaved 
       {error && <p className={styles.error} role="alert">{error}</p>}
       {!form ? <p className={styles.loading}>Loading…</p> : <form className={styles.form} onSubmit={submit}>
         <label className={styles.field}><span>Full name</span><input required minLength={2} value={form.fullName} onChange={(e) => update('fullName', e.target.value)} /></label>
-        <label className={styles.field}><span>Matric number</span><input value={form.matric} onChange={(e) => update('matric', e.target.value)} placeholder="e.g. FOC/25/26/340417" /></label>
-        <label className={styles.field}><span>Email</span><input required type="email" value={form.email} onChange={(e) => update('email', e.target.value)} /></label>
+        <label className={styles.field}><span>Matric number</span><input value={form.matric} onChange={(e) => update('matric', normalizeMatric(e.target.value))} placeholder="e.g. FOC/25/26/340417" /></label>
+        <label className={styles.field}><span>Email</span><input required type="email" value={form.email} onChange={(e) => update('email', normalizeEmail(e.target.value))} /></label>
         <label className={styles.field}><span>Phone number</span><input required minLength={7} value={form.phone} onChange={(e) => update('phone', e.target.value)} /></label>
         <label className={styles.field}><span>Department</span><select required value={form.departmentId} onChange={(e) => update('departmentId', e.target.value)}>
           {!form.departmentId && <option value="" disabled>Select department</option>}

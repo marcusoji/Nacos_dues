@@ -4,8 +4,8 @@ import styles from './NetworkStatus.module.css';
 type Status = 'online' | 'offline' | 'server' | 'restored';
 
 const copy: Record<Exclude<Status, 'online'>, string> = {
-  offline: "You're offline. Check your internet connection.",
-  server: "Can't reach NACOS. Check your connection and try again.",
+  offline: "You're offline. Reconnect to the internet and try again.",
+  server: 'Network error. Check your connection and try again.',
   restored: 'Back online.',
 };
 

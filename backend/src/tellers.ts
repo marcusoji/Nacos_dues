@@ -3,7 +3,9 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { requireRole, throttle, userDepartments, type App } from './auth';
+import { today } from './accounting';
 import { APPROVE_TELLER, GRADUATE_TO_EXT, OLD_DUES, SYNC } from './sql';
+import { sentenceCase } from './text';
 
 export const tellers = new Hono<App>();
 const deny = (message: string, status: 404 | 409 | 422 = 422): never => { throw new HTTPException(status, { message }); };
@@ -16,6 +18,7 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
     .refine((v) => !!v.obligationId !== !!v.dueId, { message: 'Choose one due to pay' }).parse(await c.req.json());
   const u = c.get('user'), db = c.env.DB;
   if (u.level !== '100' && !u.matric) deny('Add your matric number first');
+  if (b.paidOn > today()) deny('The date paid cannot be in the future');
   await throttle(c, 'TELLER_UPLOAD', String(u.id), 10);
   let obligationId = b.obligationId;
   if (b.dueId) {
@@ -25,13 +28,19 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
     obligationId = (await db.prepare('SELECT id FROM obligations WHERE user_id=? AND due_id=?').bind(u.id, b.dueId).first<{ id: number }>())!.id;
   }
   if (await db.prepare("SELECT 1 FROM payments WHERE obligation_id=? AND status='PENDING'").bind(obligationId!).first()) deny('A payment for this due is waiting for confirmation. Check it before sending a teller.', 409);
-  const o = await db.prepare(`SELECT d.amount_kobo,s.is_current,d.legacy FROM obligations o JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id WHERE o.id=? AND o.user_id=?
+  const o = await db.prepare(`SELECT d.amount_kobo,s.is_current,s.label,o.requested,d.legacy FROM obligations o JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id WHERE o.id=? AND o.user_id=?
+    AND d.status='ACTIVE'
     AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')
-    AND NOT EXISTS(SELECT 1 FROM teller_requests t WHERE t.obligation_id=o.id AND t.status='PENDING')`).bind(obligationId!, u.id).first<{ amount_kobo: number; is_current: number; legacy: number }>();
+    AND NOT EXISTS(SELECT 1 FROM teller_requests t WHERE t.obligation_id=o.id AND t.status='PENDING')`).bind(obligationId!, u.id).first<{ amount_kobo: number; is_current: number; label: string; requested: number; legacy: number }>();
   if (!o) return deny('This due cannot take a teller now', 409);
   if (o.legacy) deny('This internal receipt record cannot take another teller', 409);
+  if (!o.requested) {
+    const older = await db.prepare(`SELECT 1 FROM obligations x JOIN dues d ON d.id=x.due_id JOIN academic_sessions s ON s.id=d.session_id
+      WHERE x.user_id=? AND x.requested=0 AND s.label<? AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=x.id AND p.status='SUCCESSFUL')`).bind(u.id, o.label).first();
+    if (older) deny('Pay your older dues first', 409);
+  }
   const priorLegacy = await db.prepare('SELECT legacy_session,legacy_due FROM teller_requests WHERE obligation_id=? AND legacy=1 ORDER BY id DESC LIMIT 1').bind(obligationId!).first<{ legacy_session: string; legacy_due: string }>();
-  if (b.amountKobo < o.amount_kobo) deny('The teller amount is less than the due');
+  if (b.amountKobo !== o.amount_kobo) deny('The teller amount must match the due amount exactly');
   const photo = Buffer.from(b.photoBase64, 'base64');
   const type = imageType(photo);
   if (!type || photo.length > 30 * 1024) deny('Upload a JPEG or WebP photo of 30KB or less');
@@ -47,6 +56,9 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
     return c.json(row, 201);
   } catch (e) {
     await c.env.TELLERS.delete(key);
+    if (String(e).includes('A payment for this due')) return deny('A payment for this due is waiting for confirmation. Check it before sending a teller.', 409);
+    if (String(e).includes('This due is already paid')) return deny('This due is already paid.', 409);
+    if (String(e).includes('teller_pending_once')) return deny('A teller for this due is already waiting for review', 409);
     if (String(e).includes('UNIQUE')) return deny('This teller number has already been used', 409);
     throw e;
   }
@@ -54,17 +66,18 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
 
 // A receipt for a session that predates the system. The hidden due lives in the current session, but the receipt and the cash session follow the paid date.
 tellers.post('/teller-requests/legacy', requireRole('STUDENT'), async (c) => {
-  const b = z.object({ session: z.string().trim().regex(/^\d{4}\/\d{4}$/).refine((v) => { const [a, b] = v.split('/').map(Number); return b === a + 1; }, 'Use a session like 2024/2025'), due: z.string().trim().min(3).max(120), bank: z.string().trim().toUpperCase().min(2), tellerNumber: z.string().trim().toUpperCase().min(3),
+  const b = z.object({ session: z.string().trim().regex(/^\d{4}\/\d{4}$/).refine((v) => { const [a, b] = v.split('/').map(Number); return b === a + 1; }, 'Use a session like 2024/2025'), due: z.string().trim().min(3).max(120).transform(sentenceCase), bank: z.string().trim().toUpperCase().min(2), tellerNumber: z.string().trim().toUpperCase().min(3),
     paidOn: z.string().date(), amountKobo: z.number().int().positive(), photoBase64: z.string().max(42000), notes: z.string().max(500).optional() }).parse(await c.req.json());
   const u = c.get('user'), db = c.env.DB;
   if (u.level !== '100' && !u.matric) deny('Add your matric number first');
+  if (b.paidOn > today()) deny('The date paid cannot be in the future');
   const current = await db.prepare('SELECT id,label FROM academic_sessions WHERE is_current=1').first<{ id: number; label: string }>();
   if (!current) return deny('No current session is set', 409);
   if (b.session >= current.label) deny('Choose a session before the current one');
   if (await db.prepare('SELECT 1 FROM academic_sessions WHERE label=?').bind(b.session).first()) deny('That session is already in Academic Sessions. Choose the earlier-session due instead.', 409);
   if (await db.prepare(`SELECT 1 FROM teller_requests t JOIN obligations o ON o.id=t.obligation_id
-    WHERE o.user_id=? AND t.legacy=1 AND t.legacy_session=? AND t.legacy_due=? AND t.amount_kobo=? AND t.status IN ('PENDING','APPROVED')`)
-    .bind(u.id, b.session, b.due, b.amountKobo).first()) deny('A legacy receipt for this session, due and amount is already waiting or approved.', 409);
+    WHERE o.user_id=? AND t.legacy=1 AND t.legacy_session=? AND lower(t.legacy_due)=lower(?) AND t.status IN ('PENDING','APPROVED')`)
+    .bind(u.id, b.session, b.due).first()) deny('A legacy receipt for this session and due is already waiting or approved.', 409);
   await throttle(c, 'TELLER_UPLOAD', String(u.id), 10);
   const photo = Buffer.from(b.photoBase64, 'base64');
   const type = imageType(photo);
@@ -89,13 +102,16 @@ tellers.post('/teller-requests/legacy', requireRole('STUDENT'), async (c) => {
       await db.prepare('DELETE FROM obligations WHERE due_id=?').bind(dueId).run();
       await db.prepare('DELETE FROM dues WHERE id=?').bind(dueId).run();
     }
+    if (String(e).includes('A payment for this due')) return deny('A payment for this due is waiting for confirmation. Check it before sending a teller.', 409);
+    if (String(e).includes('This due is already paid')) return deny('This due is already paid.', 409);
+    if (String(e).includes('teller_pending_once')) return deny('A teller for this due is already waiting for review', 409);
     if (String(e).includes('UNIQUE')) return deny('This teller number has already been used', 409);
     throw e;
   }
 });
 
 // Students see their own; officers see their scope.
-const LIST = `SELECT t.id,t.bank,t.teller_number,t.paid_on,t.amount_kobo,t.status,t.reason,t.notes,t.photo_key,t.legacy,u.full_name,u.matric,COALESCE(t.legacy_due,d.name) due,COALESCE(t.legacy_session,s.label) session,acct.label accounting_session
+const LIST = `SELECT t.id,t.bank,t.teller_number,t.paid_on,t.amount_kobo,d.amount_kobo due_kobo,t.status,t.reason,t.notes,t.photo_key,t.legacy,u.full_name,u.matric,COALESCE(t.legacy_due,d.name) due,COALESCE(t.legacy_session,s.label) session,acct.label accounting_session
   FROM teller_requests t JOIN obligations o ON o.id=t.obligation_id JOIN users u ON u.id=o.user_id JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id
   LEFT JOIN payments pay ON pay.teller_request_id=t.id AND pay.status='SUCCESSFUL' LEFT JOIN academic_sessions acct ON acct.id=pay.accounting_session_id
   WHERE (?1='STUDENT' AND u.id=?2 OR ?1<>'STUDENT' AND (?3='' OR instr(','||?3||',', ','||u.department_id||',')>0))`;
@@ -116,8 +132,9 @@ tellers.get('/teller-requests/:id/photo', readers, async (c) => {
 tellers.post('/teller-requests/:id/decision', officer, async (c) => {
   const b = z.object({ approve: z.boolean(), reason: z.string().trim().optional() }).parse(await c.req.json());
   const u = c.get('user'), db = c.env.DB, rid = Number(c.req.param('id'));
-  const row = await db.prepare(`${LIST} AND t.id=?4`).bind(u.role, u.id, userDepartments(u).join(','), rid).first<{ status: string; session: string }>();
+  const row = await db.prepare(`${LIST} AND t.id=?4`).bind(u.role, u.id, userDepartments(u).join(','), rid).first<{ status: string; session: string; amount_kobo: number; due_kobo: number }>();
   if (!row || row.status !== 'PENDING') return deny('This request is not waiting for review', 409);
+  if (b.approve && row.amount_kobo !== row.due_kobo) return deny('The due amount changed after this teller was sent. Reject it and ask the student to submit a new teller.', 409);
   const audit = db.prepare('INSERT INTO audit_logs(actor_id,action,target,detail) VALUES(?,?,?,?)').bind(u.id, 'TELLER_DECISION', String(rid), JSON.stringify(b));
   if (!b.approve) {
     if (!b.reason) deny('Give a reason for rejecting');

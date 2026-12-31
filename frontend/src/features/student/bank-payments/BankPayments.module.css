@@ -1,2 +1,20 @@
 .page { }
 .page { display: flex; flex-direction: column; gap: 1.75rem; }
+.fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.fields:disabled { opacity: .72; }
+.hint { display: block; margin-top: .4rem; color: var(--color-text-muted); font-size: .78rem; line-height: 1.45; }
+.confirm { display: grid; gap: .85rem; margin-top: 1.25rem; padding: 1.25rem; border: 1px solid var(--color-primary); border-radius: var(--radius-md); background: var(--color-primary-light-subtle); }
+.confirmEyebrow { margin: 0; color: var(--color-primary); font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+.confirm h2 { margin: 0; color: var(--color-primary-dark); font-size: 1.15rem; }
+.confirm > p:not(.confirmEyebrow) { margin: 0; color: var(--color-text-muted); font-size: .85rem; line-height: 1.5; }
+.confirmGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem 1.25rem; margin: .25rem 0; }
+.confirmGrid div { min-width: 0; }
+.confirmGrid dt { color: var(--color-text-muted); font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.confirmGrid dd { margin: .15rem 0 0; color: var(--color-text); font-size: .9rem; font-weight: 700; overflow-wrap: anywhere; }
+.confirmCheck { display: flex; align-items: flex-start; gap: .55rem; color: var(--color-text); font-size: .85rem; line-height: 1.45; }
+.confirmCheck input { margin-top: .2rem; accent-color: var(--color-primary); }
+.confirmActions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.confirmActions button { min-height: 2.75rem; padding: .55rem 1.15rem; border-radius: var(--radius-lg); font: inherit; font-size: .8rem; font-weight: 800; cursor: pointer; }
+.confirmActions .primary { border: 1.5px solid var(--color-primary); background: var(--color-primary); color: var(--color-white); }
+.confirmActions .secondary { border: 1.5px solid var(--color-primary); background: transparent; color: var(--color-primary-dark); }
+.confirmActions button:disabled { opacity: .55; cursor: not-allowed; }

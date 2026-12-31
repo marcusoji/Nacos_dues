@@ -5,10 +5,13 @@ import { fee, grossUp } from '../src/fees';
 import { nextStatus } from '../src/approvals';
 import { base32, codeAt, matchStep } from '../src/totp';
 import { SESSION_FOR_DATE } from '../src/accounting';
+import { sentenceCase } from '../src/text';
 import { APPROVE_TELLER, AUTO_CARRY_DEPARTMENTS, AUTO_CARRY_DUES, AUTO_CARRY_LEVELS, CARRY_FORWARD_CANDIDATES, CARRY_FORWARD_DEPARTMENTS, CARRY_FORWARD_DUE, CARRY_FORWARD_LEVELS, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAINTENANCE_FEE, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, REVERT_EXTENSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from '../src/sql';
 
 const rate = { bps: 150, flat: 10000, waiveBelow: 250000, cap: 200000 };
 assert.equal(grossUp(310000, rate), 324874);
+assert.equal(sentenceCase('2023/2024 NACOS SESSION DUE'), '2023/2024 NACOS session due');
+assert.equal(sentenceCase('  final   year project levy '), 'Final year project levy');
 for (const net of [10000, 246250, 246251, 310000, 50000000]) { const t = grossUp(net, rate); assert.ok(t - fee(t, rate) >= net); assert.ok(t - 1 - fee(t - 1, rate) < net); }
 
 const db = new DatabaseSync(':memory:');
@@ -25,6 +28,8 @@ due(2, 2); current(2); current(2);
 assert.equal(level(1), '200'); assert.equal(level(2), '400');
 const owed = (u: number) => db.prepare('SELECT due_id FROM obligations WHERE user_id=? ORDER BY due_id').all(u).map((r: any) => r.due_id);
 assert.deepEqual(owed(1), [1, 2]); assert.deepEqual(owed(2), [1]);
+assert.ok((db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='users_email_nocase'").get()));
+assert.ok((db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='users_matric_nocase'").get()));
 console.log('ALL TESTS PASSED');
 
 // Teller approval pays once, even if run twice.
