@@ -23,17 +23,17 @@ Set APP_URL and MAIL_FROM in wrangler.jsonc to your real addresses first.
 In Paystack, set the webhook to https://YOUR-ADDRESS/api/v1/webhooks/paystack (test keys for dev, live for production).
 
 ## Built (API)
-Sign-in, sessions and promotion, payout accounts, dues, two-step approval, student dues, extension, checkout, webhook and recheck, receipts and verification, teller requests, old-due, profile and maintenance-fee requests. Also departments, contact settings, administrators, due edits, account retirement, reports with CSV export, reconciliation, audit and security events. App: sign-in screens only.
+Sign-in, sessions and promotion, payout accounts, dues, direct president approval, student dues, extension, checkout, webhook and recheck, receipts and verification, teller requests, old-due, profile and maintenance-fee requests. Also departments, contact settings, administrators, due edits, account retirement, reports with CSV export, reconciliation, audit and security events. App: sign-in screens only.
 
 ## Connected screens
 Sign-in, student dashboard, profile, receipt, bank teller, receipt verification and all admin pages.
 
 ## Not done
 - Test print layout for receipts and reports in a real browser
-- Nothing has been run or type-checked against installed packages. Test in dev with Paystack test keys.
+- Backend typecheck and tests pass. Frontend production build passes. Test payment flows in dev with Paystack test keys.
 
 ## Each new session
 1. Keep two active super admins at all times.
-2. Invite the new officers, one per role and scope, with a temporary password. Each scope needs two of treasurer / financial secretary, so one can approve the other.
+2. Invite the officers, one per role and scope, with a temporary password. A proposal goes straight to the applicable departmental or faculty president; there is no second-officer approval.
 3. Deactivate the outgoing officers.
 4. Add the new session, then make it current once. This moves students up a level and cannot be undone.

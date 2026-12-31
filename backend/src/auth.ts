@@ -17,7 +17,7 @@ export type App = { Bindings: { DB: D1Database; TELLERS: R2Bucket; APP_URL: stri
 type C = Context<App>;
 const fail = (status: 401 | 403 | 422 | 429, message: string): never => { throw new HTTPException(status, { message }); };
 const publicUser = ({ password_hash, active, totp_secret, totp_pending, totp_last_step, ...u }: User) => ({ ...u, two_factor: !!totp_secret });
-const secure = (c: C) => new URL(c.req.url).protocol === 'https:';
+const secure = (c: C) => c.req.header('x-forwarded-proto') === 'https' || new URL(c.req.url).protocol === 'https:';
 
 export const requireRole = (...roles: string[]): MiddlewareHandler<App> => async (c, next) => {
   const sid = getCookie(c, 'sid');

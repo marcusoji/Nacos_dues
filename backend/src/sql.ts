@@ -39,7 +39,9 @@ export const CARRY_FORWARD_CANDIDATES = `SELECT d.id,d.name,d.amount_kobo,d.main
   ORDER BY d.name`;
 // Copy every eligible due when a future session is created. ?1 target session, ?2 proposer, ?3 source session.
 export const AUTO_CARRY_DUES = `INSERT OR IGNORE INTO dues(name,amount_kobo,maintenance_override_kobo,deadline,session_id,account_id,department_id,status,replaces_due_id,proposed_by)
-  SELECT d.name,d.amount_kobo,d.maintenance_override_kobo,NULL,?1,d.account_id,d.department_id,'PENDING_OFFICER',d.id,?2
+  SELECT d.name,d.amount_kobo,d.maintenance_override_kobo,NULL,?1,d.account_id,d.department_id,
+    CASE WHEN d.department_id IS NOT NULL OR (SELECT COUNT(*) FROM due_departments x WHERE x.due_id=d.id)=1 THEN 'PENDING_DEPT' ELSE 'PENDING_FACULTY' END,
+    d.id,?2
   FROM dues d JOIN payout_accounts a ON a.id=d.account_id
   WHERE d.session_id=?3 AND d.status='ACTIVE' AND d.legacy=0 AND a.status='ACTIVE'
   AND NOT EXISTS(SELECT 1 FROM dues n WHERE n.session_id=?1 AND n.replaces_due_id=d.id)`;
@@ -51,7 +53,9 @@ export const AUTO_CARRY_LEVELS = `INSERT OR IGNORE INTO due_levels(due_id,level)
   WHERE n.session_id=?1 AND n.replaces_due_id IN(SELECT id FROM dues WHERE session_id=?2)`;
 // Copy one due as a pending proposal. ?1 target session, ?2 proposer, ?3 source due, ?4 source session, ?5 target session.
 export const CARRY_FORWARD_DUE = `INSERT INTO dues(name,amount_kobo,maintenance_override_kobo,deadline,session_id,account_id,department_id,status,replaces_due_id,proposed_by)
-  SELECT d.name,d.amount_kobo,d.maintenance_override_kobo,NULL,?,d.account_id,d.department_id,'PENDING_OFFICER',d.id,?
+  SELECT d.name,d.amount_kobo,d.maintenance_override_kobo,NULL,?,d.account_id,d.department_id,
+    CASE WHEN d.department_id IS NOT NULL OR (SELECT COUNT(*) FROM due_departments x WHERE x.due_id=d.id)=1 THEN 'PENDING_DEPT' ELSE 'PENDING_FACULTY' END,
+    d.id,?
   FROM dues d JOIN payout_accounts a ON a.id=d.account_id
   WHERE d.id=? AND d.session_id=? AND d.status='ACTIVE' AND d.legacy=0 AND a.status='ACTIVE'
   AND NOT EXISTS(SELECT 1 FROM dues n WHERE n.session_id=? AND n.replaces_due_id=d.id)`;

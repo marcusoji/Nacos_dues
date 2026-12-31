@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { requireRole, userDepartments, type App, type User } from './auth';
-import { APPROVERS, FIRST_STAGE, nextStatus } from './approvals';
+import { APPROVERS, initialStatus, nextStatus } from './approvals';
 import { paystack } from './paystack';
 import { hashPassword } from './security';
 import { CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, MAINTENANCE_FEE, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from './sql';
@@ -194,8 +194,8 @@ manage.post('/dues/:id/edits', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_
       : account.department_id === null || (mine.length ? mine.includes(account.department_id) : deptIds.length === 0 || deptIds.includes(account.department_id));
     if (!accountOk) deny('Choose an active account for this due');
   }
-  // The maintenance fee goes straight to the faculty president.
-  const status = b.maintenanceKobo === undefined ? FIRST_STAGE : 'PENDING_FACULTY';
+  // The maintenance fee goes straight to the faculty president; other edits follow the due's scope.
+  const status = b.maintenanceKobo === undefined ? initialStatus(u, { department_id: due.department_id, department_ids: deptIds, proposed_by: u.id }) : 'PENDING_FACULTY';
   await db.batch([db.prepare('INSERT INTO due_edits(due_id,changes,status,proposed_by) VALUES(?,?,?,?)').bind(due.id, JSON.stringify(b), status, u.id), log(c, 'DUE_EDIT_PROPOSED', String(due.id), b)]);
   return c.body(null, 201);
 });
@@ -227,15 +227,17 @@ manage.post('/due-edits/:id/decision', requireRole(...APPROVERS), async (c) => {
     db.prepare(SYNC), log(c, 'DUE_EDIT_DECISION', String(eid), b)]);
   return c.json({ status });
 });
-// Retiring follows the usual approvals: treasurer or financial secretary proposes, then departmental and faculty presidents.
+// Retiring follows the account scope: the proposer goes straight to the departmental or faculty president.
 const IN_USE = `SELECT 1 FROM dues d WHERE d.account_id=? AND (d.status IN('ACTIVE','PENDING_OFFICER','PENDING_DEPT','PENDING_FACULTY')
   OR EXISTS(SELECT 1 FROM obligations o WHERE o.due_id=d.id AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL'))) LIMIT 1`;
 manage.post('/payout-accounts/:id/retire', requireRole('TREASURER', 'FIN_SECRETARY'), async (c) => {
   const aid = id.parse(c.req.param('id')), u = c.get('user'), db = c.env.DB;
   const a = await db.prepare("SELECT department_id FROM payout_accounts WHERE id=? AND status='ACTIVE' AND retire_status IS NULL").bind(aid).first<{ department_id: number | null }>();
-  if (!a || !inScope(u, a.department_id)) deny('Account not found', 404);
+  if (!a) return deny('Account not found', 404);
+  if (!inScope(u, a.department_id)) return deny('Account not found', 404);
   if (await db.prepare(IN_USE).bind(aid).first()) deny('Move the dues using this account to another one first', 409);
-  await db.batch([db.prepare('UPDATE payout_accounts SET retire_status=?, retire_by=? WHERE id=?').bind(FIRST_STAGE, u.id, aid), log(c, 'RETIRE_PROPOSED', String(aid))]);
+  const status = initialStatus(u, { department_id: a.department_id, proposed_by: u.id });
+  await db.batch([db.prepare('UPDATE payout_accounts SET retire_status=?, retire_by=? WHERE id=?').bind(status, u.id, aid), log(c, 'RETIRE_PROPOSED', String(aid), { status })]);
   return c.body(null, 204);
 });
 manage.post('/payout-accounts/:id/retire/decision', requireRole(...APPROVERS), async (c) => {

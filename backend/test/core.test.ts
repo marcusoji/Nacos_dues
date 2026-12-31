@@ -2,7 +2,7 @@ import assert from 'node:assert';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { fee, grossUp } from '../src/fees';
-import { nextStatus } from '../src/approvals';
+import { initialStatus, nextStatus } from '../src/approvals';
 import { base32, codeAt, matchStep } from '../src/totp';
 import { SESSION_FOR_DATE } from '../src/accounting';
 import { sentenceCase } from '../src/text';
@@ -92,26 +92,24 @@ const tr = { id: 1, role: 'TREASURER', department_id: 1 }, fs = { id: 2, role: '
 const dp = { id: 3, role: 'DEPT_PRESIDENT', department_id: 1 }, fp = { id: 4, role: 'FACULTY_PRESIDENT', department_id: null };
 const dep = { department_id: 1, proposed_by: 1 }, wide = { department_id: null, proposed_by: 1 };
 const trOther = { id: 10, role: 'TREASURER', department_id: 1 };
-assert.equal(nextStatus('PENDING_OFFICER', tr, dep, true), null); // own request
-assert.equal(nextStatus('PENDING_OFFICER', trOther, dep, true), 'PENDING_DEPT');
-assert.equal(nextStatus('PENDING_OFFICER', fs, dep, true), null); // faculty officer handles faculty dues only
-assert.equal(nextStatus('PENDING_OFFICER', trOther, wide, true), null); // departmental officer handles departmental dues only
-assert.equal(nextStatus('PENDING_OFFICER', { ...trOther, department_ids: [] }, dep, true), 'PENDING_DEPT'); // legacy department_id still counts
-assert.equal(nextStatus('PENDING_OFFICER', { ...fs, department_ids: [] }, wide, true), 'PENDING_FACULTY');
-assert.equal(nextStatus('PENDING_DEPT', fp, dep, true), null); // no skipping
-assert.equal(nextStatus('PENDING_DEPT', dp, dep, true), 'PENDING_FACULTY');
-assert.equal(nextStatus('PENDING_FACULTY', fp, dep, true), 'ACTIVE');
-assert.equal(nextStatus('PENDING_FACULTY', fp, dep, false), 'REJECTED');
-// A merged due for two departments: either department's president can approve it, then faculty.
+assert.equal(initialStatus(trOther, dep), 'PENDING_DEPT'); // straight to the departmental president
+assert.equal(initialStatus(trOther, wide), 'PENDING_FACULTY'); // faculty-wide goes to the faculty president
+assert.equal(initialStatus(fs, wide), 'PENDING_FACULTY');
+assert.equal(initialStatus(fp, dep), 'ACTIVE'); // the faculty president needs no permission
+assert.equal(nextStatus('PENDING_OFFICER', trOther, dep, true), null); // the old second-officer stage is gone
+assert.equal(nextStatus('PENDING_DEPT', dp, dep, true), 'ACTIVE'); // departmental president gives final approval
+assert.equal(nextStatus('PENDING_DEPT', dp, dep, false), 'REJECTED');
+assert.equal(nextStatus('PENDING_DEPT', fp, dep, true), null); // faculty does not decide a departmental item
+assert.equal(nextStatus('PENDING_FACULTY', fp, wide, true), 'ACTIVE');
+assert.equal(nextStatus('PENDING_FACULTY', fp, wide, false), 'REJECTED');
+assert.equal(nextStatus('PENDING_FACULTY', dp, wide, true), null);
+assert.equal(nextStatus('PENDING_DEPT', { ...dp, id: 1 }, dep, true), null); // own proposal
+// A merged due goes straight to the faculty president.
 const merged = { department_id: null, department_ids: [1, 2], proposed_by: 5 };
 const trMerged = { id: 5, role: 'TREASURER', department_id: 1, department_ids: [1, 2] };
-const fsMerged = { id: 6, role: 'FIN_SECRETARY', department_id: 2, department_ids: [2] };
 const dpMerged = { id: 7, role: 'DEPT_PRESIDENT', department_id: 2, department_ids: [2] };
-const dpOther = { id: 8, role: 'DEPT_PRESIDENT', department_id: 3, department_ids: [3] };
-assert.equal(nextStatus('PENDING_OFFICER', trMerged, merged, true), null); // own request
-assert.equal(nextStatus('PENDING_OFFICER', fsMerged, merged, true), 'PENDING_DEPT');
-assert.equal(nextStatus('PENDING_DEPT', dpMerged, merged, true), 'PENDING_FACULTY');
-assert.equal(nextStatus('PENDING_DEPT', dpOther, merged, true), null);
+assert.equal(initialStatus(trMerged, merged), 'PENDING_FACULTY');
+assert.equal(nextStatus('PENDING_FACULTY', dpMerged, merged, true), null);
 assert.equal(nextStatus('PENDING_FACULTY', fp, merged, true), 'ACTIVE');
 console.log('APPROVAL TEST PASSED');
 
@@ -228,7 +226,7 @@ const carry = (dueId: number) => {
 };
 assert.equal(carry(200), 1);
 const carriedDue = db.prepare('SELECT id,status,deadline,amount_kobo,proposed_by,department_id FROM dues WHERE session_id=3 AND replaces_due_id=200').get() as any;
-assert.equal(carriedDue.status, 'PENDING_OFFICER'); assert.equal(carriedDue.deadline, null);
+assert.equal(carriedDue.status, 'PENDING_FACULTY'); assert.equal(carriedDue.deadline, null);
 assert.equal(carriedDue.amount_kobo, 500000); assert.equal(carriedDue.proposed_by, 1); assert.equal(carriedDue.department_id, null);
 assert.deepEqual((db.prepare('SELECT department_id FROM due_departments WHERE due_id=? ORDER BY department_id').all(carriedDue.id) as any[]).map((r) => r.department_id), [1, 2]);
 assert.deepEqual((db.prepare('SELECT level FROM due_levels WHERE due_id=? ORDER BY level').all(carriedDue.id) as any[]).map((r) => r.level), ['100', '200']);
@@ -242,7 +240,7 @@ assert.ok((db.prepare(AUTO_CARRY_DUES).run(4, 1, 2) as any).changes > 0);
 db.prepare(AUTO_CARRY_DEPARTMENTS).run(4, 2);
 db.prepare(AUTO_CARRY_LEVELS).run(4, 2);
 const autoDue = db.prepare('SELECT id,status FROM dues WHERE session_id=4 AND replaces_due_id=200').get() as any;
-assert.equal(autoDue.status, 'PENDING_OFFICER');
+assert.equal(autoDue.status, 'PENDING_FACULTY');
 assert.deepEqual((db.prepare('SELECT department_id FROM due_departments WHERE due_id=? ORDER BY department_id').all(autoDue.id) as any[]).map((r) => r.department_id), [1, 2]);
 assert.deepEqual((db.prepare('SELECT level FROM due_levels WHERE due_id=? ORDER BY level').all(autoDue.id) as any[]).map((r) => r.level), ['100', '200']);
 assert.equal((db.prepare(AUTO_CARRY_DUES).run(4, 1, 2) as any).changes, 0);

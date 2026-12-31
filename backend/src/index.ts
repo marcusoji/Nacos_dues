@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
@@ -14,12 +14,26 @@ import { requests } from './requests';
 import { tellers } from './tellers';
 
 const app = new Hono<App>().basePath('/api/v1');
+const originAllowed = (origin: string | undefined, c: Context<App>) => {
+  if (!origin) return true;
+  try {
+    if (origin === new URL(c.req.url).origin || origin === c.env.APP_URL) return true;
+    const host = new URL(origin).hostname.toLowerCase();
+    return [c.req.header('host'), c.req.header('x-forwarded-host')].some((h) => h?.split(':')[0].toLowerCase() === host);
+  } catch { return false; }
+};
 app.use(async (c, next) => {
   const key = c.req.header('cf-connecting-ip') ?? 'local';
   if (c.env.API_LIMIT && !c.req.path.endsWith('/webhooks/paystack') && !(await c.env.API_LIMIT.limit({ key })).success) return c.json({ message: 'Too many requests. Slow down and try again' }, 429);
   await next();
 });
-app.use(secureHeaders(), csrf({ origin: (origin, c) => origin === new URL(c.req.url).origin || origin === c.env.APP_URL }));
+app.use(secureHeaders(), csrf({ origin: originAllowed }));
+// Hono's csrf middleware only inspects form content types. Writes are JSON-only,
+// so check Origin on every write as a second line of defence.
+app.use(async (c, next) => {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && !originAllowed(c.req.header('origin'), c)) return c.json({ message: 'Forbidden' }, 403);
+  await next();
+});
 // Authenticated responses can contain student and payment data; never let a browser or proxy reuse them.
 app.use(async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); c.header('X-Robots-Tag', 'noindex'); });
 app.use(bodyLimit({ maxSize: 100 * 1024, onError: (c) => c.json({ message: 'Request too large' }, 413) }));

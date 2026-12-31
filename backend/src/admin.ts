@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { requireRole, userDepartments, type App, type User } from './auth';
-import { APPROVERS, FIRST_STAGE, nextStatus } from './approvals';
+import { APPROVERS, initialStatus, nextStatus, targetDepartments } from './approvals';
 import { paystack } from './paystack';
 import { AUTO_CARRY_DEPARTMENTS, AUTO_CARRY_DUES, AUTO_CARRY_LEVELS, CARRY_FORWARD_CANDIDATES, CARRY_FORWARD_DEPARTMENTS, CARRY_FORWARD_DUE, CARRY_FORWARD_LEVELS, MAKE_CURRENT, PREVIOUS_SESSION_ROW, SYNC } from './sql';
 
@@ -92,8 +92,9 @@ admin.post('/payout-accounts', requireRole('TREASURER', 'FIN_SECRETARY'), async 
   const b = z.object({ label: z.string().min(3), bankCode: z.string().min(3), accountNumber: z.string().regex(/^\d{10}$/) }).parse(await c.req.json());
   const u = c.get('user');
   const found = await paystack<{ account_name: string }>(c.env.PAYSTACK_SECRET_KEY, `/bank/resolve?account_number=${b.accountNumber}&bank_code=${encodeURIComponent(b.bankCode)}`);
+  const status = initialStatus(u, { department_id: u.department_id, proposed_by: u.id });
   const row = await c.env.DB.prepare('INSERT INTO payout_accounts(label,bank_code,account_number,account_name,department_id,status,proposed_by) VALUES(?,?,?,?,?,?,?) RETURNING *')
-    .bind(b.label, b.bankCode, b.accountNumber, found.account_name, u.department_id, FIRST_STAGE, u.id).first();
+    .bind(b.label, b.bankCode, b.accountNumber, found.account_name, u.department_id, status, u.id).first();
   await log(c.env.DB, u, 'ACCOUNT_PROPOSED', b.label).run();
   return c.json(row, 201);
 });
@@ -117,12 +118,14 @@ admin.post('/dues', requireRole('TREASURER', 'FIN_SECRETARY', 'SUPER_ADMIN'), as
     ? (allowed.length ? account.department_id !== null && selected.includes(account.department_id) : account.department_id === null)
     : selected.length ? (account.department_id === null || selected.includes(account.department_id)) : account.department_id === null;
   if (!accountOk) deny('Choose an active account that belongs to this due', 422);
+  const status = initialStatus(u, { department_id: dept, department_ids: selected, proposed_by: u.id });
   const due = await db.prepare('INSERT INTO dues(name,amount_kobo,deadline,session_id,account_id,department_id,status,proposed_by) VALUES(?,?,?,?,?,?,?,?) RETURNING id')
-    .bind(b.name, b.amountKobo, b.deadline ?? null, b.sessionId, b.accountId, dept, FIRST_STAGE, u.id).first<{ id: number }>();
+    .bind(b.name, b.amountKobo, b.deadline ?? null, b.sessionId, b.accountId, dept, status, u.id).first<{ id: number }>();
   await db.batch([
     ...selected.map((d) => db.prepare('INSERT INTO due_departments VALUES(?,?)').bind(due!.id, d)),
     ...b.levels.map((l) => db.prepare('INSERT INTO due_levels VALUES(?,?)').bind(due!.id, l)),
-    log(db, u, 'DUE_PROPOSED', String(due!.id), { ...b, departmentIds: selected })]);
+    ...(status === 'ACTIVE' ? [db.prepare(SYNC)] : []),
+    log(db, u, 'DUE_PROPOSED', String(due!.id), { ...b, departmentIds: selected, status })]);
   return c.json(due, 201);
 });
 
@@ -155,10 +158,10 @@ admin.post('/dues/carry-forward', requireRole('TREASURER', 'FIN_SECRETARY', 'SUP
   work.push(log(db, u, 'DUES_CARRIED_FORWARD', String(target.id), { from: source.label, to: target.label, dueIds: selected }));
   const done = await db.batch(work);
   const carried = selected.filter((_, i) => (done[i * 3]?.meta.changes ?? 0) > 0).length;
-  return c.json({ carried, status: FIRST_STAGE }, 201);
+  return c.json({ carried }, 201);
 });
 
-// Another officer, then the presidents (see approvals.ts).
+// The proposer goes straight to the applicable president (see approvals.ts).
 for (const [path, table] of [['dues', 'dues'], ['payout-accounts', 'payout_accounts']] as const)
   admin.post(`/${path}/:id/decision`, requireRole(...APPROVERS), async (c) => {
     const b = z.object({ approve: z.boolean(), reason: z.string().optional() }).parse(await c.req.json());
@@ -166,10 +169,9 @@ for (const [path, table] of [['dues', 'dues'], ['payout-accounts', 'payout_accou
     const u = c.get('user'), db = c.env.DB, rid = id.parse(c.req.param('id'));
     const row = await db.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(rid).first<Record<string, any>>();
     if (!row) return deny('Item not found', 404);
-    const childDepts = row && table === 'dues'
-      ? (await db.prepare('SELECT department_id FROM due_departments WHERE due_id=?').bind(rid).all<{ department_id: number }>()).results.map((d) => d.department_id)
-      : [];
-    const deptIds = row && table === 'dues' ? (childDepts.length ? childDepts : row.department_id ? [row.department_id] : []) : row?.department_id ? [row.department_id] : [];
+    const deptIds = row && table === 'dues'
+      ? targetDepartments({ department_id: row.department_id, department_ids: (await db.prepare('SELECT department_id FROM due_departments WHERE due_id=?').bind(rid).all<{ department_id: number }>()).results.map((d) => d.department_id) })
+      : row?.department_id ? [row.department_id] : [];
     const next = row ? nextStatus(row.status, u, { department_id: row.department_id, department_ids: deptIds, proposed_by: row.proposed_by }, b.approve) : null;
     if (!next) {
       const prior = await db.prepare('SELECT decision FROM approvals WHERE entity=? AND entity_id=? AND admin_id=? ORDER BY id DESC LIMIT 1').bind(table, rid, u.id).first<{ decision: string }>();

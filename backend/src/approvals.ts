@@ -1,22 +1,27 @@
-// One rule for dues, due edits, payout accounts and retirement:
-// another officer, then the departmental president (departmental items only), then the faculty president.
+// Approval scope: the proposing officer goes straight to one president.
+// A single-department item goes to that departmental president; a merged or
+// faculty-wide item goes to the faculty president. There is no second-officer stage.
 export type Actor = { id: number; role: string; department_id: number | null; department_ids?: number[] };
 export type Item = { department_id: number | null; department_ids?: number[]; proposed_by: number };
-export const FIRST_STAGE = 'PENDING_OFFICER';
-const ids = (item: Item) => item.department_ids?.length ? item.department_ids : item.department_id === null ? [] : [item.department_id];
-const actorIds = (actor: Actor) => actor.department_ids?.length ? actor.department_ids : actor.department_id === null ? [] : [actor.department_id];
+export const targetDepartments = (item: Pick<Item, 'department_id' | 'department_ids'>): number[] =>
+  item.department_ids?.length ? item.department_ids : item.department_id === null ? [] : [item.department_id];
+const actorDepartments = (actor: Actor): number[] =>
+  actor.department_ids?.length ? actor.department_ids : actor.department_id === null ? [] : [actor.department_id];
 const overlaps = (a: number[], b: number[]) => a.some((id) => b.includes(id));
+
+/** Status immediately after a proposal. The faculty president acts without a further permission step. */
+export function initialStatus(actor: Actor, item: Item): 'ACTIVE' | 'PENDING_DEPT' | 'PENDING_FACULTY' {
+  if (actor.role === 'FACULTY_PRESIDENT') return 'ACTIVE';
+  return targetDepartments(item).length === 1 ? 'PENDING_DEPT' : 'PENDING_FACULTY';
+}
+
 export function nextStatus(stage: string, actor: Actor, item: Item, approve: boolean): string | null {
   if (actor.id === item.proposed_by) return null; // nobody decides their own request
-  const officer = actor.role === 'TREASURER' || actor.role === 'FIN_SECRETARY';
-  const mine = actorIds(actor), target = ids(item);
-  const inScope = mine.length === 0 ? target.length === 0 : overlaps(mine, target);
-  const allowed = stage === 'PENDING_OFFICER' ? officer && inScope
-    : stage === 'PENDING_DEPT' ? actor.role === 'DEPT_PRESIDENT' && overlaps(mine, target)
+  const mine = actorDepartments(actor), target = targetDepartments(item);
+  const allowed = stage === 'PENDING_DEPT' ? actor.role === 'DEPT_PRESIDENT' && overlaps(mine, target)
     : stage === 'PENDING_FACULTY' && actor.role === 'FACULTY_PRESIDENT';
   if (!allowed) return null;
-  if (!approve) return 'REJECTED';
-  if (stage === 'PENDING_OFFICER') return target.length ? 'PENDING_DEPT' : 'PENDING_FACULTY';
-  return stage === 'PENDING_DEPT' ? 'PENDING_FACULTY' : 'ACTIVE';
+  return approve ? 'ACTIVE' : 'REJECTED';
 }
-export const APPROVERS = ['TREASURER', 'FIN_SECRETARY', 'DEPT_PRESIDENT', 'FACULTY_PRESIDENT'];
+
+export const APPROVERS = ['DEPT_PRESIDENT', 'FACULTY_PRESIDENT'];

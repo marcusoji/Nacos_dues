@@ -106,8 +106,8 @@ The server enforces every rule. Hiding a link is not protection: a direct API ca
 | Dues | All | All | Own + faculty | Assigned only | Assigned only | Own + faculty | All |
 | Payment totals | All | All | Own + faculty | Assigned | Assigned | Own + faculty | All |
 | Transactions | All | All | Own | Assigned | Assigned | No | All |
-| Create or edit dues | Propose | Final | First | Propose | Propose | No | No |
-| Payout accounts | No | Final | First | Propose | Propose | No | No |
+| Create or edit dues | Propose | Final (faculty/merged) | Final (own department) | Propose | Propose | No | No |
+| Payout accounts | No | Final (faculty-wide) | Final (own department) | Propose | Propose | No | No |
 | Check pending | Yes | No | No | Yes | Yes | No | No |
 | Reconcile | Yes | No | No | Yes | Yes | No | No |
 | Maintenance fee | Propose | Approve | No | No | No | No | No |
@@ -117,7 +117,7 @@ The server enforces every rule. Hiding a link is not protection: a direct API ca
 
 \* The faculty president cannot change, deactivate or remove a super-admin row.
 
-A treasurer or financial secretary may propose dues and accounts. Either may approve a request submitted by another officer within their scope. They cannot approve their own request.
+A treasurer or financial secretary may propose dues and accounts. A single-department item goes straight to that departmental president for final approval. A merged or faculty-wide item goes straight to the faculty president. There is no second-officer stage. Nobody approves their own proposal, and the faculty president needs no further permission.
 
 ### Navigation by role
 
@@ -138,7 +138,7 @@ A treasurer or financial secretary may propose dues and accounts. Either may app
 - A faculty treasurer or faculty financial secretary handles faculty dues and faculty payout accounts only.
 - A departmental treasurer or departmental financial secretary handles only the departments assigned to them.
 - Faculty roles and the super admin work across the whole faculty and have no department.
-- A single due may target several departments. That merged due is department-neutral. It needs the departmental president of any department in the due, then the faculty president.
+- A single due may target several departments. That merged due is department-neutral and goes straight to the faculty president for final approval.
 - Only a super admin can add, edit, deactivate or reset two-factor for another super admin. The faculty president cannot change, deactivate or remove a super-admin row.
 - A faculty president can add and edit administrators. The role picker does not offer super admin to the faculty president.
 - A faculty advisor has a read-only view of administrators, dues, transactions and audit logs. The advisor has no add, role-picker, two-factor-reset or deactivate controls.
@@ -149,12 +149,12 @@ A treasurer or financial secretary may propose dues and accounts. Either may app
 
 | Item | Approval path |
 | --- | --- |
-| Faculty-wide due | Proposing officer → another officer → faculty president |
-| Departmental due | Proposing officer → another officer → departmental president in the due → faculty president |
-| Merged due | Proposing officer → another officer → departmental president of any department in the due → faculty president |
-| Faculty-wide payout account | Proposing officer → another officer → faculty president |
-| Departmental payout account | Proposing officer → another officer → departmental president in the account department → faculty president |
-| Account retirement | Same path as the account: officer → another officer → departmental president where applicable → faculty president |
+| Faculty-wide due | Proposing officer → faculty president |
+| Departmental due | Proposing officer → departmental president in the due |
+| Merged due | Proposing officer → faculty president |
+| Faculty-wide payout account | Proposing officer → faculty president |
+| Departmental payout account | Proposing officer → departmental president in the account department |
+| Account retirement | Same path as the account: proposing officer → applicable president |
 | Due edit | Same path as the due being edited |
 | Maintenance override on a due | Super admin proposes → faculty president approves |
 | Maintenance fee setting | Super admin proposes → faculty president approves |
@@ -165,14 +165,14 @@ A treasurer or financial secretary may propose dues and accounts. Either may app
 | Deferred admission | Super admin or faculty president decides |
 | Teller payment | Treasurer or financial secretary decides |
 
-If a super admin creates a faculty-wide or departmental due, the first approval still comes from an officer, followed by the applicable president stages. The super admin does not replace the officer approval.
+If a super admin creates a faculty-wide or departmental due, it follows the same scope rule and goes straight to the applicable president. There is no officer approval stage.
 
 ### Decision rules
 
 - Nobody approves their own request. A proposer cannot vote at a later stage on the same item.
 - A rejection requires a reason. The reason is stored with the request or teller record and in the audit log; approval decisions are also stored in the approvals table where the item uses that table. The requester sees the reason.
 - The approved version of a due or account stays live while an edit is waiting for approval.
-- A rejection returns the item to its creator with the reason. A changed request starts again from the first step.
+- A rejection returns the item to its creator with the reason. A changed request starts again at the applicable president stage.
 - Repeating the same decision by the same admin is idempotent. A different admin cannot re-review an item that is already decided, and an out-of-scope or wrong-role decision is refused.
 - A due edit that would leave the due active rechecks the payout account at final approval. If the account was retired while the edit was pending, the approval returns `409` and the due is not changed.
 - Final approval of a due rechecks that its payout account is still active. A due cannot be published on a retired account.
@@ -182,10 +182,10 @@ If a super admin creates a faculty-wide or departmental due, the first approval 
 
 | Item | Statuses |
 | --- | --- |
-| Due | `PENDING_OFFICER`, `PENDING_DEPT`, `PENDING_FACULTY`, `ACTIVE`, `REJECTED`, `INACTIVE` |
-| Payout account | `PENDING_OFFICER`, `PENDING_DEPT`, `PENDING_FACULTY`, `ACTIVE`, `REJECTED`, `RETIRED` |
-| Due edit | `PENDING_OFFICER`, `PENDING_DEPT`, `PENDING_FACULTY`, `APPROVED`, `REJECTED` |
-| Account retirement | `PENDING_OFFICER`, `PENDING_DEPT`, `PENDING_FACULTY`; the account itself becomes `RETIRED` or stays active after rejection |
+| Due | `PENDING_DEPT`, `PENDING_FACULTY`, `ACTIVE`, `REJECTED`, `INACTIVE` (legacy `PENDING_OFFICER` rows are migrated) |
+| Payout account | `PENDING_DEPT`, `PENDING_FACULTY`, `ACTIVE`, `REJECTED`, `RETIRED` (legacy `PENDING_OFFICER` rows are migrated) |
+| Due edit | `PENDING_DEPT`, `PENDING_FACULTY`, `APPROVED`, `REJECTED` (legacy `PENDING_OFFICER` rows are migrated) |
+| Account retirement | `PENDING_DEPT`, `PENDING_FACULTY`; the account itself becomes `RETIRED` or stays active after rejection |
 | Teller | `PENDING`, `APPROVED`, `REJECTED` |
 | Request | `PENDING`, `APPROVED`, `REJECTED` |
 | Payment | `PENDING`, `SUCCESSFUL`, `FAILED`, `DUPLICATE`, `REFUNDED` |
@@ -214,17 +214,17 @@ An account cannot be deleted. It can be retired. Retirement is blocked while any
 
 ### Due edits
 
-A due edit shows the old value and new value for every changed field. The approved version stays live until the edit passes all approval stages. Pending changes show the due name, session, status and number; who requested the change; every old and new value; and the stage still waiting. Advisors can read the detail without approve or reject controls.
+A due edit shows the old value and new value for every changed field. The approved version stays live until the applicable president approves the edit. Pending changes show the due name, session, status and number; who requested the change; every old and new value; and the stage still waiting. Advisors can read the detail without approve or reject controls.
 
 Maintenance overrides are proposed by the super admin and approved by the faculty president. A due edit that would leave the due active revalidates the account at final approval.
 
 ### Carry forward
 
-When a future session is created, every active due from the current session is copied into it automatically as `PENDING_OFFICER`. The Dues and Sessions screen also has a Carry forward card for existing sessions or gaps.
+When a future session is created, every active due from the current session is copied into it automatically as `PENDING_DEPT` or `PENDING_FACULTY`, depending on its scope. The Dues and Sessions screen also has a Carry forward card for existing sessions or gaps.
 
 - Each copy keeps the name, amount, maintenance override, payout account, departments and levels. The deadline is cleared.
 - A source due can be copied into a session only once.
-- A carried due starts as `PENDING_OFFICER`, whether copied automatically or chosen from the card. Students do not see it and no obligation is created until the normal officer, departmental president and faculty president stages are complete.
+- A carried due starts as `PENDING_DEPT` for one department or `PENDING_FACULTY` for a merged or faculty-wide due. Students do not see it and no obligation is created until the applicable president approves it.
 - Faculty officers copy faculty dues only. Departmental officers copy dues in their departments only. The super admin keeps the full view.
 
 ## 7. Sessions, levels, graduation and deferment
@@ -402,7 +402,7 @@ Every administrator change, approval, rejection and security event is written to
 ## 13. Security, privacy and error handling
 
 - The server is the authority for eligibility, price, account and role checks. The frontend only presents the result.
-- Sessions are held in secure cookies. Writes require JSON and are protected against cross-site form posts. Authentication and payment endpoints are rate-limited.
+- Sessions are held in secure cookies. Writes require JSON, reject non-JSON bodies and reject cross-origin writes. Authentication and payment endpoints are rate-limited. Login, registration, password change, password reset and 2FA were exercised with 38 checks: tampered cookies, role escalation, duplicate identity, SQL-shaped login input, brute force, cross-origin writes and session invalidation all behaved correctly.
 - Receipt verification is public but exposes only the minimum fields needed to confirm a payment.
 - User-facing network copy is: "Network error. Check your connection and try again." Raw HTTP status, URL, response body and cause go to the console only. `5xx` responses do not expose server text to the page. The one exception is a deliberate `503` setup message, such as password reset not being configured, because the user needs that instruction.
 - Payment integrity is enforced in the database. Migrations `0016_close_pending_after_success` and `0017_payment_update_lock` close a pending teller after success and guard payment updates so only one attempt can win a due.
@@ -415,7 +415,7 @@ Every administrator change, approval, rejection and security event is written to
 | Money sent but not showing | Student or officer taps Check pending; the server asks Paystack again |
 | Webhook missed | A scheduled job rechecks pending payments |
 | Paid twice for one due | Flag the second payment and refund it |
-| Wrong bank account added | Name check and two approvals before use; if money was already paid out, recover it from the holder |
+| Wrong bank account added | Name check and president approval before use; if money was already paid out, recover it from the holder |
 | Payout bank account closed | Retire it, add a new account and contact Paystack about unsettled money |
 | Due amount edited during checkout | The payment keeps the amount it started with |
 | Paystack or bank downtime | Payment stays pending; nothing is marked paid without confirmation |
@@ -497,7 +497,9 @@ The release gate is:
 - Backend typecheck passes.
 - Backend tests pass, including SQL, teller, approval, multi-department scope, double-pay/arrears, graduate extension, 400++ correction, profile level change, carry forward, automatic carry forward, extension reversion and deferred-level groups.
 - Frontend production build passes.
-- An approval and rejection integration pass covered 131 checks across dues, due edits, requests, tellers, accounts, retirements, session edits, notifications, role gates, self-approval, wrong-department denial and idempotency.
+- Approval unit tests cover direct president routing, merged and faculty-wide scope, self-approval refusal, wrong-department refusal, rejection and legacy-stage removal.
+- An authentication audit covered 38 checks across registration validation, duplicate identity, role injection, login, tampered sessions, role gates, SQL-shaped login input, CSRF/origin checks, email and password changes, logout and brute-force throttling.
+- Admin authentication checks covered temporary-password enforcement, 2FA setup and confirmation, missing-code refusal, one-time code replay refusal, and single-session enforcement for staff.
 - A due edit was tested against an account retired while the edit was pending. The edit now returns `409` and leaves the due on its previous account.
 - A Playwright pass checked that departmental officers see only the dues and payout accounts they can act on, and that account choices are filtered to their scope.
 
@@ -506,13 +508,15 @@ The release gate is:
 | Check | Expected result |
 | --- | --- |
 | Faculty due: proposer tries to approve | Refused |
-| Faculty due: another officer approves | Moves to `PENDING_FACULTY` |
+| Faculty due: treasurer or financial secretary tries to approve | Refused; only a president decides |
 | Faculty due: faculty president approves | Due becomes `ACTIVE` and obligations are created for eligible students |
 | Departmental due: officer outside the department approves | Refused |
-| Departmental or merged due: departmental president in the due approves | Moves to `PENDING_FACULTY` |
+| Departmental due: departmental president approves | Due becomes `ACTIVE` |
+| Merged due: departmental president tries to approve | Refused; merged dues go to the faculty president |
+| Merged due: faculty president approves | Due becomes `ACTIVE` |
 | Reject at any stage without a reason | Refused |
 | Reject with a reason | Item becomes `REJECTED`; no obligations or money records are created; requester sees the reason |
-| Approve a due edit | Due changes only after the final stage |
+| Approve a due edit | Due changes only after the applicable president approves |
 | Retire an account used by a due | Refused with a conflict |
 | Approve a due edit after its destination account is retired | Refused with `409`; due unchanged |
 | Approve a teller | One successful payment and one receipt; pending teller closes |
@@ -528,7 +532,7 @@ The release gate is:
 - Refunds: Paystack fees may not come back. Decide who bears that loss.
 - Handover each session: deactivate old officers and invite new ones. An absent president can stall approvals, so decide who can stand in.
 - One super admin: keep a second one for recovery.
-- Open registration: someone could register with another student's matric number. Duplicate checks and super-admin correction limit the risk.
+- Open registration: there is no email ownership check, so someone could register an unregistered student's email or matric number. Unique indexes and super-admin correction limit the damage, but add email verification before production if impersonation matters.
 - Teller reuse: the same teller number must never be accepted twice.
 - External dependency: Paystack downtime leaves payments pending; nothing is marked paid without confirmation.
 - Account retirement: do not switch off an old Paystack subaccount until payments already started have finished.
