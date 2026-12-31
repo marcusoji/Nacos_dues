@@ -6,7 +6,7 @@ import { checkPassword, hashPassword, sha, token } from './security';
 import { SYNC } from './sql';
 import { base32, matchStep, newSecret } from './totp';
 
-export type User = { id: number; role: string; full_name: string; email: string; matric: string | null; level: string | null; department_id: number | null; department_ids: number[]; password_hash: string; must_change_password: number; active: number; totp_secret: string | null; totp_pending: string | null; totp_last_step: number };
+export type User = { id: number; role: string; full_name: string; email: string; phone: string | null; matric: string | null; level: string | null; department_id: number | null; department_ids: number[]; password_hash: string; must_change_password: number; active: number; totp_secret: string | null; totp_pending: string | null; totp_last_step: number };
 export const userDepartments = (u: Pick<User, 'department_id' | 'department_ids'>): number[] =>
   u.department_ids?.length ? u.department_ids : u.department_id === null ? [] : [u.department_id];
 async function withDepartments(db: D1Database, user: User): Promise<User> {
@@ -117,6 +117,22 @@ auth.post('/students/registration', async (c) => {
 });
 
 auth.get('/auth/me', requireRole(), (c) => c.json({ user: publicUser(c.get('user')) }));
+auth.patch('/auth/me', staffOnly, async (c) => {
+  const b = z.object({ fullName: z.string().trim().min(2).max(120), email, phone: z.string().trim().max(30).optional(), currentPassword: z.string().max(128).optional() }).strict().parse(await c.req.json());
+  const u = c.get('user'), db = c.env.DB;
+  if (b.email !== u.email) {
+    const forgive = await throttle(c, 'PROFILE_EMAIL_CHECK', String(u.id), 5);
+    if (!b.currentPassword || !checkPassword(b.currentPassword, u.password_hash)) fail(403, 'Enter your current password to change your email');
+    await forgive();
+    if (await db.prepare('SELECT 1 FROM users WHERE lower(email)=? AND id<>?').bind(b.email, u.id).first()) fail(422, 'That email is already in use');
+  }
+  const phone = b.phone?.trim() || null;
+  const next = { ...u, full_name: b.fullName, email: b.email, phone };
+  await db.batch([
+    db.prepare('UPDATE users SET full_name=?,email=?,phone=? WHERE id=?').bind(next.full_name, next.email, phone, u.id),
+    db.prepare('INSERT INTO audit_logs(actor_id,action,target,detail) VALUES(?,?,?,?)').bind(u.id, 'ADMIN_PROFILE_UPDATED', String(u.id), JSON.stringify({ fullName: next.full_name, email: next.email, phone }))]);
+  return c.json({ user: publicUser(next) });
+});
 auth.post('/auth/logout', async (c) => {
   await c.env.DB.prepare('DELETE FROM login_sessions WHERE token_hash=?').bind(sha(getCookie(c, 'sid') ?? '')).run();
   deleteCookie(c, 'sid', { path: '/' });

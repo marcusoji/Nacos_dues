@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import { errorText, naira, useData } from '../../lib/useData';
-import { useSession } from '../../lib/useSession';
+import { useSession, type SessionUser } from '../../lib/useSession';
 import { normalizeEmail, normalizeMatric } from '../../lib/text';
 import { ConfirmProvider, useConfirm } from '../../components/feedback/ConfirmDialog';
 import { NotificationBar } from '../../components/notifications/NotificationBar';
@@ -52,7 +52,7 @@ function Status({ value }: { value: unknown }) {
 }
 const fmtDateTime = (value: unknown) => { const raw = Number(value); const d = new Date(Number.isFinite(raw) && raw > 1e12 ? raw : String(value ?? '').replace(' ', 'T')); return Number.isNaN(d.getTime()) ? String(value ?? '') : d.toLocaleString('en-NG', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 const fmtDate = (value: unknown) => { const s = String(value ?? ''); const d = new Date(s.length <= 10 ? `${s}T00:00:00` : s.replace(' ', 'T')); return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString('en-NG', { day: '2-digit', month: 'short', year: 'numeric' }); };
-const ACTION_LABELS: Record<string, string> = { SESSION_CURRENT: 'Session made current', TWO_FACTOR_RESET: 'Two-factor reset' };
+const ACTION_LABELS: Record<string, string> = { SESSION_CURRENT: 'Session made current', TWO_FACTOR_RESET: 'Two-factor reset', ADMIN_PROFILE_UPDATED: 'Administrator profile updated' };
 const NUMERIC = /(amount|₦|expected|collected|outstanding|students|unpaid|count)/i;
 const MONEY_KEYS = new Set(['expected', 'collected', 'outstanding']);
 
@@ -826,11 +826,26 @@ const REQUEST_SECTIONS = [
   { title: 'Maintenance fee requests', hint: 'Proposed changes to the fee added to every payment.', roles: ['FACULTY_PRESIDENT'], types: ['MAINTENANCE_FEE'] },
   { title: 'Deferred admission requests', hint: 'Students asking to defer. Open the letter image to check it is readable, and confirm the signed copy was submitted to NACOS before approving.', roles: ['SUPER_ADMIN', 'FACULTY_PRESIDENT'], types: ['DEFER_ADMISSION'] },
 ] as const;
+function AdminProfile({ user, run }: { user: SessionUser; run: (work: () => Promise<unknown>) => Promise<void> }) {
+  const [form, setForm] = useState({ fullName: user.full_name, email: user.email, phone: user.phone ?? '', currentPassword: '' });
+  useEffect(() => { setForm({ fullName: user.full_name, email: user.email, phone: user.phone ?? '', currentPassword: '' }); }, [user]);
+  const update = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
+  return <section className="settings-card">
+    <div className="settings-card-head"><h2>Your profile</h2><p>Use your official NACOS email. Changing it requires your current password.</p></div>
+    <form className="ui-form" onSubmit={(e) => { e.preventDefault(); void run(() => api('auth/me', form, 'PATCH')); }}>
+      <label>Full name<input value={form.fullName} onChange={(e) => update('fullName', e.target.value)} minLength={2} required /></label>
+      <label>Official email<input type="email" value={form.email} onChange={(e) => update('email', normalizeEmail(e.target.value))} required /></label>
+      <label>Phone number<input type="tel" value={form.phone} onChange={(e) => update('phone', e.target.value)} /></label>
+      <label>Current password<input type="password" value={form.currentPassword} onChange={(e) => update('currentPassword', e.target.value)} placeholder="Only needed to change your email" autoComplete="current-password" /></label>
+      <button type="submit">Save profile</button>
+    </form>
+  </section>;
+}
 function Settings() {
-  const me = useMe(); const editor = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT'); const confirm = useConfirm();
+  const session = useSession(); const me = session.data?.user; const editor = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT'); const confirm = useConfirm();
   const requests = useData<{ requests: Row[] }>('requests'); const departments = useData<{ departments: Row[] }>(editor ? 'departments/all' : null);
   const contacts = useData<{ settings: Row[] }>('settings'); const feeData = useData<{ maintenanceKobo: number }>('settings/maintenance');
-  const { run, note } = useAction(() => Promise.all([requests.reload(), departments.reload(), contacts.reload(), feeData.reload()]));
+  const { run, note } = useAction(() => Promise.all([requests.reload(), departments.reload(), contacts.reload(), feeData.reload(), session.reload()]));
   const fee = feeData.data?.maintenanceKobo;
   const sections = REQUEST_SECTIONS.filter((s) => is(me?.role, ...s.roles));
   const renameDepartment = async (r: Row) => {
@@ -845,8 +860,9 @@ function Settings() {
     const ok = await confirm({ title: 'Delete this department?', message: <>The department will no longer be selectable. Students, dues, payments and receipts linked to <strong>{r.name}</strong> keep all their records.</>, tone: 'danger', confirmLabel: 'Delete department' });
     if (ok !== null) run(() => api(`departments/${r.id}`, {}, 'DELETE'));
   };
-  return <section className="settings-main"><Header title="Settings" text="Your account security and system configuration" />{note}
+  return <section className="settings-main"><Header title="Settings" text="Your profile, account security and system configuration" />{note}
     <div className="settings-grid">
+      {me && <AdminProfile user={me} run={run} />}
       <section className="settings-card">
         <div className="settings-card-head"><h2>Account security</h2><p>Two factor authentication and password changes for your own account.</p></div>
         <TwoFactor run={run} />
