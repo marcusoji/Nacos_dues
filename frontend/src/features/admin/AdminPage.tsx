@@ -148,7 +148,7 @@ function Form({ fields, label, onSubmit }: { fields: [name: string, label: strin
   return <form className="ui-form" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void onSubmit(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>); }}>
     {fields.map(([name, text, type]) => <label key={name}>{text} {Array.isArray(type) ? <select name={name}>{type.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select> : <input name={name} type={type ?? 'text'} step={type === 'number' ? '0.01' : undefined} required autoCapitalize={name === 'matric' ? 'characters' : undefined} onInput={name === 'matric' ? (e) => { e.currentTarget.value = normalizeMatric(e.currentTarget.value); } : name === 'email' || name === 'support_email' ? (e) => { e.currentTarget.value = normalizeEmail(e.currentTarget.value); } : undefined} />}</label>)}<button type="submit">{label}</button></form>;
 }
-function Decide({ path, run, message = 'This is the final approval. It updates the live dues or account records.' }: { path: string; run: (w: () => Promise<unknown>) => Promise<unknown> | void; message?: string }) {
+function Decide({ path, run, message = 'This records your decision. Approved items move to the next approval stage or go live.' }: { path: string; run: (w: () => Promise<unknown>) => Promise<unknown> | void; message?: string }) {
   const confirm = useConfirm();
   const working = useRef(false);
   const [active, setActive] = useState<'approve' | 'reject' | null>(null);
@@ -792,7 +792,7 @@ function CarryForward({ data, run }: { data: { from: Row | null; to: Row | null;
 const dueScope = (d: Row) => String(d.department_names || (d.department_id ? `Department #${d.department_id}` : 'Whole faculty'));
 const accountLabel = (accounts: Row[], id: unknown) => accounts.find((a) => a.id === Number(id))?.label ?? (id ? `Account #${id}` : 'None');
 const stageHelp = (status: string) => status === 'PENDING_OFFICER' ? 'Legacy approval stage'
-  : status === 'PENDING_DEPT' ? 'Departmental president gives final approval'
+  : status === 'PENDING_DEPT' ? 'Departmental president gives first approval'
   : status === 'PENDING_FACULTY' ? 'Faculty president gives final approval'
   : status === 'APPROVED' ? 'Change applied' : status === 'REJECTED' ? 'Change rejected' : '';
 function PendingChanges({ raw, row, accounts }: { raw: string; row: Row; accounts: Row[] }) {

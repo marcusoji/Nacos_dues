@@ -34,6 +34,6 @@ Sign-in, student dashboard, profile, receipt, bank teller, receipt verification 
 
 ## Each new session
 1. Keep two active super admins at all times.
-2. Invite the officers, one per role and scope, with a temporary password. A proposal goes straight to the applicable departmental or faculty president; there is no second-officer approval.
+2. Invite the officers, one per role and scope, with a temporary password. A departmental proposal goes to the departmental president first, then the faculty president; a faculty-wide proposal goes straight to the faculty president. There is no second-officer approval.
 3. Deactivate the outgoing officers.
 4. Add the new session, then make it current once. This moves students up a level and cannot be undone.

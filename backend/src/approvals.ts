@@ -1,6 +1,7 @@
-// Approval scope: the proposing officer goes straight to one president.
-// A single-department item goes to that departmental president; a merged or
-// faculty-wide item goes to the faculty president. There is no second-officer stage.
+// Approval scope: there is no second-officer stage. Any item that involves
+// departments goes to the relevant departmental president first, then to the
+// faculty president for final approval. A faculty-wide item goes straight to
+// the faculty president.
 export type Actor = { id: number; role: string; department_id: number | null; department_ids?: number[] };
 export type Item = { department_id: number | null; department_ids?: number[]; proposed_by: number };
 export const targetDepartments = (item: Pick<Item, 'department_id' | 'department_ids'>): number[] =>
@@ -12,7 +13,7 @@ const overlaps = (a: number[], b: number[]) => a.some((id) => b.includes(id));
 /** Status immediately after a proposal. The faculty president acts without a further permission step. */
 export function initialStatus(actor: Actor, item: Item): 'ACTIVE' | 'PENDING_DEPT' | 'PENDING_FACULTY' {
   if (actor.role === 'FACULTY_PRESIDENT') return 'ACTIVE';
-  return targetDepartments(item).length === 1 ? 'PENDING_DEPT' : 'PENDING_FACULTY';
+  return targetDepartments(item).length ? 'PENDING_DEPT' : 'PENDING_FACULTY';
 }
 
 export function nextStatus(stage: string, actor: Actor, item: Item, approve: boolean): string | null {
@@ -21,7 +22,8 @@ export function nextStatus(stage: string, actor: Actor, item: Item, approve: boo
   const allowed = stage === 'PENDING_DEPT' ? actor.role === 'DEPT_PRESIDENT' && overlaps(mine, target)
     : stage === 'PENDING_FACULTY' && actor.role === 'FACULTY_PRESIDENT';
   if (!allowed) return null;
-  return approve ? 'ACTIVE' : 'REJECTED';
+  if (!approve) return 'REJECTED';
+  return stage === 'PENDING_DEPT' ? 'PENDING_FACULTY' : 'ACTIVE';
 }
 
 export const APPROVERS = ['DEPT_PRESIDENT', 'FACULTY_PRESIDENT'];

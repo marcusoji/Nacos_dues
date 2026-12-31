@@ -106,8 +106,8 @@ The server enforces every rule. Hiding a link is not protection: a direct API ca
 | Dues | All | All | Own + faculty | Assigned only | Assigned only | Own + faculty | All |
 | Payment totals | All | All | Own + faculty | Assigned | Assigned | Own + faculty | All |
 | Transactions | All | All | Own | Assigned | Assigned | No | All |
-| Create or edit dues | Propose | Final (faculty/merged) | Final (own department) | Propose | Propose | No | No |
-| Payout accounts | No | Final (faculty-wide) | Final (own department) | Propose | Propose | No | No |
+| Create or edit dues | Propose | Final | First (own department) | Propose | Propose | No | No |
+| Payout accounts | No | Final | First (own department) | Propose | Propose | No | No |
 | Check pending | Yes | No | No | Yes | Yes | No | No |
 | Reconcile | Yes | No | No | Yes | Yes | No | No |
 | Maintenance fee | Propose | Approve | No | No | No | No | No |
@@ -117,7 +117,7 @@ The server enforces every rule. Hiding a link is not protection: a direct API ca
 
 \* The faculty president cannot change, deactivate or remove a super-admin row.
 
-A treasurer or financial secretary may propose dues and accounts. A single-department item goes straight to that departmental president for final approval. A merged or faculty-wide item goes straight to the faculty president. There is no second-officer stage. Nobody approves their own proposal, and the faculty president needs no further permission.
+A treasurer or financial secretary may propose dues and accounts. Any item that involves departments goes to the relevant departmental president first, then to the faculty president for final approval. A faculty-wide item goes straight to the faculty president. There is no second-officer stage. Nobody approves their own proposal, and the faculty president needs no further permission.
 
 ### Navigation by role
 
@@ -138,7 +138,7 @@ A treasurer or financial secretary may propose dues and accounts. A single-depar
 - A faculty treasurer or faculty financial secretary handles faculty dues and faculty payout accounts only.
 - A departmental treasurer or departmental financial secretary handles only the departments assigned to them.
 - Faculty roles and the super admin work across the whole faculty and have no department.
-- A single due may target several departments. That merged due is department-neutral and goes straight to the faculty president for final approval.
+- A single due may target several departments. That merged due goes to a departmental president in one of those departments first, then to the faculty president for final approval.
 - Only a super admin can add, edit, deactivate or reset two-factor for another super admin. The faculty president cannot change, deactivate or remove a super-admin row.
 - A faculty president can add and edit administrators. The role picker does not offer super admin to the faculty president.
 - A faculty advisor has a read-only view of administrators, dues, transactions and audit logs. The advisor has no add, role-picker, two-factor-reset or deactivate controls.
@@ -150,11 +150,11 @@ A treasurer or financial secretary may propose dues and accounts. A single-depar
 | Item | Approval path |
 | --- | --- |
 | Faculty-wide due | Proposing officer → faculty president |
-| Departmental due | Proposing officer → departmental president in the due |
-| Merged due | Proposing officer → faculty president |
+| Departmental due | Proposing officer → departmental president in the due → faculty president |
+| Merged due | Proposing officer → departmental president in an included department → faculty president |
 | Faculty-wide payout account | Proposing officer → faculty president |
-| Departmental payout account | Proposing officer → departmental president in the account department |
-| Account retirement | Same path as the account: proposing officer → applicable president |
+| Departmental payout account | Proposing officer → departmental president in the account department → faculty president |
+| Account retirement | Same path as the account: departmental first, then faculty; faculty-wide goes straight to faculty |
 | Due edit | Same path as the due being edited |
 | Maintenance override on a due | Super admin proposes → faculty president approves |
 | Maintenance fee setting | Super admin proposes → faculty president approves |
@@ -165,7 +165,7 @@ A treasurer or financial secretary may propose dues and accounts. A single-depar
 | Deferred admission | Super admin or faculty president decides |
 | Teller payment | Treasurer or financial secretary decides |
 
-If a super admin creates a faculty-wide or departmental due, it follows the same scope rule and goes straight to the applicable president. There is no officer approval stage.
+If a super admin creates a faculty-wide or departmental due, it follows the same scope rule: departmental items start with the departmental president, then the faculty president; faculty-wide items go straight to the faculty president. There is no officer approval stage.
 
 ### Decision rules
 
@@ -220,11 +220,11 @@ Maintenance overrides are proposed by the super admin and approved by the facult
 
 ### Carry forward
 
-When a future session is created, every active due from the current session is copied into it automatically as `PENDING_DEPT` or `PENDING_FACULTY`, depending on its scope. The Dues and Sessions screen also has a Carry forward card for existing sessions or gaps.
+When a future session is created, every active due from the current session is copied into it automatically. A due that involves departments starts as `PENDING_DEPT`; a faculty-wide due starts as `PENDING_FACULTY`. The Dues and Sessions screen also has a Carry forward card for existing sessions or gaps.
 
 - Each copy keeps the name, amount, maintenance override, payout account, departments and levels. The deadline is cleared.
 - A source due can be copied into a session only once.
-- A carried due starts as `PENDING_DEPT` for one department or `PENDING_FACULTY` for a merged or faculty-wide due. Students do not see it and no obligation is created until the applicable president approves it.
+- A carried due starts as `PENDING_DEPT` when it involves departments, or `PENDING_FACULTY` when it is faculty-wide. Students do not see it and no obligation is created until the applicable president approves it.
 - Faculty officers copy faculty dues only. Departmental officers copy dues in their departments only. The super admin keeps the full view.
 
 ## 7. Sessions, levels, graduation and deferment
@@ -511,12 +511,13 @@ The release gate is:
 | Faculty due: treasurer or financial secretary tries to approve | Refused; only a president decides |
 | Faculty due: faculty president approves | Due becomes `ACTIVE` and obligations are created for eligible students |
 | Departmental due: officer outside the department approves | Refused |
-| Departmental due: departmental president approves | Due becomes `ACTIVE` |
-| Merged due: departmental president tries to approve | Refused; merged dues go to the faculty president |
+| Departmental due: departmental president approves | Due moves to the faculty president |
+| Departmental due: faculty president approves | Due becomes `ACTIVE` |
+| Merged due: departmental president approves | Due moves to the faculty president |
 | Merged due: faculty president approves | Due becomes `ACTIVE` |
 | Reject at any stage without a reason | Refused |
 | Reject with a reason | Item becomes `REJECTED`; no obligations or money records are created; requester sees the reason |
-| Approve a due edit | Due changes only after the applicable president approves |
+| Approve a due edit | Due changes only after the departmental (if any) and faculty approvals |
 | Retire an account used by a due | Refused with a conflict |
 | Approve a due edit after its destination account is retired | Refused with `409`; due unchanged |
 | Approve a teller | One successful payment and one receipt; pending teller closes |

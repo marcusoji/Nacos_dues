@@ -227,7 +227,7 @@ manage.post('/due-edits/:id/decision', requireRole(...APPROVERS), async (c) => {
     db.prepare(SYNC), log(c, 'DUE_EDIT_DECISION', String(eid), b)]);
   return c.json({ status });
 });
-// Retiring follows the account scope: the proposer goes straight to the departmental or faculty president.
+// Retiring follows the account scope: departmental first, then faculty; faculty-wide goes straight to faculty.
 const IN_USE = `SELECT 1 FROM dues d WHERE d.account_id=? AND (d.status IN('ACTIVE','PENDING_OFFICER','PENDING_DEPT','PENDING_FACULTY')
   OR EXISTS(SELECT 1 FROM obligations o WHERE o.due_id=d.id AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL'))) LIMIT 1`;
 manage.post('/payout-accounts/:id/retire', requireRole('TREASURER', 'FIN_SECRETARY'), async (c) => {

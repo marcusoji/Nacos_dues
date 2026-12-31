@@ -161,7 +161,7 @@ admin.post('/dues/carry-forward', requireRole('TREASURER', 'FIN_SECRETARY', 'SUP
   return c.json({ carried }, 201);
 });
 
-// The proposer goes straight to the applicable president (see approvals.ts).
+// Departmental items go to the departmental president first, then the faculty president (see approvals.ts).
 for (const [path, table] of [['dues', 'dues'], ['payout-accounts', 'payout_accounts']] as const)
   admin.post(`/${path}/:id/decision`, requireRole(...APPROVERS), async (c) => {
     const b = z.object({ approve: z.boolean(), reason: z.string().optional() }).parse(await c.req.json());
