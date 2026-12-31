@@ -136,3 +136,5 @@ th { color:#fff; background:#0c3a1b; border-bottom:1px solid #0c3a1b; font-weigh
     font-weight: 700;
     text-decoration: underline;
 }
+
+.transactionDue { display: block; width: 10rem; max-width: 10rem; white-space: normal; line-height: 1.35; }

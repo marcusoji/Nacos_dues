@@ -346,24 +346,50 @@ manage.get('/reports/graduates', requireRole(...GRADUATED_VIEW), async (c) => {
   return send(c, 'graduates', results);
 });
 manage.get('/reports/transactions', requireRole(...DETAIL), async (c) => {
-  const { results } = await c.env.DB.prepare(`SELECT p.reference,u.full_name,u.matric,x.name due,s.label session,p.method,p.status,p.due_kobo/100.0 due_naira,p.maintenance_kobo/100.0 maintenance_naira,p.fee_kobo/100.0 fee_naira,p.created_at,p.legacy,p.legacy_session
+  const { results } = await c.env.DB.prepare(`SELECT p.reference,u.full_name,u.matric,
+    COALESCE(t.legacy_due,x.name) due,COALESCE(t.legacy_session,s.label) due_session,acct.label accounting_session,p.accounting_date,
+    p.method,p.status,p.due_kobo/100.0 due_naira,p.maintenance_kobo/100.0 maintenance_naira,p.fee_kobo/100.0 fee_naira,p.created_at,p.paid_at,p.legacy,p.legacy_session
     FROM payments p JOIN obligations o ON o.id=p.obligation_id JOIN users u ON u.id=o.user_id JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id
-    WHERE (?1='' OR instr(','||?1||',', ','||u.department_id||',')>0) AND (?2='' OR s.label=?2) AND date(p.created_at) BETWEEN ?3 AND ?4
-    AND (p.reference LIKE ?5 OR u.full_name LIKE ?5 OR COALESCE(u.matric,'') LIKE ?5) AND (?6='' OR instr(','||?6||',', ','||u.department_id||',')>0) AND x.name LIKE ?7 ORDER BY p.id DESC LIMIT 5000`)
+    LEFT JOIN teller_requests t ON t.id=p.teller_request_id LEFT JOIN academic_sessions acct ON acct.id=p.accounting_session_id
+    WHERE (?1='' OR instr(','||?1||',', ','||u.department_id||',')>0) AND (?2='' OR acct.label=?2)
+    AND date(COALESCE(p.accounting_date,p.paid_at,p.created_at)) BETWEEN ?3 AND ?4
+    AND (p.reference LIKE ?5 OR u.full_name LIKE ?5 OR COALESCE(u.matric,'') LIKE ?5) AND (?6='' OR instr(','||?6||',', ','||u.department_id||',')>0) AND (?7='' OR COALESCE(t.legacy_due,x.name) LIKE ?7)
+    ORDER BY p.id DESC LIMIT 5000`)
     .bind(scope(c.get('user')), c.req.query('session') ?? '', c.req.query('from') ?? '2000-01-01', c.req.query('to') ?? '2999-12-31', `%${c.req.query('q') ?? ''}%`, c.req.query('department') ?? '', `%${c.req.query('due') ?? ''}%`).all();
   return send(c, 'transactions', results);
 });
 manage.get('/reports/summary', staff, async (c) => {
-  const { results } = await c.env.DB.prepare(`SELECT d.name department,COUNT(DISTINCT CASE WHEN x.legacy=0 THEN u.id END) students,COALESCE(SUM(CASE WHEN x.legacy=0 THEN x.amount_kobo ELSE 0 END),0)/100.0 expected,
-    COALESCE(SUM(p.due_kobo),0)/100.0 collected,
-    COALESCE(SUM(CASE WHEN p.method='PAYSTACK' THEN p.due_kobo ELSE 0 END),0)/100.0 online,
-    COALESCE(SUM(CASE WHEN p.method='TELLER' THEN p.due_kobo ELSE 0 END),0)/100.0 offline,
-    COALESCE(SUM(CASE WHEN p.id IS NULL AND x.legacy=0 THEN x.amount_kobo ELSE 0 END),0)/100.0 outstanding
+  const bind = [scope(c.get('user')), c.req.query('session') ?? '', c.req.query('level') ?? '', c.req.query('department') ?? '', c.req.query('due') ?? ''] as const;
+  const expected = await c.env.DB.prepare(`SELECT d.id department_id,d.name department,COUNT(DISTINCT u.id) students,
+    COALESCE(SUM(x.amount_kobo),0)/100.0 expected,
+    COALESCE(SUM(CASE WHEN p.id IS NULL THEN x.amount_kobo ELSE 0 END),0)/100.0 outstanding
     FROM obligations o JOIN users u ON u.id=o.user_id JOIN departments d ON d.id=u.department_id JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id
     LEFT JOIN payments p ON p.obligation_id=o.id AND p.status='SUCCESSFUL'
-    WHERE (?1='' OR instr(','||?1||',', ','||u.department_id||',')>0) AND (?2='' OR s.label=?2) AND (?3='' OR u.level=?3) AND (?4='' OR instr(','||?4||',', ','||u.department_id||',')>0) AND (?5='' OR x.name=?5) GROUP BY d.id ORDER BY d.name`)
-    .bind(scope(c.get('user')), c.req.query('session') ?? '', c.req.query('level') ?? '', c.req.query('department') ?? '', c.req.query('due') ?? '').all();
-  return send(c, 'summary', results);
+    WHERE (?1='' OR instr(','||?1||',', ','||u.department_id||',')>0) AND x.legacy=0 AND (?2='' OR s.label=?2)
+    AND (?3='' OR u.level=?3) AND (?4='' OR instr(','||?4||',', ','||u.department_id||',')>0) AND (?5='' OR x.name=?5)
+    GROUP BY d.id,d.name`).bind(...bind).all<Record<string, unknown>>();
+  const collected = await c.env.DB.prepare(`SELECT d.id department_id,d.name department,
+    COALESCE(SUM(p.due_kobo),0)/100.0 collected,
+    COALESCE(SUM(CASE WHEN p.method='PAYSTACK' THEN p.due_kobo ELSE 0 END),0)/100.0 online,
+    COALESCE(SUM(CASE WHEN p.method='TELLER' THEN p.due_kobo ELSE 0 END),0)/100.0 offline
+    FROM payments p JOIN obligations o ON o.id=p.obligation_id JOIN users u ON u.id=o.user_id JOIN departments d ON d.id=u.department_id JOIN dues x ON x.id=o.due_id
+    LEFT JOIN teller_requests t ON t.id=p.teller_request_id LEFT JOIN academic_sessions acct ON acct.id=p.accounting_session_id
+    WHERE p.status='SUCCESSFUL' AND (?1='' OR instr(','||?1||',', ','||u.department_id||',')>0) AND (?2='' OR acct.label=?2)
+    AND (?3='' OR u.level=?3) AND (?4='' OR instr(','||?4||',', ','||u.department_id||',')>0) AND (?5='' OR COALESCE(t.legacy_due,x.name)=?5)
+    GROUP BY d.id,d.name`).bind(...bind).all<Record<string, unknown>>();
+  type Summary = { department_id: number; department: string; students: number; expected: number; collected: number; online: number; offline: number; outstanding: number };
+  const rows = new Map<number, Summary>();
+  for (const raw of expected.results) {
+    const id = Number(raw.department_id);
+    rows.set(id, { department_id: id, department: String(raw.department ?? ''), students: Number(raw.students ?? 0), expected: Number(raw.expected ?? 0), collected: 0, online: 0, offline: 0, outstanding: Number(raw.outstanding ?? 0) });
+  }
+  for (const raw of collected.results) {
+    const id = Number(raw.department_id);
+    const row = rows.get(id) ?? { department_id: id, department: String(raw.department ?? ''), students: 0, expected: 0, collected: 0, online: 0, offline: 0, outstanding: 0 };
+    row.collected = Number(raw.collected ?? 0); row.online = Number(raw.online ?? 0); row.offline = Number(raw.offline ?? 0);
+    rows.set(id, row);
+  }
+  return send(c, 'summary', [...rows.values()].sort((a, b) => a.department.localeCompare(b.department)));
 });
 manage.get('/reports/reconciliation', requireRole('SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY'), async (c) => {
   const q = z.object({ from: z.string().date(), to: z.string().date() }).parse(c.req.query());

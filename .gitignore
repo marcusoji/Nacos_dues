@@ -6,3 +6,5 @@ admin.sql
 .env
 .env.local
 .env.*.local
+
+*.tsbuildinfo

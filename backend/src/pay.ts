@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { requireRole, throttle, userDepartments, type App } from './auth';
 import { grossUp } from './fees';
+import { accountingSessionForDate, today } from './accounting';
 import { paystack } from './paystack';
 import { GRADUATE_TO_EXT, REVERT_EXTENSION, SYNC } from './sql';
 
@@ -41,6 +42,7 @@ pay.post('/payments', requireRole('STUDENT'), async (c) => {
   if (!o) return deny('This due is not available to pay', 404);
   if (o.legacy) deny('Use bank payment for an older-session receipt');
   if (await db.prepare("SELECT 1 FROM teller_requests WHERE obligation_id=? AND status='PENDING'").bind(o.id).first()) deny('A teller for this due is waiting for review', 409);
+  if (await db.prepare("SELECT 1 FROM payments WHERE obligation_id=? AND status='PENDING'").bind(o.id).first()) deny('A payment for this due is already waiting for confirmation. Check it before starting another.', 409);
   if (!o.requested) {
     const older = await db.prepare(`SELECT 1 FROM obligations x JOIN dues d ON d.id=x.due_id JOIN academic_sessions s ON s.id=d.session_id
       WHERE x.user_id=? AND x.requested=0 AND s.label<? AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=x.id AND p.status='SUCCESSFUL')`).bind(u.id, o.label).first();
@@ -54,9 +56,9 @@ pay.post('/payments', requireRole('STUDENT'), async (c) => {
   const set = Object.fromEntries(results.map((r) => [r.key, Number(r.value)]));
   const maintenance = o.m ?? set.maintenance_fee_kobo;
   const total = grossUp(o.amount_kobo + maintenance, { bps: set.paystack_bps, flat: set.paystack_flat_kobo, waiveBelow: set.paystack_waive_below_kobo, cap: set.paystack_cap_kobo });
-  const reference = `NCS-${randomBytes(10).toString('hex')}`;
-  await db.prepare("INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo) VALUES(?,?,'PAYSTACK',?,?,?,?)")
-    .bind(reference, o.id, o.account_id, o.amount_kobo, maintenance, total - o.amount_kobo - maintenance).run();
+  const reference = `NCS-${randomBytes(10).toString('hex')}`, openedOn = today(), openedSession = await accountingSessionForDate(db, openedOn);
+  await db.prepare("INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,accounting_date,accounting_session_id) VALUES(?,?,'PAYSTACK',?,?,?,?,?,?)")
+    .bind(reference, o.id, o.account_id, o.amount_kobo, maintenance, total - o.amount_kobo - maintenance, openedOn, openedSession).run();
   const init = await paystack<{ authorization_url: string }>(c.env.PAYSTACK_SECRET_KEY, '/transaction/initialize', { email: u.email, amount: total, reference, currency: 'NGN',
     subaccount: o.subaccount_code, transaction_charge: total - o.amount_kobo, bearer: 'account', callback_url: `${c.env.APP_URL}/student/dashboard?reference=${reference}` });
   return c.json({ reference, url: init.authorization_url, dueKobo: o.amount_kobo, maintenanceKobo: maintenance, feeKobo: total - o.amount_kobo - maintenance, totalKobo: total });
@@ -69,12 +71,21 @@ export async function settle(env: App['Bindings'], reference: string) {
     FROM payments p JOIN obligations o ON o.id=p.obligation_id JOIN users u ON u.id=o.user_id LEFT JOIN departments dp ON dp.id=u.department_id JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id WHERE p.reference=?`).bind(reference).first<Record<string, any>>();
   if (!p) return 'UNKNOWN';
   if (p.status !== 'PENDING' && p.status !== 'FAILED') return p.status as string;
-  const t = await paystack<{ status: string; amount: number; currency: string }>(env.PAYSTACK_SECRET_KEY, `/transaction/verify/${encodeURIComponent(reference)}`);
-  if (t.status !== 'success' || t.amount !== p.total || t.currency !== 'NGN') return 'PENDING';
-  const snapshot = JSON.stringify({ name: p.name, matric: p.matric, department: p.department, due: p.due, session: p.session, amountKobo: p.due_kobo, paidAt: new Date().toISOString() });
+  const t = await paystack<{ status: string; amount: number; currency: string; paid_at?: string }>(env.PAYSTACK_SECRET_KEY, `/transaction/verify/${encodeURIComponent(reference)}`);
+  if (t.status !== 'success') {
+    if (t.status === 'failed' || t.status === 'abandoned') {
+      await db.prepare("UPDATE payments SET status='FAILED' WHERE id=? AND status='PENDING'").bind(p.id).run();
+      return 'FAILED';
+    }
+    return 'PENDING';
+  }
+  if (t.amount !== p.total || t.currency !== 'NGN') return 'PENDING';
+  const paidDate = /^\d{4}-\d{2}-\d{2}/.test(t.paid_at ?? '') ? t.paid_at!.slice(0, 10) : today();
+  const accountingSessionId = await accountingSessionForDate(db, paidDate);
+  const snapshot = JSON.stringify({ name: p.name, matric: p.matric, department: p.department, due: p.due, session: p.session, amountKobo: p.due_kobo, paidAt: t.paid_at || new Date().toISOString() });
   try {
     await db.batch([
-      db.prepare("UPDATE payments SET status='SUCCESSFUL', paid_at=CURRENT_TIMESTAMP WHERE id=?").bind(p.id),
+      db.prepare("UPDATE payments SET status='SUCCESSFUL', paid_at=CURRENT_TIMESTAMP, accounting_date=?, accounting_session_id=? WHERE id=?").bind(paidDate, accountingSessionId, p.id),
       db.prepare('INSERT OR IGNORE INTO receipts(code,payment_id,snapshot) VALUES(?,?,?)').bind(`NCS-${p.session.slice(2, 4)}-${randomBytes(5).toString('hex').toUpperCase()}`, p.id, snapshot),
       db.prepare(REVERT_EXTENSION).bind(p.user_id)]);
     return 'SUCCESSFUL';

@@ -98,8 +98,13 @@ export const MAKE_CURRENT = [
 
 // Teller approval: one batch. ?1 teller id, ?2 reference, ?3 officer id, ?4 receipt code. Does nothing unless still PENDING.
 export const APPROVE_TELLER = [
-  `INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,status,paid_at,legacy,legacy_session)
-   SELECT ?2,t.obligation_id,'TELLER',d.account_id,d.amount_kobo,0,0,'SUCCESSFUL',CURRENT_TIMESTAMP,t.legacy,t.legacy_session FROM teller_requests t JOIN obligations o ON o.id=t.obligation_id JOIN dues d ON d.id=o.due_id WHERE t.id=?1 AND t.status='PENDING'`,
+  `INSERT INTO payments(reference,obligation_id,method,account_id,due_kobo,maintenance_kobo,fee_kobo,status,paid_at,legacy,legacy_session,teller_request_id,accounting_date,accounting_session_id)
+   SELECT ?2,t.obligation_id,'TELLER',d.account_id,d.amount_kobo,0,0,'SUCCESSFUL',CURRENT_TIMESTAMP,t.legacy,t.legacy_session,t.id,date(t.paid_on),
+     (SELECT s.id FROM academic_sessions s WHERE s.promoted_at IS NOT NULL
+       AND date(t.paid_on)>=date(s.promoted_at)
+       AND date(t.paid_on)<COALESCE((SELECT MIN(date(x.promoted_at)) FROM academic_sessions x WHERE x.promoted_at IS NOT NULL AND date(x.promoted_at)>date(s.promoted_at)),'9999-12-31')
+       ORDER BY date(s.promoted_at) DESC LIMIT 1)
+   FROM teller_requests t JOIN obligations o ON o.id=t.obligation_id JOIN dues d ON d.id=o.due_id WHERE t.id=?1 AND t.status='PENDING'`,
   `INSERT INTO receipts(code,payment_id,snapshot) SELECT ?4,p.id,json_object('name',u.full_name,'matric',u.matric,'department',dp.name,'due',COALESCE(t.legacy_due,d.name),'session',COALESCE(t.legacy_session,s.label),'amountKobo',p.due_kobo,'paidAt',t.paid_on)
    FROM payments p JOIN teller_requests t ON t.obligation_id=p.obligation_id AND t.id=?1 JOIN obligations o ON o.id=p.obligation_id JOIN users u ON u.id=o.user_id LEFT JOIN departments dp ON dp.id=u.department_id JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id WHERE p.reference=?2`,
   `UPDATE teller_requests SET status='APPROVED', reviewed_by=?3 WHERE id=?1 AND status='PENDING'`,

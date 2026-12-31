@@ -17,7 +17,8 @@ export function ReportDocument({ summary, students, filters, session }: {
   const online = total('online');
   const offline = total('offline');
   const outstanding = total('outstanding');
-  const collectionRate = expected ? Math.min(100, Math.round((collected / expected) * 100)) : 0;
+  const paidAgainstDues = Math.max(expected - outstanding, 0);
+  const collectionRate = expected ? Math.min(100, Math.round((paidAgainstDues / expected) * 100)) : 0;
   const now = new Date();
   const generated = now.toLocaleString('en-NG', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   return <article className={styles.document}>
@@ -36,7 +37,7 @@ export function ReportDocument({ summary, students, filters, session }: {
       <div>
         <p className={styles.kicker}>Dues reconciliation &amp; compliance</p>
         <h1>Statement of account</h1>
-        <p className={styles.lede}>A reconciled statement of expected dues, payments received, and outstanding balances for the selected student population.</p>
+        <p className={styles.lede}>Expected dues and outstanding balances follow the due session. Cash received follows the payment date; legacy receipts count as cash only.</p>
       </div>
       <div className={styles.stamp}><span>NACOS</span><strong>OFFICIAL</strong><small>DELSU CHAPTER</small></div>
     </section>
@@ -47,10 +48,10 @@ export function ReportDocument({ summary, students, filters, session }: {
     </section>
 
     <section className={styles.metrics}>
-      <div><span>Expected payment</span><strong>{money(expected)}</strong><small>Full obligation value</small></div>
-      <div><span>Total payment</span><strong>{money(collected)}</strong><small>{collectionRate}% of expected</small></div>
-      <div><span>Online payment</span><strong>{money(online)}</strong><small>Paid through Paystack</small></div>
-      <div><span>Offline payment</span><strong>{money(offline)}</strong><small>Approved bank tellers</small></div>
+      <div><span>Expected dues</span><strong>{money(expected)}</strong><small>Full obligation value</small></div>
+      <div><span>Cash collected</span><strong>{money(collected)}</strong><small>By payment date</small></div>
+      <div><span>Online cash</span><strong>{money(online)}</strong><small>Paid through Paystack</small></div>
+      <div><span>Bank/teller cash</span><strong>{money(offline)}</strong><small>Approved bank tellers</small></div>
     </section>
 
     <section className={styles.health}>
@@ -62,7 +63,7 @@ export function ReportDocument({ summary, students, filters, session }: {
     <section className={styles.section}>
       <div className={styles.sectionHead}><div><p className={styles.kicker}>Department breakdown</p><h2>Summary by department</h2></div><span>{summary.length} departments</span></div>
       <table className={styles.table}>
-        <thead><tr><th>Department</th><th className={styles.num}>Students</th><th className={styles.num}>Expected</th><th className={styles.num}>Collected</th><th className={styles.num}>Outstanding</th></tr></thead>
+        <thead><tr><th>Department</th><th className={styles.num}>Students</th><th className={styles.num}>Expected</th><th className={styles.num}>Cash collected</th><th className={styles.num}>Outstanding</th></tr></thead>
         <tbody>
           <tr className={styles.allRow}><td className={styles.strong}>All</td><td className={styles.num}>{number(total('students'))}</td><td className={styles.num}>{money(expected)}</td><td className={styles.num}>{money(collected)}</td><td className={`${styles.num} ${outstanding > 0 ? styles.owed : ''}`}>{money(outstanding)}</td></tr>
           {summary.map((row) => <tr key={String(row.department)}>

@@ -24,10 +24,12 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
     await db.prepare('INSERT OR IGNORE INTO obligations(user_id,due_id,level,requested) SELECT id,?,level,1 FROM users WHERE id=?').bind(b.dueId, u.id).run();
     obligationId = (await db.prepare('SELECT id FROM obligations WHERE user_id=? AND due_id=?').bind(u.id, b.dueId).first<{ id: number }>())!.id;
   }
+  if (await db.prepare("SELECT 1 FROM payments WHERE obligation_id=? AND status='PENDING'").bind(obligationId!).first()) deny('A payment for this due is waiting for confirmation. Check it before sending a teller.', 409);
   const o = await db.prepare(`SELECT d.amount_kobo,s.is_current,d.legacy FROM obligations o JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id WHERE o.id=? AND o.user_id=?
     AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')
     AND NOT EXISTS(SELECT 1 FROM teller_requests t WHERE t.obligation_id=o.id AND t.status='PENDING')`).bind(obligationId!, u.id).first<{ amount_kobo: number; is_current: number; legacy: number }>();
   if (!o) return deny('This due cannot take a teller now', 409);
+  if (o.legacy) deny('This internal receipt record cannot take another teller', 409);
   const priorLegacy = await db.prepare('SELECT legacy_session,legacy_due FROM teller_requests WHERE obligation_id=? AND legacy=1 ORDER BY id DESC LIMIT 1').bind(obligationId!).first<{ legacy_session: string; legacy_due: string }>();
   if (b.amountKobo < o.amount_kobo) deny('The teller amount is less than the due');
   const photo = Buffer.from(b.photoBase64, 'base64');
@@ -50,7 +52,7 @@ tellers.post('/teller-requests', requireRole('STUDENT'), async (c) => {
   }
 });
 
-// A receipt for a session that predates the system. The money is recorded in the current session, but the receipt keeps the older label.
+// A receipt for a session that predates the system. The hidden due lives in the current session, but the receipt and the cash session follow the paid date.
 tellers.post('/teller-requests/legacy', requireRole('STUDENT'), async (c) => {
   const b = z.object({ session: z.string().trim().regex(/^\d{4}\/\d{4}$/).refine((v) => { const [a, b] = v.split('/').map(Number); return b === a + 1; }, 'Use a session like 2024/2025'), due: z.string().trim().min(3).max(120), bank: z.string().trim().toUpperCase().min(2), tellerNumber: z.string().trim().toUpperCase().min(3),
     paidOn: z.string().date(), amountKobo: z.number().int().positive(), photoBase64: z.string().max(42000), notes: z.string().max(500).optional() }).parse(await c.req.json());
@@ -59,6 +61,10 @@ tellers.post('/teller-requests/legacy', requireRole('STUDENT'), async (c) => {
   const current = await db.prepare('SELECT id,label FROM academic_sessions WHERE is_current=1').first<{ id: number; label: string }>();
   if (!current) return deny('No current session is set', 409);
   if (b.session >= current.label) deny('Choose a session before the current one');
+  if (await db.prepare('SELECT 1 FROM academic_sessions WHERE label=?').bind(b.session).first()) deny('That session is already in Academic Sessions. Choose the earlier-session due instead.', 409);
+  if (await db.prepare(`SELECT 1 FROM teller_requests t JOIN obligations o ON o.id=t.obligation_id
+    WHERE o.user_id=? AND t.legacy=1 AND t.legacy_session=? AND t.legacy_due=? AND t.amount_kobo=? AND t.status IN ('PENDING','APPROVED')`)
+    .bind(u.id, b.session, b.due, b.amountKobo).first()) deny('A legacy receipt for this session, due and amount is already waiting or approved.', 409);
   await throttle(c, 'TELLER_UPLOAD', String(u.id), 10);
   const photo = Buffer.from(b.photoBase64, 'base64');
   const type = imageType(photo);
@@ -89,8 +95,9 @@ tellers.post('/teller-requests/legacy', requireRole('STUDENT'), async (c) => {
 });
 
 // Students see their own; officers see their scope.
-const LIST = `SELECT t.id,t.bank,t.teller_number,t.paid_on,t.amount_kobo,t.status,t.reason,t.notes,t.photo_key,t.legacy,u.full_name,u.matric,COALESCE(t.legacy_due,d.name) due,COALESCE(t.legacy_session,s.label) session
+const LIST = `SELECT t.id,t.bank,t.teller_number,t.paid_on,t.amount_kobo,t.status,t.reason,t.notes,t.photo_key,t.legacy,u.full_name,u.matric,COALESCE(t.legacy_due,d.name) due,COALESCE(t.legacy_session,s.label) session,acct.label accounting_session
   FROM teller_requests t JOIN obligations o ON o.id=t.obligation_id JOIN users u ON u.id=o.user_id JOIN dues d ON d.id=o.due_id JOIN academic_sessions s ON s.id=d.session_id
+  LEFT JOIN payments pay ON pay.teller_request_id=t.id AND pay.status='SUCCESSFUL' LEFT JOIN academic_sessions acct ON acct.id=pay.accounting_session_id
   WHERE (?1='STUDENT' AND u.id=?2 OR ?1<>'STUDENT' AND (?3='' OR instr(','||?3||',', ','||u.department_id||',')>0))`;
 const readers = requireRole('STUDENT', 'SUPER_ADMIN', 'FACULTY_PRESIDENT', 'DEPT_PRESIDENT', 'TREASURER', 'FIN_SECRETARY', 'FACULTY_ADVISOR');
 tellers.get('/teller-requests', readers, async (c) => {

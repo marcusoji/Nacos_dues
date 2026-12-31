@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fee, grossUp } from '../src/fees';
 import { nextStatus } from '../src/approvals';
 import { base32, codeAt, matchStep } from '../src/totp';
+import { SESSION_FOR_DATE } from '../src/accounting';
 import { APPROVE_TELLER, AUTO_CARRY_DEPARTMENTS, AUTO_CARRY_DUES, AUTO_CARRY_LEVELS, CARRY_FORWARD_CANDIDATES, CARRY_FORWARD_DEPARTMENTS, CARRY_FORWARD_DUE, CARRY_FORWARD_LEVELS, CORRECT_TO_400_PLUS, DELETE_MISTAKEN_CURRENT_DUES, GRADUATE_TO_EXT, MAINTENANCE_FEE, MAKE_CURRENT, MISTAKEN_CURRENT_DUES, PREVIOUS_SESSION, REVERT_EXTENSION, SET_LEVEL_400_PLUS, SET_LEVEL_CURRENT, SYNC } from '../src/sql';
 
 const rate = { bps: 150, flat: 10000, waiveBelow: 250000, cap: 200000 };
@@ -32,7 +33,22 @@ db.exec(`INSERT INTO teller_requests(id,obligation_id,bank,teller_number,paid_on
 for (const n of [1, 2]) { db.prepare(APPROVE_TELLER[0]).run(1, `R${n}`); db.prepare(APPROVE_TELLER[1]).run(1, `R${n}`, 1, `C${n}`); db.prepare(APPROVE_TELLER[2]).run(1, `R${n}`, 1); }
 assert.equal((db.prepare('SELECT COUNT(*) n FROM receipts').get() as any).n, 1);
 assert.equal((db.prepare("SELECT COUNT(*) n FROM payments WHERE status='SUCCESSFUL'").get() as any).n, 1);
+assert.deepEqual({ ...(db.prepare("SELECT accounting_date,teller_request_id FROM payments WHERE status='SUCCESSFUL'").get() as object) }, { accounting_date: '2025-10-01', teller_request_id: 1 });
 console.log('TELLER TEST PASSED');
+
+// Accounting session follows the date the money was paid, not the due session.
+const accounting = new DatabaseSync(':memory:');
+accounting.exec("CREATE TABLE academic_sessions(id INTEGER PRIMARY KEY, label TEXT, is_current INTEGER, promoted_at TEXT)");
+accounting.exec("INSERT INTO academic_sessions VALUES(1,'2024/2025',0,'2024-10-07'),(2,'2025/2026',0,'2025-10-06'),(3,'2026/2027',1,'2026-09-14')");
+const sessionAt = (day: string) => (accounting.prepare(SESSION_FOR_DATE).get(day) as any)?.id ?? null;
+assert.equal(sessionAt('2024-10-06'), null);
+assert.equal(sessionAt('2024-10-07'), 1);
+assert.equal(sessionAt('2025-10-05'), 1);
+assert.equal(sessionAt('2025-10-06'), 2);
+assert.equal(sessionAt('2026-09-13'), 2);
+assert.equal(sessionAt('2026-09-14'), 3);
+assert.equal(sessionAt('2026-12-29'), 3);
+console.log('ACCOUNTING SESSION TEST PASSED');
 
 // Every fixed SQL statement in src must match the schema.
 let checked = 0;

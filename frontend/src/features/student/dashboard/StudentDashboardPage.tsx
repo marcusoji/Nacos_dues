@@ -34,7 +34,7 @@ export function StudentDashboardPage() {
   const levelLabel = user?.level === '400' && data?.canExtend ? '400++' : user?.level;
   const old = useData<{ dues: { id: number; name: string; session: string }[] }>('dues/old');
   const checkDue = (ref: string) => run(async () => { const r = await apiClient.request<{ status: string }>(`payments/${encodeURIComponent(ref)}/check`, { method: 'POST', body: {} }); await reload(); setMessage(`Payment is ${r.status.toLowerCase()}.`); setTone(r.status === 'SUCCESSFUL' ? 'success' : 'warning'); });
-  const unpaid = data?.dues.filter((d) => !d.paid) ?? [], paid = data?.dues.filter((d) => d.paid) ?? [];
+  const unpaid = data?.dues.filter((d) => !d.paid && !d.legacy) ?? [], paid = data?.dues.filter((d) => d.paid) ?? [];
   const outstanding = unpaid.reduce((n, d) => n + d.amountKobo, 0), settled = paid.reduce((n, d) => n + d.amountKobo, 0);
   const pending = unpaid.filter((d) => d.pendingReference).length;
   return <main className={styles.screenContent}>
@@ -48,7 +48,8 @@ export function StudentDashboardPage() {
       <article><div className="student-summary-icon is-warning" aria-hidden><img src="/assets/icons/pending-dues.svg" alt="" /></div><div className="student-summary-copy"><span>Pending confirmation</span><strong>{pending}</strong><small>{pending ? 'Check back after Paystack confirms' : 'No payment waiting'}</small></div></article>
     </div>}
     <section className="hero-dues"><div className="dues-card-head"><h2>Active Dues</h2><span className="dues-count">{unpaid.length} outstanding</span></div><div className="hero-dues-list">{unpaid.length ? unpaid.map((d) => <DueRow key={d.obligationId} due={d} action={<>
-      {d.legacy ? <Link className="hero-dues-btn" to="/student/bank-payments">Pay at bank</Link> : <button type="button" className="hero-dues-btn" onClick={() => void run(async () => setQuote(await apiClient.request<Quote>('payments', { method: 'POST', body: { obligationId: d.obligationId } })))}>Pay</button>}
+      {d.legacy && <Link className="hero-dues-btn" to="/student/bank-payments">Pay at bank</Link>}
+      {!d.legacy && !d.pendingReference && <button type="button" className="hero-dues-btn" onClick={() => void run(async () => setQuote(await apiClient.request<Quote>('payments', { method: 'POST', body: { obligationId: d.obligationId } })))}>Pay</button>}
       {d.pendingReference && <button type="button" className="ui-btn" onClick={() => void checkDue(d.pendingReference!)}>Check</button>}
     </>} />) : <div className="ui-empty"><span className="ui-empty-icon" aria-hidden>✓</span><strong>No unpaid dues</strong><span>Every due on your record has a receipt. New dues will appear here.</span></div>}</div>
       {quote && <div role="status" className="ui-quote">

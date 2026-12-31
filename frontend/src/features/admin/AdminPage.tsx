@@ -87,7 +87,7 @@ const cols = (...pairs: [string, string][]): [string, (r: Row) => ReactNode][] =
   if (v === null || v === undefined || v === '') return '';
   if (k === 'status' || k === 'retire_status') return <Status value={v} />;
   if (k === 'created_at') return <span className="cell-muted">{fmtDateTime(v)}</span>;
-  if (k === 'paid_on') return fmtDate(v);
+  if (k === 'paid_on' || k === 'accounting_date' || k === 'paid_at') return fmtDate(v);
   if (k === 'due_naira') return naira(Number(v) * 100);
   if (MONEY_KEYS.has(k)) return naira(Number(v) * 100);
   if (k === 'students' || k === 'unpaid_dues') return <span className="cell-strong">{Number(v).toLocaleString()}</span>;
@@ -136,8 +136,8 @@ const Exports = ({ path }: { path: string }) => <p className="ui-actions"><a hre
 const Header = ({ title, text }: { title: string; text: string }) => <div className="page-header"><h1>{title}</h1><p>{text}</p></div>;
 const Search = ({ value, set, label }: { value: string; set: (v: string) => void; label: string }) => <div className="search-container"><img src="/assets/icons/search.svg" alt="" /><input className="search" type="text" placeholder="Search" aria-label={label} value={value} onChange={(e) => set(e.target.value)} /></div>;
 const useSessions = () => useData<{ sessions: Row[] }>('academic-sessions');
-const SessionSelect = ({ value, set }: { value: string; set: (v: string) => void }) => { const s = useSessions(); return <select id="report-session" aria-label="Academic session" value={value} onChange={(e) => set(e.target.value)}><option value="">All sessions</option>{s.data?.sessions.map((x) => <option key={x.id}>{x.label}</option>)}</select>; };
-const TRANSACTIONS: [string, (r: Row) => ReactNode][] = [...cols(['Date', 'created_at'], ['Student', 'full_name'], ['Matric', 'matric']), ['Due', (r) => <><span>{r.due}</span>{!!r.legacy && <span className="cell-sub">Legacy receipt · {r.legacy_session}</span>}</>], ...cols(['Method', 'method'], ['Amount (₦)', 'due_naira'], ['Status', 'status'])];
+const SessionSelect = ({ value, set }: { value: string; set: (v: string) => void }) => { const s = useSessions(); return <select id="report-session" aria-label="Accounting session" value={value} onChange={(e) => set(e.target.value)}><option value="">All sessions</option>{s.data?.sessions.map((x) => <option key={x.id}>{x.label}</option>)}</select>; };
+const TRANSACTIONS: [string, (r: Row) => ReactNode][] = [['Paid date', (r) => <span className="cell-muted">{fmtDate(r.accounting_date || r.paid_at || r.created_at)}</span>], ['Student', (r) => <><span className="cell-strong">{r.full_name}</span><span className="cell-sub cell-mono">{r.matric || 'No matric'}</span></>], ['Due', (r) => <span className={styles.transactionDue}><span>{r.due}</span><span className="cell-sub">Due session {r.due_session}{r.legacy ? ' · Legacy receipt' : ''}</span></span>], ['Accounted in', (r) => r.accounting_session ? <span className="cell-strong">{r.accounting_session}</span> : <span className="cell-muted">No recorded session</span>], ...cols(['Method', 'method'], ['Amount (₦)', 'due_naira'], ['Status', 'status'])];
 
 type FilterOption = string | [string, string];
 function DepartmentMulti({ value, set, options }: { value: string; set: (v: string) => void; options: FilterOption[] }) {
@@ -167,7 +167,7 @@ const wholeNaira = (kobo: number) => `₦${Math.round(kobo / 100).toLocaleString
 const compactNaira = (kobo: number) => { const amount = kobo / 100; if (amount >= 1e6) return `₦${(amount / 1e6).toFixed(amount % 1e6 ? 1 : 0)}m`; if (amount >= 1e3) return `₦${Math.round(amount / 1e3)}k`; return `₦${Math.round(amount)}`; };
 const dailyTotals = (rows: Row[]) => {
   const buckets = new Map<string, number>();
-  rows.forEach((r) => { const d = parseWhen(r.created_at); if (d) buckets.set(dayKey(d), (buckets.get(dayKey(d)) ?? 0) + Number(r.due_naira ?? 0) * 100); });
+  rows.forEach((r) => { const d = parseWhen(r.accounting_date || r.paid_at || r.created_at); if (d) buckets.set(dayKey(d), (buckets.get(dayKey(d)) ?? 0) + Number(r.due_naira ?? 0) * 100); });
   const today = new Date(); today.setHours(0, 0, 0, 0);
   return Array.from({ length: 30 }, (_, i) => { const d = new Date(today); d.setDate(today.getDate() - (29 - i)); return buckets.get(dayKey(d)) ?? 0; });
 };
@@ -229,13 +229,13 @@ function Dashboard() {
     { label: 'Total Students', value: summary.data ? totalStudents.toLocaleString() : '—', icon: 'students', tone: 'students' },
     { label: 'Paid', value: roster.data ? paidStudents.toLocaleString() : '—', icon: 'paid', tone: 'paid' },
     { label: 'Pending', value: roster.data ? pendingStudents.toLocaleString() : '—', icon: 'pending', tone: 'pending' },
-    { label: 'Total Payment', value: summary.data ? wholeNaira(total('collected') * 100) : '—', icon: 'payment', tone: 'payment' },
+    { label: 'Cash collected', value: summary.data ? wholeNaira(total('collected') * 100) : '—', icon: 'payment', tone: 'payment' },
   ];
   const departmentRows = departments.map((r) => ({ name: String(r.department), total: Number(r.expected ?? 0) * 100, paid: Number(r.collected ?? 0) * 100 })).sort((a, b) => b.total - a.total);
-  const deptMax = Math.max(...departmentRows.map((r) => r.total), 1);
+  const deptMax = Math.max(...departmentRows.map((r) => Math.max(r.total, r.paid)), 1);
   const error = sessions.error || summary.error || roster.error || recent.error;
   return <div className={styles.dashMain}>
-    <div className={styles.dashHeader}><h1 className={styles.dashTitle}>Overview</h1><p className={styles.dashSubtitle}>Collection performance for the selected session.</p></div>
+    <div className={styles.dashHeader}><h1 className={styles.dashTitle}>Overview</h1><p className={styles.dashSubtitle}>Cash is grouped by payment date; expected dues by due session.</p></div>
     {error && <p role="status" className="ui-note">{error}</p>}
     {pendingDeferrals > 0 && <div className="ui-note ui-note-warning"><strong>{pendingDeferrals} deferred admission {pendingDeferrals === 1 ? 'request' : 'requests'} waiting.</strong> Collect and check the signed letter before approving. Approval deactivates the student and keeps their current level. <Link to="/admin/settings">Review in Settings</Link></div>}
     <div className={styles.statGrid}>{stats.map((stat) => <article className={styles.statCard} key={stat.label}><span className={`${styles.statIcon} ${styles[stat.tone]}`}>{DASH_ICONS[stat.icon]}</span><div className={styles.statCopy}><span className={styles.statLabel}>{stat.label}</span><strong className={styles.statValue}>{stat.value}</strong></div></article>)}</div>
@@ -255,7 +255,7 @@ function Dashboard() {
       </section>
     </div>}
     <section className={`${styles.dashPanel} ${styles.deptPanel}`}>
-      <div><h2 className={styles.panelTitle}>Department Breakdown</h2><p className={styles.panelSubtitle}>Expected vs collected dues by department</p></div>
+      <div><h2 className={styles.panelTitle}>Department Breakdown</h2><p className={styles.panelSubtitle}>Expected dues vs cash collected by department</p></div>
       <div className={styles.deptRows}>{departmentRows.length ? departmentRows.map((r) => <div className={styles.deptRow} key={r.name} role="group" aria-label={`${r.name}: total dues ${wholeNaira(r.total)}, paid ${wholeNaira(r.paid)}`} title={`${r.name}: ${wholeNaira(r.paid)} of ${wholeNaira(r.total)} collected`}>
         <span className={styles.deptName}>{r.name}</span>
         <div className={styles.deptBars}>
@@ -264,7 +264,7 @@ function Dashboard() {
         </div>
       </div>) : <div className={styles.chartEmpty}>{summary.data ? 'No department data yet.' : 'Loading…'}</div>}</div>
       <div className={styles.deptAxis}><span/><div className={styles.deptTicks}>{[0, 1 / 4, 2 / 4, 3 / 4, 1].map((f) => <span key={f}>{compactNaira(Math.round(deptMax * f))}</span>)}</div></div>
-      <div className={styles.deptLegend}><span><i className={styles.legendDotTotal}/>Total dues</span><span><i className={styles.legendDotPaid}/>Paid</span></div>
+      <div className={styles.deptLegend}><span><i className={styles.legendDotTotal}/>Expected dues</span><span><i className={styles.legendDotPaid}/>Cash collected</span></div>
     </section>
   </div>;
 }
@@ -323,7 +323,7 @@ function Transactions() {
     if (letter !== null) run(() => api(`payments/${r.reference}/refunded`, { letter }));
   };
   return <section className="transaction-main">
-    <Header title="Transactions" text={d.error || 'All payments in your scope.'} />
+    <Header title="Transactions" text={d.error || 'All payments in your scope. Cash session is when the money was paid; the due session is shown under each due.'} />
     <div className="transaction-section">
       <div className="student-container-actions">
         <div className="search-container"><input className="search" type="text" placeholder="Search" aria-label="Search transactions" value={q} onChange={(e) => setQ(e.target.value)} /></div>
@@ -331,7 +331,7 @@ function Transactions() {
       </div>
       {showFilters && <div className="ui-filters transaction-filter-panel">
         <label><span>Status</span><select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option>{['PENDING', 'SUCCESSFUL', 'FAILED', 'DUPLICATE'].map((s) => <option key={s} value={s}>{humanize(s)}</option>)}</select></label>
-        <label><span>Academic session</span><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /></label>
+        <label><span>Accounted in session</span><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /></label>
         <label><span>Department</span><select aria-label="Department" value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })}><option value="">All departments</option>{departments.data?.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
         <label><span>Due</span><input aria-label="Due name" placeholder="Due" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /></label>
         {(['from', 'to'] as const).map((k) => <label key={k}><span>{k === 'from' ? 'From' : 'To'}</span><input type="date" value={f[k] === (k === 'from' ? '2000-01-01' : '2999-12-31') ? '' : f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value || (k === 'from' ? '2000-01-01' : '2999-12-31') })} /></label>)}
@@ -339,7 +339,7 @@ function Transactions() {
       <Exports path={path} />
       <p className="ui-toolbar-meta">Showing <strong>{visibleRows.length}</strong> payments</p>
       {note}
-      <div className="transaction-container"><Table error={d.error} rows={visibleRows} columns={[...TRANSACTIONS, ['', (r) => r.status === 'PENDING' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void check(r)}>Check pending</button>], ['Refund', (r) => r.status === 'DUPLICATE' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void refund(r)}>Mark refunded</button>]]} /></div>
+      <div className="transaction-container"><Table error={d.error} rows={visibleRows} columns={[...TRANSACTIONS, ['Action', (r) => <>{r.status === 'PENDING' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void check(r)}>Check</button>}{r.status === 'DUPLICATE' && is(me?.role, 'SUPER_ADMIN', 'TREASURER', 'FIN_SECRETARY') && <button type="button" onClick={() => void refund(r)}>Refund</button>}</>]]} /></div>
     </div>
   </section>;
 }
@@ -349,14 +349,11 @@ function BankPayments() {
   const rows = d.data?.requests.filter((r) => (!status || r.status === status) && `${r.full_name} ${r.matric} ${r.teller_number} ${r.legacy_session ?? ''}`.toLowerCase().includes(q.toLowerCase()));
   return <section className="bank-payments-main"><Header title="Bank Payments" text={d.error || "Tellers for payments made at the bank. Approve only after checking the bank record."} /><div className="bank-payments-body"><div className="bank-payment-status"><Search value={q} set={setQ} label="Search bank payments" /><div className="bank-payment-status-select"><label htmlFor="bank-payment-status">Status:</label><select id="bank-payment-status" className="ui-select" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></div></div>{note}<div className="bank-payment-students-status"><Table error={d.error} rows={rows} columns={[
       ['Student', (r) => <><span className="cell-strong">{r.full_name}</span><span className="cell-sub">{r.matric ?? 'No matric yet'}</span></>],
-      ['Due', (r) => <><span>{r.due}</span><span className="cell-sub">{r.session}{r.legacy ? ' · Legacy receipt' : ''}</span></>],
-      ['Bank / teller', (r) => <><span>{r.bank}</span><span className="cell-sub">{r.teller_number}</span></>],
-      ['Paid on', (r) => fmtDate(r.paid_on)],
-      ['Notes', (r) => <span className="cell-wrap">{r.notes || '—'}</span>],
+      ['Due', (r) => <span className={styles.transactionDue}><span>{r.due}</span><span className="cell-sub">{r.session}{r.legacy ? ' · Legacy receipt' : ''}{r.accounting_session && r.accounting_session !== r.session ? ` · Cash ${r.accounting_session}` : ''}</span>{r.notes && <span className="cell-sub">Note: {r.notes}</span>}</span>],
+      ['Bank / teller', (r) => <><span>{r.bank}</span><span className="cell-sub">{r.teller_number} · {fmtDate(r.paid_on)}</span></>],
       ['Amount', (r) => naira(r.amount_kobo)],
       ['Status', (r) => <Status value={r.status} />],
-      ['Slip', (r) => <a href={`/api/v1/teller-requests/${r.id}/photo`} target="_blank" rel="noreferrer">View slip</a>],
-      ['', (r) => r.status === 'PENDING' && is(me?.role, 'TREASURER', 'FIN_SECRETARY') && <Decide path={`teller-requests/${r.id}/decision`} run={run} />],
+      ['Action', (r) => <div className="ui-actions"><a href={`/api/v1/teller-requests/${r.id}/photo`} target="_blank" rel="noreferrer">View slip</a>{r.status === 'PENDING' && is(me?.role, 'TREASURER', 'FIN_SECRETARY') && <Decide path={`teller-requests/${r.id}/decision`} run={run} />}</div>],
     ]} /></div></div></section>;
 }
 function Report() {
@@ -384,8 +381,8 @@ function Report() {
   return <main className="report-main">
     <div className={`report-screen ${reportStyles.screen}`}>
       <div className={reportStyles.hero}>
-        <div><h1>Report</h1><p className={reportStyles.heroText}>Paid/unpaid status and exportable transaction records.</p></div>
-        <label className={reportStyles.sessionBox}><span>Academic session</span><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /></label>
+        <div><h1>Report</h1><p className={reportStyles.heroText}>Paid/unpaid status follows the due session. Cash totals follow the payment date; legacy receipts count as cash only.</p></div>
+        <label className={reportStyles.sessionBox}><span>Cash session</span><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /></label>
       </div>
 
       <section className={reportStyles.filters} aria-label="Report filters">
@@ -398,15 +395,15 @@ function Report() {
       </section>
 
       <section className={reportStyles.metrics} aria-label="Report totals">
-        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.payment}</span><div className={reportStyles.metricCopy}><span>Expected payment</span><strong>{wholeNaira(expected * 100)}</strong></div></article>
-        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.paid}</span><div className={reportStyles.metricCopy}><span>Total payment</span><strong>{wholeNaira(collected * 100)}</strong></div></article>
-        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.online}</span><div className={reportStyles.metricCopy}><span>Online payment</span><strong>{wholeNaira(online * 100)}</strong></div></article>
-        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.offline}</span><div className={reportStyles.metricCopy}><span>Offline payment</span><strong>{wholeNaira(offline * 100)}</strong></div></article>
+        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.payment}</span><div className={reportStyles.metricCopy}><span>Expected dues</span><strong>{wholeNaira(expected * 100)}</strong></div></article>
+        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.paid}</span><div className={reportStyles.metricCopy}><span>Cash collected</span><strong>{wholeNaira(collected * 100)}</strong></div></article>
+        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.online}</span><div className={reportStyles.metricCopy}><span>Online cash</span><strong>{wholeNaira(online * 100)}</strong></div></article>
+        <article className={reportStyles.metric}><span className={reportStyles.metricIcon}>{DASH_ICONS.offline}</span><div className={reportStyles.metricCopy}><span>Bank/teller cash</span><strong>{wholeNaira(offline * 100)}</strong></div></article>
       </section>
 
       <section className={reportStyles.panel}>
         <div className={reportStyles.panelHead}>
-          <div><h2>Student information</h2><p>Expected versus collected dues by department.</p></div>
+          <div><h2>Student information</h2><p>Expected dues by due session, alongside cash collected by payment date.</p></div>
           <a className={reportStyles.textLink} href={summaryCsv}>Summary CSV</a>
         </div>
         <SummaryTable rows={rows} error={summary.error} />
@@ -420,7 +417,7 @@ function Report() {
         <StudentRegister rows={students.data?.rows} error={students.error} />
       </section>
     </div>
-    <ReportDocument summary={rows} students={students.data?.rows ?? []} filters={[['Session', sessionLabel], ['Level', levelLabel], ['Department', departmentLabel], ['Due', dueLabel]]} session={sessionLabel} />
+    <ReportDocument summary={rows} students={students.data?.rows ?? []} filters={[['Cash session', sessionLabel], ['Level', levelLabel], ['Department', departmentLabel], ['Due', dueLabel]]} session={sessionLabel} />
   </main>;
 }
 function SummaryTable({ rows, error }: { rows: Row[]; error?: string }) {
@@ -429,20 +426,20 @@ function SummaryTable({ rows, error }: { rows: Row[]; error?: string }) {
   const total = (key: string) => rows.reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
   const money = (key: string) => naira(total(key) * 100);
   return <div className={reportStyles.tableWrap}><table className={reportStyles.table}>
-    <thead><tr><th>Department</th><th className={reportStyles.num}>Students</th><th className={reportStyles.num}>Expected</th><th className={reportStyles.num}>Collected</th><th className={reportStyles.num}>Outstanding</th></tr></thead>
+    <thead><tr><th>Department</th><th className={reportStyles.num}>Students</th><th className={reportStyles.num}>Expected</th><th className={reportStyles.num}>Cash collected</th><th className={reportStyles.num}>Outstanding</th></tr></thead>
     <tbody>
       <tr className={reportStyles.allRow}>
         <td data-label="Department" className={reportStyles.dept}>All</td>
         <td data-label="Students" className={reportStyles.num}>{total('students').toLocaleString('en-NG')}</td>
         <td data-label="Expected" className={reportStyles.num}>{money('expected')}</td>
-        <td data-label="Collected" className={reportStyles.num}>{money('collected')}</td>
+        <td data-label="Cash collected" className={reportStyles.num}>{money('collected')}</td>
         <td data-label="Outstanding" className={`${reportStyles.num} ${total('outstanding') > 0 ? reportStyles.owed : ''}`}>{money('outstanding')}</td>
       </tr>
       {rows.map((row) => <tr key={String(row.department)}>
         <td data-label="Department" className={reportStyles.dept}>{String(row.department ?? '—')}</td>
         <td data-label="Students" className={reportStyles.num}>{Number(row.students ?? 0).toLocaleString('en-NG')}</td>
         <td data-label="Expected" className={reportStyles.num}>{naira(Number(row.expected ?? 0) * 100)}</td>
-        <td data-label="Collected" className={reportStyles.num}>{naira(Number(row.collected ?? 0) * 100)}</td>
+        <td data-label="Cash collected" className={reportStyles.num}>{naira(Number(row.collected ?? 0) * 100)}</td>
         <td data-label="Outstanding" className={`${reportStyles.num} ${Number(row.outstanding ?? 0) > 0 ? reportStyles.owed : ''}`}>{naira(Number(row.outstanding ?? 0) * 100)}</td>
       </tr>)}
     </tbody>
