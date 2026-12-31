@@ -3131,6 +3131,11 @@
     color: #6b776f;
 }
 
+.adminShell :global(.settings-card) :global(.ui-table) :global(.cell-wrap) {
+    width: 12rem;
+    max-width: 12rem;
+}
+
 .adminShell :global(.settings-card) :global(.ui-form) {
     margin: 0;
     padding: 0;

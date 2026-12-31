@@ -1,12 +1,25 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
-import { errorText, useData } from '../../../lib/useData';
+import { errorText, naira, useData } from '../../../lib/useData';
 import { useSession } from '../../../lib/useSession';
 import styles from './EditProfile.module.css';
 import { DeferAdmissionDialog } from './DeferAdmissionDialog';
 
 const locked = [['matric', 'Matric Number'], ['department', 'Department'], ['level', 'Level']] as const;
+const humanize = (value: string) => value.toLowerCase().replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
+const requestMessage = (status: string, reason: string | null) => reason
+  || (status === 'APPROVED' ? 'Approved by an admin.' : status === 'REJECTED' ? 'Rejected by an admin.' : 'Waiting for admin approval.');
+const requestDetail = (type: string, payload: string) => {
+  try {
+    const value = JSON.parse(payload || '{}');
+    if (type === 'MAINTENANCE_FEE') return `New fee: ${naira(Number(value.amountKobo))}`;
+    if (type === 'PROFILE') return `Change ${String(value.field).replaceAll('_', ' ')} to ${value.value}`;
+    if (type === 'OLD_DUE') return `Earlier due #${value.dueId}`;
+    if (type === 'DEFER_ADMISSION') return value.note;
+  } catch { /* keep the card readable when an old payload is malformed */ }
+  return '';
+};
 
 export function EditProfilePage() {
   const me = useSession();
@@ -52,5 +65,5 @@ export function EditProfilePage() {
       <h2 className="edit-section-title">Account security</h2><p className="edit-section-note">Enter your current password to change your email, or to set a new password.</p>
       <div className="edit-profile-form-input-container">{field('currentPassword', 'Current Password', '', 'password')}{field('password', 'New Password', '', 'password')}</div>
       <div className="edit-profile-form-buttons"><button type="submit" className="edit-profile-form-buttons-edit-changes">Save Changes</button><button type="reset">Revert Changes</button></div></form>}
-    {!!requests.data?.requests.length && <section className="profile-requests"><h2>Your requests</h2>{requests.data.requests.map((r) => <div className="profile-request-row" key={r.id}><div><p className="cell-strong">{r.type.replaceAll('_', ' ').toLowerCase()}</p><p className="cell-sub">{r.reason || 'Waiting for admin approval.'}</p>{r.letter_name && <a className="ui-btn" href={`/api/v1/requests/${r.id}/letter`} target="_blank" rel="noreferrer">View signed letter</a>}</div><span className={`status-pill ${r.status === 'APPROVED' ? 'is-success' : r.status === 'REJECTED' ? 'is-danger' : 'is-warning'}`}>{r.status.toLowerCase()}</span></div>)}</section>}</main>;
+    {!!requests.data?.requests.length && <section className="profile-requests"><h2>Your requests</h2>{requests.data.requests.map((r) => <div className="profile-request-row" key={r.id}><div><p className="cell-strong">{humanize(r.type)}</p>{requestDetail(r.type, r.payload) && <p className="cell-sub">{requestDetail(r.type, r.payload)}</p>}<p className="cell-sub">{requestMessage(r.status, r.reason)}</p>{r.letter_name && <a className="ui-btn" href={`/api/v1/requests/${r.id}/letter`} target="_blank" rel="noreferrer">View signed letter</a>}</div><span className={`status-pill ${r.status === 'APPROVED' ? 'is-success' : r.status === 'REJECTED' ? 'is-danger' : 'is-warning'}`}>{humanize(r.status)}</span></div>)}</section>}</main>;
 }

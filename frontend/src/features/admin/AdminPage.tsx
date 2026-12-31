@@ -330,7 +330,7 @@ function Transactions() {
         <button type="button" className="filter" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}><div><img src="/assets/icons/filter.svg" alt="" /></div><span>Filter</span></button>
       </div>
       {showFilters && <div className="ui-filters transaction-filter-panel">
-        <label><span>Status</span><select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option>{['PENDING', 'SUCCESSFUL', 'FAILED', 'DUPLICATE'].map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+        <label><span>Status</span><select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option>{['PENDING', 'SUCCESSFUL', 'FAILED', 'DUPLICATE'].map((s) => <option key={s} value={s}>{humanize(s)}</option>)}</select></label>
         <label><span>Academic session</span><SessionSelect value={f.session} set={(session) => setF({ ...f, session })} /></label>
         <label><span>Department</span><select aria-label="Department" value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })}><option value="">All departments</option>{departments.data?.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
         <label><span>Due</span><input aria-label="Due name" placeholder="Due" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /></label>
@@ -347,7 +347,7 @@ function BankPayments() {
   const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState('PENDING');
   const d = useData<{ requests: Row[] }>('teller-requests'); const { run, note } = useAction(d.reload);
   const rows = d.data?.requests.filter((r) => (!status || r.status === status) && `${r.full_name} ${r.matric} ${r.teller_number} ${r.legacy_session ?? ''}`.toLowerCase().includes(q.toLowerCase()));
-  return <section className="bank-payments-main"><Header title="Bank Payments" text="Tellers for payments made at the bank. Approve only after checking the bank record." /><div className="bank-payments-body"><div className="bank-payment-status"><Search value={q} set={setQ} label="Search bank payments" /><div className="bank-payment-status-select"><label htmlFor="bank-payment-status">Status:</label><select id="bank-payment-status" className="ui-select" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></div></div>{note}<div className="bank-payment-students-status"><Table rows={rows} columns={[
+  return <section className="bank-payments-main"><Header title="Bank Payments" text={d.error || "Tellers for payments made at the bank. Approve only after checking the bank record."} /><div className="bank-payments-body"><div className="bank-payment-status"><Search value={q} set={setQ} label="Search bank payments" /><div className="bank-payment-status-select"><label htmlFor="bank-payment-status">Status:</label><select id="bank-payment-status" className="ui-select" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></div></div>{note}<div className="bank-payment-students-status"><Table error={d.error} rows={rows} columns={[
       ['Student', (r) => <><span className="cell-strong">{r.full_name}</span><span className="cell-sub">{r.matric ?? 'No matric yet'}</span></>],
       ['Due', (r) => <><span>{r.due}</span><span className="cell-sub">{r.session}{r.legacy ? ' · Legacy receipt' : ''}</span></>],
       ['Bank / teller', (r) => <><span>{r.bank}</span><span className="cell-sub">{r.teller_number}</span></>],
@@ -781,7 +781,7 @@ function Settings() {
     </div>
     {sections.map((s) => <section className="settings-card" key={s.title}>
       <div className="settings-card-head"><h2>{s.title}</h2><p>{s.hint}</p></div>
-      <Table error={requests.error} rows={requests.data?.requests.filter((r) => (s.types as readonly string[]).includes(r.type))} empty="No requests waiting for you." columns={[...cols(['Student', 'full_name'], ['Type', 'type'], ['Status', 'status']), ['Details', (r) => details(r)], ['Note', (r) => r.reason || '—'], ['', (r) => r.status === 'PENDING' && <Decide path={`requests/${r.id}/decision`} run={run} message={(s.types as readonly string[]).includes('DEFER_ADMISSION') ? 'Confirm the signed letter is attached and the signed copy was submitted to NACOS. Approving deactivates the student and keeps their current level.' : undefined} />]]} />
+      <Table error={requests.error} rows={requests.data?.requests.filter((r) => (s.types as readonly string[]).includes(r.type))} empty="No requests waiting for you." columns={[...cols(['Student', 'full_name'], ['Type', 'type'], ['Status', 'status']), ['Details', (r) => <span className="cell-wrap">{details(r)}</span>], ['Note', (r) => <span className="cell-wrap">{r.reason || '—'}</span>], ['', (r) => r.status === 'PENDING' && <Decide path={`requests/${r.id}/decision`} run={run} message={(s.types as readonly string[]).includes('DEFER_ADMISSION') ? 'Confirm the signed letter is attached and the signed copy was submitted to NACOS. Approving deactivates the student and keeps their current level.' : undefined} />]]} />
     </section>)}
     {editor && <>
       <section className="settings-card">
@@ -820,7 +820,7 @@ function Resource({ name }: { name: string }) {
       {audit ? <Exports path="audit-logs" /> : <select className="ui-select" aria-label="Filter security events" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All events</option><option value="open">Unresolved</option><option value="resolved">Resolved</option></select>}
     </div>
     <p className="ui-toolbar-meta">Showing <strong>{rows.length}</strong> of {all.length} {audit ? 'entries' : 'events'}</p>{note}
-    <Table rows={rows} empty={audit ? 'No audit entries yet.' : 'No failed sign-ins in this view.'} columns={audit ? [
+    <Table error={d.error} rows={rows} empty={audit ? 'No audit entries yet.' : 'No failed sign-ins in this view.'} columns={audit ? [
       ['Time', (r) => <span className="cell-muted">{fmtDateTime(r.created_at)}</span>],
       ['Administrator', (r) => <span className="cell-strong">{r.full_name ?? 'System'}</span>],
       ['Action', (r) => <span className="status-pill is-info">{ACTION_LABELS[String(r.action)] ?? humanize(String(r.action))}</span>],

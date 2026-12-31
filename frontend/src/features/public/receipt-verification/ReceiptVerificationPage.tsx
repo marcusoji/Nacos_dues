@@ -46,7 +46,7 @@ export function ReceiptVerificationPage() {
           </dl>}
         </div>
       </div>}
-      <p className={styles.share}>Or share a receipt link like /receipt-verification?code=NCS-2026-000123</p>
+      <p className={styles.share}>Or share a receipt link like /v/NCS-2026-000123</p>
       <Link to="/" className={styles.back}>Return home</Link>
     </main>
     <footer className={styles.footer}><p>© {currentYear()} NACOS · Delta State University.<Contacts /></p></footer>
