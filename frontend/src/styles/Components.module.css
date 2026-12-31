@@ -407,9 +407,15 @@
 }
 
 .appShell :global(.log-in-section) form :global(.forgot-password), .appShell :global(.forgot-password) {
-    color: var(--color-black);
+    color: var(--color-primary);
     font-weight: var(--font-weight-semibold);
     text-align: left;
+}
+
+.appShell :global(.log-in-section) form :global(.forgot-password):hover, .appShell :global(.forgot-password):hover {
+    color: var(--color-primary-dark);
+    text-decoration: underline;
+    text-underline-offset: 0.16em;
 }
 
 /* ------------------------------------------------------------
