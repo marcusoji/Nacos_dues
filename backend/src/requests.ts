@@ -29,10 +29,10 @@ const create = z.discriminatedUnion('type', [
   z.object({ type: z.literal('PROFILE'), field: z.enum(['matric', 'department', 'level']), value: z.string().trim().toUpperCase().min(1) }),
   z.object({ type: z.literal('MAINTENANCE_FEE'), amountKobo: z.number().int().min(0).max(1000000) }),
   z.object({ type: z.literal('DEFER_ADMISSION'), note: z.string().trim().min(10).max(1000),
-    letterBase64: z.string().min(100).max(3_000_000), letterName: z.string().trim().min(3).max(120) }),
+    letterBase64: z.string().min(100).max(60_000), letterName: z.string().trim().min(3).max(120) }),
 ]);
-const letterType = (b: Buffer) => b.subarray(0, 5).toString() === '%PDF-' ? 'application/pdf'
-  : b.subarray(0, 3).toString('hex') === 'ffd8ff' ? 'image/jpeg'
+const MIN_LETTER = 25 * 1024, MAX_LETTER = 30 * 1024;
+const letterType = (b: Buffer) => b.subarray(0, 3).toString('hex') === 'ffd8ff' ? 'image/jpeg'
   : b.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' ? 'image/png'
   : b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' ? 'image/webp' : null;
 requests.post('/requests', requireRole('STUDENT', 'SUPER_ADMIN'), async (c) => {
@@ -47,7 +47,8 @@ requests.post('/requests', requireRole('STUDENT', 'SUPER_ADMIN'), async (c) => {
     if (await db.prepare("SELECT 1 FROM requests WHERE type='DEFER_ADMISSION' AND requested_by=? AND status='PENDING'").bind(u.id).first()) deny('You already have a deferred admission request waiting', 409);
     const letter = Buffer.from(b.letterBase64, 'base64');
     const kind = letterType(letter);
-    if (!kind || letter.length > 1_500_000) deny('Attach a PDF or image of the signed letter, up to 1.5MB');
+    if (!kind) deny('Attach the signed letter as an image (JPG, PNG or WebP)');
+    if (letter.length < MIN_LETTER || letter.length > MAX_LETTER) deny('The letter image must be between 25KB and 30KB');
     const key = `deferrals/${randomBytes(16).toString('hex')}`;
     await c.env.TELLERS.put(key, letter, { httpMetadata: { contentType: kind! } });
     try {

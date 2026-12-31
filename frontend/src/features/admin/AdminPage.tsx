@@ -745,7 +745,7 @@ const REQUEST_SECTIONS = [
   { title: 'Profile edit requests', hint: 'Name, matric, department or level changes submitted by students.', roles: ['SUPER_ADMIN'], types: ['PROFILE'] },
   { title: 'Old due requests', hint: 'Students asking to pay a due from an earlier session.', roles: ['TREASURER', 'FIN_SECRETARY'], types: ['OLD_DUE'] },
   { title: 'Maintenance fee requests', hint: 'Proposed changes to the fee added to every payment.', roles: ['FACULTY_PRESIDENT'], types: ['MAINTENANCE_FEE'] },
-  { title: 'Deferred admission requests', hint: 'Students asking to defer. Check the signed letter, and confirm the signed copy was submitted to NACOS before approving.', roles: ['SUPER_ADMIN', 'FACULTY_PRESIDENT'], types: ['DEFER_ADMISSION'] },
+  { title: 'Deferred admission requests', hint: 'Students asking to defer. Open the letter image to check it is readable, and confirm the signed copy was submitted to NACOS before approving.', roles: ['SUPER_ADMIN', 'FACULTY_PRESIDENT'], types: ['DEFER_ADMISSION'] },
 ] as const;
 function Settings() {
   const me = useMe(); const editor = is(me?.role, 'SUPER_ADMIN', 'FACULTY_PRESIDENT'); const confirm = useConfirm();
