@@ -29,20 +29,26 @@ const ICONS: Record<Kind, ReactNode> = {
   rejected: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg>,
 };
 const countLabel = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+const Bell = ({ active = false }: { active?: boolean }) => <span className={`${styles.bell} ${active ? styles.bellActive : ''}`} aria-hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-2.5 7-2.5 7h17S18 16 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
+  {active && <i className={styles.pulse} aria-hidden/>}
+</span>;
 
 export function NotificationBar() {
   const [feed, setFeed] = useState<Feed>();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const request = useRef(0);
 
   const load = useCallback(async () => {
     const current = ++request.current;
     try {
       const next = await apiClient.request<Feed>('notifications');
-      if (current === request.current) setFeed(next);
+      if (current === request.current) { setFeed(next); setFailed(false); }
     } catch {
       // A dashboard notification must never block the page behind it.
+      if (current === request.current) setFailed(true);
     }
   }, []);
 
@@ -81,7 +87,26 @@ export function NotificationBar() {
     }
   };
 
-  if (!items.length) return null;
+  if (!feed) return <section className={styles.bar} aria-label="Notifications">
+    <div className={styles.summary} role="status">
+      <Bell />
+      <span className={styles.copy}>
+        <strong>{failed ? 'Notifications unavailable' : 'Checking notifications…'}</strong>
+        <span>{failed ? "We couldn't load them. We'll try again automatically." : 'Looking for approvals and recent decisions.'}</span>
+      </span>
+    </div>
+  </section>;
+
+  if (!items.length) return <section className={styles.bar} aria-label="Notifications">
+    <div className={styles.summary} role="status">
+      <Bell />
+      <span className={styles.copy}>
+        <strong>You're all caught up</strong>
+        <span>No approvals or decisions waiting for you.</span>
+      </span>
+      <span className={styles.quiet}>All clear</span>
+    </div>
+  </section>;
 
   const summary = actionCount
     ? `${countLabel(actionCount, 'item needs', 'items need')} your attention`
@@ -96,10 +121,7 @@ export function NotificationBar() {
 
   return <section className={styles.bar} aria-label="Notifications">
     <button type="button" className={styles.summary} aria-expanded={open} aria-controls="notification-panel" onClick={() => setOpen((value) => !value)}>
-      <span className={`${styles.bell} ${actionCount ? styles.bellActive : ''}`} aria-hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-2.5 7-2.5 7h17S18 16 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
-        {actionCount > 0 && <i className={styles.pulse} aria-hidden/>}
-      </span>
+      <Bell active={actionCount > 0} />
       <span className={styles.copy} aria-live="polite">
         <strong>{summary}</strong>
         <span>{sub}</span>

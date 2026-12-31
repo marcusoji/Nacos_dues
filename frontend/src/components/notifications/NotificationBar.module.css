@@ -23,6 +23,8 @@
 }
 .summary:hover { background: rgba(31, 158, 95, .035); }
 .summary:focus-visible { outline: 3px solid rgba(31, 158, 95, .3); outline-offset: -3px; }
+.summary[role="status"] { cursor: default; }
+.summary[role="status"]:hover { background: transparent; }
 .bell {
   position: relative;
   display: grid;
@@ -50,6 +52,18 @@
 .copy { display: flex; flex-direction: column; gap: .1rem; min-width: 0; flex: 1; }
 .copy strong { color: #14311f; font: 700 .95rem/1.3 var(--font-heading); }
 .copy span { color: #5c665f; font-size: .76rem; line-height: 1.35; }
+.quiet {
+  flex: 0 0 auto;
+  padding: .25rem .55rem;
+  border-radius: 999px;
+  background: #eef7f1;
+  color: #3f7355;
+  font-size: .64rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
 .badge {
   display: grid;
   place-items: center;
