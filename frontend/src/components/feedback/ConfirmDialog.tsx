@@ -9,7 +9,7 @@ export type ConfirmInput = {
   placeholder?: string;
   multiline?: boolean;
   required?: boolean;
-  type?: 'text' | 'number';
+  type?: 'text' | 'number' | 'email' | 'tel';
 };
 export type ConfirmOptions = {
   title: string;

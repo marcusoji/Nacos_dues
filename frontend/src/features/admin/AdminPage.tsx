@@ -851,6 +851,21 @@ function Settings() {
   const { run, note } = useAction(() => Promise.all([requests.reload(), departments.reload(), contacts.reload(), feeData.reload(), session.reload()]));
   const fee = feeData.data?.maintenanceKobo;
   const sections = REQUEST_SECTIONS.filter((s) => is(me?.role, ...s.roles));
+  const contactFields = [
+    { key: 'association_name', label: 'Association name', where: 'Landing page footer, public page footer and receipt verification footer.', required: true, type: 'text' },
+    { key: 'contact_phones', label: 'Contact phone numbers', where: 'Landing page footer, public page footer and receipt verification footer.', required: false, type: 'tel' },
+    { key: 'support_email', label: 'Support email', where: 'Landing page footer, public page footer and receipt verification footer.', required: false, type: 'email' },
+  ] as const;
+  const contactValue = (key: string) => contacts.data?.settings.find((s) => s.key === key)?.value ?? '';
+  const contactLine = [contactValue('contact_phones'), contactValue('support_email')].filter(Boolean).join(' · ');
+  const editContact = async (field: typeof contactFields[number]) => {
+    const current = contactValue(field.key);
+    const entered = await confirm({ title: `Edit ${field.label.toLowerCase()}`, message: <>Used in the <strong>landing page footer</strong>, <strong>public page footer</strong> and <strong>receipt verification footer</strong>. Changes save immediately.</>, tone: 'edit', confirmLabel: 'Save', input: { label: field.label, initial: current, required: field.required, type: field.type } });
+    if (entered === null) return;
+    const value = field.key === 'support_email' ? normalizeEmail(entered.trim()) : entered.trim();
+    if (value === current) return;
+    run(() => api('settings', { [field.key]: value }, 'PATCH'));
+  };
   const renameDepartment = async (r: Row) => {
     const name = await confirm({ title: 'Rename this department?', message: 'The new name appears on student records, dues and reports.', tone: 'edit', confirmLabel: 'Save name', input: { label: 'Department name', initial: r.name, required: true } });
     if (name !== null) run(() => api(`departments/${r.id}`, { name, active: !!r.active }, 'PATCH'));
@@ -884,20 +899,28 @@ function Settings() {
       <Table error={requests.error} rows={requests.data?.requests.filter((r) => (s.types as readonly string[]).includes(r.type))} search={{ label: `Search ${s.title.toLowerCase()}`, placeholder: 'Search student, status or details', text: (r) => `${r.full_name ?? ''} ${r.type ?? ''} ${r.status ?? ''} ${r.reason ?? ''} ${r.payload ?? ''}` }} empty="No requests waiting for you." columns={[...cols(['Student', 'full_name'], ['Type', 'type'], ['Status', 'status']), ['Details', (r) => <span className="cell-wrap">{details(r)}</span>], ['Note', (r) => <span className="cell-wrap">{r.reason || '—'}</span>], ['', (r) => r.status === 'PENDING' && <Decide path={`requests/${r.id}/decision`} run={run} message={(s.types as readonly string[]).includes('DEFER_ADMISSION') ? 'Confirm the signed letter is attached and the signed copy was submitted to NACOS. Approving deactivates the student and keeps their current level.' : undefined} />]]} />
     </section>)}
     {editor && <>
-      <section className="settings-card">
-        <div className="settings-card-head"><h2>Contact details</h2><p>Shown on the public site and on receipts.</p></div>
-        <dl className="settings-list">{['association_name', 'contact_phones', 'support_email'].map((key) => <div key={key}><dt>{humanize(key)}</dt><dd>{contacts.data?.settings.find((s) => s.key === key)?.value || 'Not set'}</dd></div>)}</dl>
-        <div className="settings-forms">
-          <Form label="Save contact numbers" fields={[['contact_phones', 'Phone numbers']]} onSubmit={(v) => run(() => api('settings', v, 'PATCH'))} />
-          <Form label="Save name" fields={[['association_name', 'Association name']]} onSubmit={(v) => run(() => api('settings', v, 'PATCH'))} />
-          <Form label="Save email" fields={[['support_email', 'Support email', 'email']]} onSubmit={(v) => run(() => api('settings', v, 'PATCH'))} />
-        </div>
-      </section>
-      <section className="settings-card">
-        <div className="settings-card-head"><h2>Departments</h2><p>Used by student records, dues and reports.</p></div>
-        <Table error={departments.error} rows={departments.data?.departments} columns={[...cols(['Name', 'name']), ['Status', (r) => (r.active ? 'Active' : 'Inactive')], ['', (r) => <><button type="button" onClick={() => void renameDepartment(r)}>Edit</button>{r.active ? <button type="button" className="ui-danger" onClick={() => void deleteDepartment(r)}>Delete</button> : <button type="button" onClick={() => void toggleDepartment(r)}>Reactivate</button>}</>]]} />
-        <Form label="Add department" fields={[['name', 'Name']]} onSubmit={(v) => run(() => api('departments', v))} />
-      </section>
+      <div className="settings-section-head"><h2>Contact and departments</h2><p>Public footer details and the departments used across student records, dues and reports.</p></div>
+      <div className="settings-editor-grid">
+        <section className="settings-card">
+          <div className="settings-card-head"><h2>Contact details</h2><p>Edit one field at a time. These values appear in the landing page footer, public page footer and receipt verification footer.</p></div>
+          <dl className="settings-contact-list">{contactFields.map((field) => {
+            const value = contactValue(field.key);
+            return <div className="settings-contact-row" key={field.key}>
+              <div className="settings-contact-copy"><dt>{field.label}</dt><dd>{value || 'Not set'}</dd><small>{field.where}</small></div>
+              <button type="button" className="settings-edit" aria-label={`Edit ${field.label.toLowerCase()}`} onClick={() => void editContact(field)}>Edit</button>
+            </div>;
+          })}</dl>
+          <div className="settings-contact-preview">
+            <span>Public footer preview</span>
+            <p>© {new Date().getFullYear()} <strong>{contactValue('association_name') || 'NACOS'}</strong> · Delta State University.{contactLine && <> Contact: {contactLine}</>}</p>
+          </div>
+        </section>
+        <section className="settings-card">
+          <div className="settings-card-head"><h2>Departments</h2><p>Used by student records, dues and reports.</p></div>
+          <Table error={departments.error} rows={departments.data?.departments} columns={[...cols(['Name', 'name']), ['Status', (r) => (r.active ? 'Active' : 'Inactive')], ['', (r) => <><button type="button" onClick={() => void renameDepartment(r)}>Edit</button>{r.active ? <button type="button" className="ui-danger" onClick={() => void deleteDepartment(r)}>Delete</button> : <button type="button" onClick={() => void toggleDepartment(r)}>Reactivate</button>}</>]]} />
+          <Form label="Add department" fields={[['name', 'Name']]} onSubmit={(v) => run(() => api('departments', v))} />
+        </section>
+      </div>
     </>}
   </section>;
 }

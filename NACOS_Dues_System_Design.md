@@ -109,7 +109,10 @@ Matric numbers and emails must be unique. Migration `0018_identity_case` stores 
 - The first three cards are **Your profile**, **Account security** and **Maintenance fee**.
 - Profile and security sit side by side on desktop. Maintenance fee spans the full content width so the fee summary and proposal form stay on one line.
 - Below 900px the cards become one column. The maintenance fee summary and form stack, and buttons stretch to the card width.
-- Request queues and configuration cards follow below. Each request card keeps its own search and pager.
+- Request queues follow below. Each request card keeps its own search and pager.
+- **Contact details** uses one row per value, with an **Edit** button instead of three permanent save forms. Each row states where the value appears, and a footer preview shows the public result before an admin leaves the page.
+- **Association name**, **contact phone numbers** and **support email** appear in the public footer on the landing page, public pages and receipt verification footer. Saving a field refreshes the preview and the public footer.
+- **Contact details** and **Departments** sit side by side above 1430px. The editor grid becomes one column below 1430px, so the department table never has to compress its actions.
 - All admin pages use the mobile card treatment for tables. A 390px-wide check found no horizontal page overflow on the dashboard, students, dues and sessions, transactions, report, audit logs, administrators, bank payments, settings, reconciliation, security and verify-receipt pages.
 
 ### Administration handover
@@ -531,7 +534,8 @@ The release gate is:
 - A due edit was tested against an account retired while the edit was pending. The edit now returns `409` and leaves the due on its previous account.
 - A Playwright pass checked that departmental officers see only the dues and payout accounts they can act on, and that account choices are filtered to their scope.
 - Admin profile permission checks passed: a faculty president receives `403` when editing a super admin, can edit a non-super-admin, and a super admin can edit another super admin. Duplicate emails return `422`.
-- A 390px-wide Playwright pass covered all admin pages. No page overflowed horizontally, the first three Settings cards stack correctly, and the administrator profile dialog fits the viewport.
+- A 390px-wide Playwright pass covered all admin pages. No page overflowed horizontally, the first three Settings cards stack correctly, the contact rows stack with full-width Edit buttons, and the administrator profile dialog fits the viewport.
+- A contact-detail save test changed the association name, confirmed the new value in the public landing footer, then restored the original value. The public footer preview matched the saved values at both steps.
 
 ### Manual acceptance checks
 

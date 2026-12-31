@@ -3194,39 +3194,114 @@
     color: #6b776f;
 }
 
-.adminShell :global(.settings-forms) {
-    display: grid;
-    gap: 0.75rem;
-}
-
-.adminShell :global(.settings-list) {
-    display: grid;
-    gap: 0.35rem;
-    margin: 0;
-}
-
-.adminShell :global(.settings-list) div {
+.adminShell :global(.settings-section-head) {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-bottom: 0.35rem;
-    border-bottom: 1px solid #eef2ef;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.25rem 0.1rem 0;
 }
 
-.adminShell :global(.settings-list) dt {
-    font-size: 0.76rem;
-    font-weight: 600;
+.adminShell :global(.settings-section-head) h2 {
+    font: 600 1.25rem var(--font-heading);
+    color: #14311f;
+}
+
+.adminShell :global(.settings-section-head) p {
+    font-size: 0.82rem;
     color: #6b776f;
 }
 
-.adminShell :global(.settings-list) dd {
+.adminShell :global(.settings-editor-grid) {
+    display: grid;
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.adminShell :global(.settings-contact-list) {
+    display: grid;
+    gap: 0.65rem;
     margin: 0;
-    font-size: 0.85rem;
+}
+
+.adminShell :global(.settings-contact-row) {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid #e3ebe5;
+    border-radius: 0.8rem;
+    background: #f8fbf9;
+}
+
+.adminShell :global(.settings-contact-copy) {
+    min-width: 0;
+    flex: 1;
+}
+
+.adminShell :global(.settings-contact-copy) dt {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #6b776f;
+}
+
+.adminShell :global(.settings-contact-copy) dd {
+    margin: 0.18rem 0 0;
+    font-size: 0.95rem;
     font-weight: 600;
     color: #14311f;
-    text-align: right;
-    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.adminShell :global(.settings-contact-copy) small {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: #6b776f;
+}
+
+.adminShell :global(.settings-edit) {
+    flex: 0 0 auto;
+    min-height: 2.2rem;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    border-radius: 0.6rem;
+    border: 1.5px solid var(--color-primary);
+    color: var(--color-primary-dark);
+    background: var(--color-primary-subtle);
+}
+
+.adminShell :global(.settings-contact-preview) {
+    margin-top: 0.15rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px dashed #cfe0d5;
+    border-radius: 0.7rem;
+    background: #f3faf6;
+}
+
+.adminShell :global(.settings-contact-preview) span {
+    display: block;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #6b776f;
+}
+
+.adminShell :global(.settings-contact-preview) p {
+    margin: 0.3rem 0 0;
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: #4f6157;
+    overflow-wrap: anywhere;
+}
+
+.adminShell :global(.settings-contact-preview) strong {
+    color: #14311f;
 }
 
 .adminShell :global(.settings-card) :global(.two-fa-set-up) {
@@ -3410,6 +3485,13 @@
     letter-spacing: -0.02em;
 }
 
+
+@media (max-width: 1430px) {
+    .adminShell :global(.settings-editor-grid) {
+        grid-template-columns: 1fr;
+    }
+}
+
 @media (max-width: 900px) {
     .adminShell :global(.settings-grid) {
         grid-template-columns: 1fr;
@@ -3444,6 +3526,15 @@
     }
 
     .adminShell :global(.settings-fee-row) :global(.ui-form) button {
+        width: 100%;
+    }
+
+    .adminShell :global(.settings-contact-row) {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .adminShell :global(.settings-edit) {
         width: 100%;
     }
 }
