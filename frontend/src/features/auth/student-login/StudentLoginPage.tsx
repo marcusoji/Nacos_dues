@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApiForm } from '../useApiForm';
 import { FormAlert } from '../FormAlert';
-import { currentYear } from '../../../lib/currentYear';
 import { clearSession } from '../../../lib/useSession';
 import styles from './StudentLogin.module.css';
 import { normalizeIdentifier } from '../../../lib/text';
+import { SiteFooter } from '../../../components/SiteFooter/SiteFooter';
 
 export function StudentLoginPage() {
   const [visible, setVisible] = useState(false);
@@ -26,6 +26,6 @@ export function StudentLoginPage() {
         <div className="admin-login"><Link to="/create-account">New here? Create account</Link><Link to="/admin-login">NACOS staff? Admin login</Link></div>
       </form>
     </main>
-    <footer><p>© {currentYear()} NACOS · Delta State University.</p></footer>
+    <SiteFooter compact tone="light" />
   </div>;
 }

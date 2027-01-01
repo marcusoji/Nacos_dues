@@ -358,26 +358,30 @@ manage.post('/students/:id/correct-400-plus', boss, async (c) => {
 
 // ---- Lists and reports (?format=csv to export). Departmental staff see only their department.
 manage.get('/reports/students', requireRole(...STAFF), async (c) => {
+  const q = (c.req.query('q') ?? '').trim().slice(0, 120);
   const { results } = await c.env.DB.prepare(`SELECT u.id,u.active,u.full_name,u.matric,d.name department,u.level,
     (SELECT COUNT(*) FROM obligations o JOIN dues y ON y.id=o.due_id WHERE o.user_id=u.id AND y.legacy=0 AND (?5='' OR y.name=?5) AND (?6='' OR y.session_id=(SELECT id FROM academic_sessions WHERE label=?6)) AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')) unpaid_dues
     FROM users u LEFT JOIN departments d ON d.id=u.department_id WHERE u.role='STUDENT' AND (?1='' OR instr(','||?1||',', ','||u.department_id||',')>0) AND (?2='' OR u.level=?2)
     AND NOT (u.level='400' AND u.level_session_id IS NOT NULL AND u.level_session_id<>(SELECT id FROM academic_sessions WHERE is_current=1))
-    AND (u.full_name LIKE ?3 OR COALESCE(u.matric,'') LIKE ?3) AND (?4='' OR instr(','||?4||',', ','||u.department_id||',')>0) AND ((?5='' AND ?6='') OR EXISTS(SELECT 1 FROM obligations o JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id WHERE o.user_id=u.id AND (?5='' OR x.name=?5) AND (?6='' OR s.label=?6))) ORDER BY u.full_name LIMIT 5000`)
-    .bind(scope(c.get('user')), c.req.query('level') ?? '', `%${c.req.query('q') ?? ''}%`, c.req.query('department') ?? '', c.req.query('due') ?? '', c.req.query('session') ?? '').all();
+    AND (instr(lower(u.full_name), lower(?3))>0 OR instr(lower(COALESCE(u.matric,'')), lower(?3))>0) AND (?4='' OR instr(','||?4||',', ','||u.department_id||',')>0) AND ((?5='' AND ?6='') OR EXISTS(SELECT 1 FROM obligations o JOIN dues x ON x.id=o.due_id JOIN academic_sessions s ON s.id=x.session_id WHERE o.user_id=u.id AND (?5='' OR x.name=?5) AND (?6='' OR s.label=?6))) ORDER BY u.full_name LIMIT 5000`)
+    .bind(scope(c.get('user')), c.req.query('level') ?? '', q, c.req.query('department') ?? '', c.req.query('due') ?? '', c.req.query('session') ?? '').all();
   return send(c, 'students', results);
 });
 manage.get('/reports/graduates', requireRole(...GRADUATED_VIEW), async (c) => {
+  const q = (c.req.query('q') ?? '').trim().slice(0, 120);
   const { results } = await c.env.DB.prepare(`SELECT u.id,u.active,u.full_name,u.matric,d.name department,'400++' level,s.label last_session,
     (SELECT COUNT(*) FROM obligations o JOIN dues y ON y.id=o.due_id WHERE o.user_id=u.id AND y.legacy=0 AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.obligation_id=o.id AND p.status='SUCCESSFUL')) unpaid_dues
     FROM users u LEFT JOIN departments d ON d.id=u.department_id LEFT JOIN academic_sessions s ON s.id=u.level_session_id
     WHERE u.role='STUDENT' AND u.level='400' AND u.level_session_id IS NOT NULL AND u.level_session_id<>(SELECT id FROM academic_sessions WHERE is_current=1)
-    AND (?1='' OR instr(','||?1||',', ','||u.department_id||',')>0) AND (u.full_name LIKE ?2 OR COALESCE(u.matric,'') LIKE ?2)
+    AND (?1='' OR instr(','||?1||',', ','||u.department_id||',')>0) AND (instr(lower(u.full_name), lower(?2))>0 OR instr(lower(COALESCE(u.matric,'')), lower(?2))>0)
     AND (?3='' OR instr(','||?3||',', ','||u.department_id||',')>0) AND (?4='' OR s.label=?4)
     ORDER BY s.label DESC, u.full_name LIMIT 5000`)
-    .bind(scope(c.get('user')), `%${c.req.query('q') ?? ''}%`, c.req.query('department') ?? '', c.req.query('session') ?? '').all();
+    .bind(scope(c.get('user')), q, c.req.query('department') ?? '', c.req.query('session') ?? '').all();
   return send(c, 'graduates', results);
 });
 manage.get('/reports/transactions', requireRole(...DETAIL), async (c) => {
+  const q = (c.req.query('q') ?? '').trim().slice(0, 120);
+  const due = (c.req.query('due') ?? '').trim().slice(0, 120);
   const { results } = await c.env.DB.prepare(`SELECT p.reference,u.full_name,u.matric,
     COALESCE(t.legacy_due,x.name) due,COALESCE(t.legacy_session,s.label) due_session,acct.label accounting_session,p.accounting_date,
     p.method,p.status,p.due_kobo/100.0 due_naira,p.maintenance_kobo/100.0 maintenance_naira,p.fee_kobo/100.0 fee_naira,p.created_at,p.paid_at,p.legacy,p.legacy_session
@@ -385,9 +389,9 @@ manage.get('/reports/transactions', requireRole(...DETAIL), async (c) => {
     LEFT JOIN teller_requests t ON t.id=p.teller_request_id LEFT JOIN academic_sessions acct ON acct.id=p.accounting_session_id
     WHERE (?1='' OR instr(','||?1||',', ','||u.department_id||',')>0) AND (?2='' OR acct.label=?2)
     AND date(COALESCE(p.accounting_date,p.paid_at,p.created_at)) BETWEEN ?3 AND ?4
-    AND (p.reference LIKE ?5 OR u.full_name LIKE ?5 OR COALESCE(u.matric,'') LIKE ?5) AND (?6='' OR instr(','||?6||',', ','||u.department_id||',')>0) AND (?7='' OR COALESCE(t.legacy_due,x.name) LIKE ?7)
+    AND (instr(lower(p.reference), lower(?5))>0 OR instr(lower(u.full_name), lower(?5))>0 OR instr(lower(COALESCE(u.matric,'')), lower(?5))>0) AND (?6='' OR instr(','||?6||',', ','||u.department_id||',')>0) AND (?7='' OR instr(lower(COALESCE(t.legacy_due,x.name)), lower(?7))>0)
     ORDER BY p.id DESC LIMIT 5000`)
-    .bind(scope(c.get('user')), c.req.query('session') ?? '', c.req.query('from') ?? '2000-01-01', c.req.query('to') ?? '2999-12-31', `%${c.req.query('q') ?? ''}%`, c.req.query('department') ?? '', `%${c.req.query('due') ?? ''}%`).all();
+    .bind(scope(c.get('user')), c.req.query('session') ?? '', c.req.query('from') ?? '2000-01-01', c.req.query('to') ?? '2999-12-31', q, c.req.query('department') ?? '', due).all();
   return send(c, 'transactions', results);
 });
 manage.get('/reports/summary', staff, async (c) => {

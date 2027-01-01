@@ -1,0 +1,48 @@
+import { currentYear } from '../../lib/currentYear';
+import { useData } from '../../lib/useData';
+import styles from './SiteFooter.module.css';
+
+type SettingsResponse = { settings: { key: string; value: string }[] };
+type Props = { compact?: boolean; payments?: boolean; tone?: 'dark' | 'light' };
+
+const setting = (data: SettingsResponse | undefined, key: string) => data?.settings.find((item) => item.key === key)?.value ?? '';
+const phoneNumbers = (raw: string) => raw.split(/[,;]+/).map((phone) => phone.trim()).filter(Boolean);
+const phoneHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
+
+const PhoneIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7.5 4.5h2.1l1.2 3.2-1.6 1.3a13.7 13.7 0 0 0 5.8 5.8l1.3-1.6 3.2 1.2v2.1a2 2 0 0 1-2.1 2A15.8 15.8 0 0 1 5.5 6.6a2 2 0 0 1 2-2.1Z" /></svg>;
+const MailIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.2" /><path d="m4.5 7 7.5 5.5L19.5 7" /></svg>;
+
+export function SiteFooter({ compact = false, payments = false, tone = 'dark' }: Props) {
+  const { data } = useData<SettingsResponse>('settings');
+  const name = setting(data, 'association_name') || 'NACOS';
+  const phones = phoneNumbers(setting(data, 'contact_phones'));
+  const email = setting(data, 'support_email').trim();
+  const hasContact = phones.length > 0 || !!email;
+
+  return <footer className={`${styles.footer} ${styles[tone]} ${compact ? styles.compact : ''}`}>
+    <div className={styles.inner}>
+      <div className={styles.identity}>
+        <span className={styles.logos} aria-hidden="true">
+          <img src="/assets/logos/NACOS-logo.svg" alt="" />
+          <img src="/assets/logos/DELSU-logo.svg" alt="" />
+        </span>
+        <span className={styles.brand}>
+          <strong>{name}</strong>
+          <span>Delta State University</span>
+          {!compact && <small>Official dues and payment portal</small>}
+        </span>
+      </div>
+      {hasContact && <div className={styles.contact}>
+        <span className={styles.contactLabel}>Need help?</span>
+        <div className={styles.contactLinks}>
+          {phones.map((phone) => <a key={phone} href={phoneHref(phone)}><PhoneIcon />{phone}</a>)}
+          {email && <a href={`mailto:${email}`}><MailIcon />{email}</a>}
+        </div>
+      </div>}
+      <div className={styles.meta}>
+        <span>© {currentYear()} {name} · Delta State University</span>
+        {payments && <span>Payments processed securely by Paystack</span>}
+      </div>
+    </div>
+  </footer>;
+}

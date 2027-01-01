@@ -3,7 +3,9 @@ import { ApiError, ApiNetworkError, ApiNotConfiguredError } from './errors';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 const announce = (event: 'api:online' | 'api:network-error' | 'api:write-success') => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(event)); };
-const announceActionError = (error: unknown) => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('api:action-error', { detail: error })); };
+const AUTH_FORM_PATHS = ['/auth/students/login', '/auth/admins/login', '/students/registration', '/auth/password-recovery', '/auth/password-reset'];
+const isAuthForm = (pathname: string) => AUTH_FORM_PATHS.some((path) => pathname.endsWith(path));
+const announceActionError = (pathname: string, error: unknown) => { if (typeof window !== 'undefined' && !isAuthForm(pathname)) window.dispatchEvent(new CustomEvent('api:action-error', { detail: error })); };
 const serverMessage = (data: unknown) => typeof data === 'object' && data !== null && 'message' in data && typeof data.message === 'string' ? data.message : undefined;
 const httpMessage = (status: number, data: unknown) => {
   const message = serverMessage(data);
@@ -84,7 +86,7 @@ export class ApiClient {
         catch (error) {
           console.error('[api] Invalid JSON response', { status: response.status, url: url.toString(), body: text.slice(0, 500), cause: error });
           const apiError = new ApiError('We could not read the response. Please try again.', response.status, text, { cause: error });
-          if ((options.method ?? 'GET') !== 'GET') announceActionError(apiError);
+          if ((options.method ?? 'GET') !== 'GET') announceActionError(url.pathname, apiError);
           throw apiError;
         }
       } else data = text;
@@ -92,11 +94,11 @@ export class ApiClient {
     if (!response.ok) {
       console.error('[api] Request failed', { status: response.status, url: url.toString(), body: data });
       const apiError = new ApiError(httpMessage(response.status, data), response.status, data);
-      if ((options.method ?? 'GET') !== 'GET') announceActionError(apiError);
+      if ((options.method ?? 'GET') !== 'GET') announceActionError(url.pathname, apiError);
       throw apiError;
     }
     const unsuccessfulMessage = this.options.unsuccessfulResponseMessage?.(response, data);
-    if (unsuccessfulMessage) { const apiError = new ApiError(unsuccessfulMessage, response.status, data); if ((options.method ?? 'GET') !== 'GET') announceActionError(apiError); throw apiError; }
+    if (unsuccessfulMessage) { const apiError = new ApiError(unsuccessfulMessage, response.status, data); if ((options.method ?? 'GET') !== 'GET') announceActionError(url.pathname, apiError); throw apiError; }
     if ((options.method ?? 'GET') !== 'GET' && !url.pathname.endsWith('/notifications/read')) announce('api:write-success');
     return data as TResponse;
   }

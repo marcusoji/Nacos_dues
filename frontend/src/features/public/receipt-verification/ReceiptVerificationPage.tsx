@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../../api/client';
-import { Contacts, SiteName } from '../../../lib/SiteInfo';
-import { currentYear } from '../../../lib/currentYear';
 import { errorText, naira } from '../../../lib/useData';
 import { useToast } from '../../../components/feedback/Toast';
+import { SiteFooter } from '../../../components/SiteFooter/SiteFooter';
 import styles from './ReceiptVerificationPage.module.css';
 
 type Receipt = { name: string; matric: string | null; department: string; due: string; session: string; amountKobo: number; paidAt: string };
@@ -52,7 +51,7 @@ export function ReceiptVerificationPage() {
       <p className={styles.share}>Or share a receipt link like /v/NCS-2026-000123</p>
       <Link to="/" className={styles.back}>Return home</Link>
     </main>
-    <footer className={styles.footer}><p>© {currentYear()} <SiteName /> · Delta State University.<Contacts /></p></footer>
+    <SiteFooter compact tone="light" />
     </div>
   </div>;
 }

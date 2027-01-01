@@ -519,14 +519,6 @@
     height: auto;
 }
 
-.authLayout footer {
-    background: var(--color-bg-light);
-    color: var(--color-black);
-    text-align: center;
-    padding: var(--space-4);
-    font-size: var(--font-size-body);
-}
-
 /* ------------------------------------------------------------
    5. Public & Auth Responsive Breakpoints
    ------------------------------------------------------------ */
@@ -1022,11 +1014,6 @@
         font-size: 1.2rem;
         margin-left: 0.2rem;
     }
-
-    .authLayout footer {
-        font-size: var(--font-size-smaller);
-        padding: var(--space-4) var(--space-10);
-    }
 }
 
 /* Compact Mobile (<= 360px — iPhone SE) */
@@ -1047,10 +1034,6 @@
     .authLayout :global(.landing-nav-brand) :global(.nav-logos) p, .authLayout :global(.create-account-nav-logo-name), .authLayout :global(.log-in-nav-logo-name), .authLayout :global(.forgot-password-nav-logo-name), .authLayout :global(.receipt-verification-nav-logo-name), .authLayout :global(.logo-link) p {
         font-size: var(--font-size-ui-md);
         margin-left: 0;
-    }
-
-    .authLayout footer {
-        padding: var(--space-4) var(--space-3);
     }
 
     .authLayout :global(.hero) {

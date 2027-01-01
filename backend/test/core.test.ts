@@ -83,9 +83,9 @@ const due1 = db.prepare('SELECT d.name,s.label FROM obligations o JOIN dues d ON
 for (let mask = 0; mask < 16; mask++) {
   const [session, level, dept, due] = [due1.label, u1.level, String(u1.department_id), due1.name].map((v, i) => (mask & (1 << i) ? v : ''));
   assert.ok(db.prepare(query('summary')).all('', session, level, dept, due).length, `summary ${mask}`);
-  assert.ok(db.prepare(query('students')).all('', level, '%%', dept, due, session).length, `students ${mask}`);
+  assert.ok(db.prepare(query('students')).all('', level, '', dept, due, session).length, `students ${mask}`);
 }
-assert.equal(db.prepare(query('students')).all('', '', '%%', '', '', '1999/2000').length, 0);
+assert.equal(db.prepare(query('students')).all('', '', '', '', '', '1999/2000').length, 0);
 console.log('FILTER TEST PASSED (16 combinations)');
 
 const tr = { id: 1, role: 'TREASURER', department_id: 1 }, fs = { id: 2, role: 'FIN_SECRETARY', department_id: null };

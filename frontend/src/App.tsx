@@ -1,5 +1,6 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Guard } from './lib/Guard';
+import { lazyWithRetry } from './lib/lazyWithRetry';
 import './lib/print.css';
 import './styles/controls.css';
 import { Link, Route, Routes } from 'react-router-dom';
@@ -7,10 +8,10 @@ import { PublicLayout } from './layouts/PublicLayout/PublicLayout';
 import { AuthLayout } from './layouts/AuthLayout/AuthLayout';
 import { LandingPage } from './features/public/landing/LandingPage';
 import { ReceiptVerificationPage } from './features/public/receipt-verification/ReceiptVerificationPage';
-const StudentLoginRoute=lazy(()=>import('./features/auth/student-login/StudentLoginRoute').then(m=>({default:m.StudentLoginRoute})));
-const AuthPagesRoute=lazy(()=>import('./features/auth/AuthPagesRoute').then(m=>({default:m.AuthPagesRoute})));
-const StudentRoutePages=lazy(()=>import('./features/student/StudentRoutePages').then(m=>({default:m.StudentRoutePages})));
-const AdminRoutePages=lazy(()=>import('./features/admin/AdminRoutePages').then(m=>({default:m.AdminRoutePages})));
+const StudentLoginRoute=lazyWithRetry(()=>import('./features/auth/student-login/StudentLoginRoute').then(m=>({default:m.StudentLoginRoute})));
+const AuthPagesRoute=lazyWithRetry(()=>import('./features/auth/AuthPagesRoute').then(m=>({default:m.AuthPagesRoute})));
+const StudentRoutePages=lazyWithRetry(()=>import('./features/student/StudentRoutePages').then(m=>({default:m.StudentRoutePages})));
+const AdminRoutePages=lazyWithRetry(()=>import('./features/admin/AdminRoutePages').then(m=>({default:m.AdminRoutePages})));
 function Waiting({children}:{children:React.ReactNode}){return <Suspense fallback={<div aria-busy="true"/>}>{children}</Suspense>}
 function NotFound(){return <PublicLayout><main style={{minHeight:'60vh',padding:'4rem 1rem',textAlign:'center'}}><h1>Page not found</h1><p>The page you requested does not exist.</p><Link to="/">Return home</Link></main></PublicLayout>}
 export default function App(){return <Guard><Routes>

@@ -1,7 +1,6 @@
-import { Contacts, SiteName } from '../../../lib/SiteInfo';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { currentYear } from '../../../lib/currentYear';
+import { SiteFooter } from '../../../components/SiteFooter/SiteFooter';
 
 export function LandingPage() {
   const navigate = useNavigate();
@@ -30,6 +29,6 @@ export function LandingPage() {
       <section className="hero"><div className="hero-intro"><h1>Delta State University · NACOS</h1><div className="hero-sub-intro"><div className="hero-description"><p>Pay your NACOS dues.</p><p>Get a receipt you can trust.</p></div><p className="hero-comment">Online payments, instant receipt verification, and full payment history. All on your phone or laptop.</p></div></div><div className="hero-lower-part"><div className="hero-links"><Link to="/create-account">Get Started →</Link><Link to="/log-in">I already have an account</Link></div><div className="hero-stats"><div className="hero-stat"><p>3 min</p><p>to register and pay</p></div><div className="hero-stat"><p>24/7</p><p>access, on and off campus</p></div><div className="hero-stat"><p>0</p><p>fake receipts possible</p></div></div></div></section>
       <section className="how-it-work" id="how-it-works"><h2>How It Works</h2><div className="how-it-works-steps"><div className="how-it-works-step"><p className="how-it-works-step-num">1</p><div className="how-it-works-step-info"><p>Create your account</p><p>Sign up with your name, department, level and email. 100 level students do not need a matric number yet; you can add it when you reach 200 level.</p></div></div><div className="how-it-works-step"><p className="how-it-works-step-num">2</p><div className="how-it-works-step-info"><p>Pay Securely</p><p>Pay with card, bank transfer, or USSD through Paystack. Verified server-side in seconds.</p></div></div><div className="how-it-works-step"><p className="how-it-works-step-num">3</p><div className="how-it-works-step-info"><p>Get your receipt</p><p>Download a receipt with a unique, publicly verifiable receipt number.</p></div></div></div><div className="how-it-work-btns"><Link to="/create-account">Get Started →</Link><Link to="/log-in">I already have an account</Link></div></section>
       <section className="verify-receipt" id="verify-receipt"><h2>Verify a receipt</h2><p className="verify-receipt-comment">Input the receipt code and click verify</p><form className="verify-receipt-form" onSubmit={(event) => { event.preventDefault(); const code = new FormData(event.currentTarget).get('code'); navigate(`/receipt-verification?from=home&code=${encodeURIComponent(String(code ?? ''))}`); }}><label htmlFor="receipt-code" className="sr-only">Receipt Code</label><input type="text" id="receipt-code" name="code" placeholder="Enter receipt code e.g. NCS-2026-000123" required/><button type="submit">Verify</button></form><p className="share-receipt-link">Or share a receipt link like /v/NCS-2026-000123</p></section>
-    </main><footer><p>© {currentYear()} <SiteName /> · Delta State University.<Contacts /> Payments processed securely by Paystack.</p></footer>
+    </main><SiteFooter payments />
   </>;
 }
